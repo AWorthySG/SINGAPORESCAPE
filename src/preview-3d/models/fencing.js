@@ -1,3 +1,5 @@
+import {exchange} from './exchange.js';
+import {balance} from './balance.js';
 import {track} from './leverage.js';
 
 // A guard, a point-first thrust, a sliding bind and a descending diagonal
@@ -6,7 +8,7 @@ export function swordMotion(p){
   const {t,skill,stride,ready,release,active,tuck}=p;
   const high=skill==='swordsman_technique',guard=p.support;
   const top=skill==='heroic_strike',lunge=skill==='riposte',low=skill==='battle_focus';
-  const idle=[-.484,.568,.236,-.368,.696,.149];
+  const idle=[-.484,.568,.236,-.682,.527,.213];
   const set=[-.458,.696,.428,-.208,.646,-.239];
   const line=[-.348,.757,.462,.043,.545,-.481];
   const rest=[-.441,.61,.461,-.379,.483,-.123];
@@ -37,9 +39,9 @@ export function swordMotion(p){
       [.849,[-.21,.479,.464,.459,1.144,.127]],[1,idle]];
   }
   const [x,y,z,yaw,pitch,roll]=track(t,frames),motion=(1-active)*stride;
-  return {hand:[x,y+.027*motion,z+.056*motion],yaw,pitch:pitch*(1-tuck),roll,
+  return balance(p,{hand:[x,y+.027*motion,z+.056*motion],yaw,pitch:pitch*(1-tuck),roll,
     arc:guard?0:p.flow?.unwind||0,lift:ready,block:guard?active:lunge?ready:0,
-    high:high?active:0,strike:guard?0:release,guard};
+    high:high?active:0,strike:guard?0:release,guard});
 }
 
 // A dagger and the opposing parrying hand share the same contact clock.
@@ -65,5 +67,6 @@ export function knifeMotion(p,d) {
     cut?[[0,start],[.26,lift],[.53,deliver,1.433],[.661,stop],[.847,guard],[1,end]]:
     [[0,start],[.29,counter],[.559,[.503*d,.65,.186,.815*d,.53,-.156*d]],[1,end]];
   const [x,y,z,yaw,pitch,roll]=track(t,frames);
-  return {hand:[x,y,z+.076*d*stride*(1-active)],yaw,pitch,roll,cut};
+  const idle=1-(p.flow?.open??active);
+  return exchange(p,{hand:[x,y,z+.076*d*stride*idle],yaw,pitch,roll,cut},d);
 }

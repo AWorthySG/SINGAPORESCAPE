@@ -59,6 +59,6 @@ export function contactPose(u,beats,id,count) {
   const end=i===seq.length-1?1:(at+seq[i+1].at)*.5;
   const swing=u<=at?.53*(u-start)/Math.max(.0001,at-start):
     .53+.47*(u-at)/Math.max(.0001,end-at);
-  return {swing:clamp(swing,0,1),hitIndex:i,hitCount:seq.length,hand,both};
+  return {swing:clamp(swing,0,1),hitIndex:i,hitCount:seq.length,hand,both,nextHand:seq[i+1]?.hand};
 }
 

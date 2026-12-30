@@ -1,6 +1,7 @@
 import {hair} from './garland.js';
 import {tassel} from './folds.js';
 import {streetwear} from './streetwear.js';
+import {crown} from './figure.js';
 import {turnout,breathingSet} from './turnout.js';
 import {settle} from './tresses.js';
 import { bib,workCoat } from './workCoats.js';
@@ -209,7 +210,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   // that float above the hairline still sit on their original mount.
   const level=fitted?.family!=='plate'?1.302:
     /helm(?:et)?$/.test(fitted.base)?1.262:1.348;
-  m.group(0,.024,0,(motion.look||0)-(motion.turn||0),()=>{
+  crown(m,(motion.look||0)-(motion.turn||0),motion.nod,motion.level,.024,()=>{
     const first=m.count;
     rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0),part=>{
       if(wreath)surface(part,finish.hair,()=>hair(part));

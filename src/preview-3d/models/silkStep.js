@@ -31,17 +31,22 @@ function braid(m,p,hand,root,guard,sway,back) {
   const {pattern}=p.kit||{},main=pattern?.c||0xe72f71,edge=pattern?.edge||gold;
   const span=Math.min(3.29,Math.max(1.25,p.reach??2.276));
   const t=p.t,cast=!guard&&!sway;
+  const ex=p.flow?.drag||0;
+  const strike=cast?ease(t,.413,.53)-ease(t,.53,.613):0;
+  const beats=p.hit+t,air=Math.sin((p.time||0)*4.9);
+  const lean=p.flow?.lean||0,bank=p.flow?.bank||0;
+  const site=p.flow?.y||0;
   const slack=Math.max(.076,2.739-span)*.421;
   const chain=[[...root,.043,main]];
   const cross=back?-1:1,over=p.slot==='X';
   const open=p.flow?.open??p.active;
   for(let j=1;j<=30;j++){
     const f=j/30;
-    const lag=t-.123*f;
-    const circle=f*1.877*tau,arch=Math.sin(f*Math.PI);
+    const lag=t-.197*f;
+    const circle=f*1.877*tau+.129*air*f,arch=Math.sin(f*Math.PI);
     const wave=ease(lag,.044,.368)-ease(lag,.523,.871);
     const a=(ease(lag,.204,.568)-.626)*(p.slot==='B'?5.9:4.23);
-    const beat=cast?ease(lag,.198,.4)-ease(lag,.426,.691):0;
+    const beat=cast?ease(lag,.164,.333)-ease(lag,.342,.678):0;
     const w=cast?(over?.858:1.632):guard?.598:1.02;
     const localX=-.093*(1-Math.cos(circle))-.144*f;
     const localY=.19*Math.sin(circle)-.392*f;
@@ -54,8 +59,33 @@ function braid(m,p,hand,root,guard,sway,back) {
     const q=[line(0,x,-hand[0])+.175*slack*beat*Math.sin(2*Math.PI*f)*cross,
       line(1,y,.835-hand[1])+beat*arch*slack,
       line(2,z,span-hand[2]),.041-.031*f,knot?edge:main];
-    if(pattern?.rank>=2&&knot)bead(m,q[0],q[1],q[2],.047-.028*f,pattern.gem);
+    // Waves travel past the hand and decay through two smaller turns.
+    // The tip reaches the opponent at .53, after the wrist's .489 snap.
+    const ripple=arch*(1-strike)*(.168*open+.026);
+    q[0]+=ripple*(Math.sin(beats*tau-f*8.96)+ex*.641);
+    q[1]+=ripple*Math.cos(beats*tau-f*8.96)-.093*f*f*(1-beat);
+    q[1]=Math.max(q[1],.055-hand[1]-site+(q[2]+hand[2])*lean-(hand[0]+q[0])*bank);
     chain.push(q);
+  }
+  // Distribute slack over adjacent links. Relax from the tip towards
+  // the grip and back, pinning the hand. The terminal knot is free
+  // except during contact. This is independent of the frame interval.
+  const step=Math.min(3.21,Math.max(2.23,span+.133))/30;
+  for(let pass=0;pass<4;pass++){
+    for(let j=1;j<=30;j++){
+      const k=pass%2?j:31-j,a=chain[k-1],b=chain[k];
+      const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];
+      const length=Math.sqrt(x*x+y*y+z*z+.000001);
+      const excess=Math.max(0,length-step)/length;
+      const take=k===1?0:k===30?.5+.5*strike:.5;
+      const left=take*excess,right=excess-left;
+      a[0]+=x*left;a[1]+=y*left;a[2]+=z*left;
+      b[0]-=x*right;b[1]-=y*right;b[2]-=z*right;
+    }
+  }
+  if(pattern?.rank>=2)for(let j=6;j<=30;j+=6){
+    const q=chain[j];
+    bead(m,q[0],q[1],q[2],.047-.028*j/30,pattern.gem);
   }
   m.sweep(chain,7);
   const [x,y,z]=chain.at(-1);
@@ -69,8 +99,10 @@ export function ribbon(m,p) {
   const active=ease(t,.065,.42)-ease(t,.53,.965);
   const hand=[x,y,z+.074*stride*(1-open)];
   arm(m,-1,hand,trim);
-  const spare=[.487+(guard?-.299:.171)*active,.554+.272*active+.113*open,
-    .237+(guard?.324:.067)*active+.053*open-.071*stride*(1-open)];
+  const balance=guard||sway?0:ease(t,.21,.536)-ease(t,.536,.963);
+  const recover=(ease(t,.513,.75)-ease(t,.75,1))*(back?-1:1);
+  const spare=[.487+(guard?-.299:.171)*active-.091*recover,.554+.272*active+.113*open+.135*recover,
+    .237+(guard?.324:.067)*active+.053*open-.071*stride*(1-open)-.32*balance];
   arm(m,1,spare,trim);
   carryGuard(m,p.kit,spare,.597-.393*active);
   if(p.kit?.weaponType==='fan'){

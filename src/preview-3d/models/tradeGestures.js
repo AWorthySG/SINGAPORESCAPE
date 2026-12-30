@@ -3,10 +3,6 @@
 // attack. Values are in grip space, before the torso leans or pivots.
 // [grip x, y, z, yaw, pitch, roll], [free hand], style of fine movement.
 const gestures={
-  merchant:[[-.465,.612,.35,-.312,.363,.202],[.184,.781,.517],'count'],
-  priest:[[-.283,.561,.483,.1,.054,.011],[.072,.622,.541],'bless'],
-  zealot:[[-.367,.913,.493,.119,2.673,.262],[.221,.613,.596],'fan'],
-  fisher:[[-.365,.768,.567,.334,.327,.068],null,'wind'],
   tailor:[[-.229,.607,.487,.317,.141,-.178],[.283,.552,.454],'stitch'],
   civil_servant:[[-.409,.588,.377,.41,-.22,-.084],[.198,.612,.565],'read'],
   policeman:[[-.423,.674,.52,.147,.283,-.431],[.237,.694,.489],'block'],
@@ -41,10 +37,6 @@ export function recoveryGrip(p) {
   const pulse=Math.sin(a*7),rub=Math.cos(a*7),slow=Math.sin(a*2);
   let turn=0,tip=0,roll=0;
   switch(motion) {
-    case 'wind': grip[4]+=.235*slow;grip[1]-=.085*slow;break;
-    case 'count':palm[1]+=.046*pulse;palm[0]+=.056*slow;tip=.126*slow;break;
-    case 'bless':grip[1]+=.087*slow;palm[1]+=.086*slow;palm[2]+=.031*slow;break;
-    case 'fan':palm[0]+=.183*pulse;palm[1]-=.103*rub;grip[4]+=.061*slow;break;
     case 'stitch':palm[0]+=.087*rub;palm[1]+=.062*pulse;turn=-.12;roll=.971+.29*rub;tip=-.136;break;
     case 'tighten':grip[5]+=.28*pulse;turn=-.588;tip=.121;roll=.674+.28*rub;break;
     case 'hone':grip[5]-=.071*rub;palm[1]+=.102*pulse;turn=-.482;roll=.297;break;

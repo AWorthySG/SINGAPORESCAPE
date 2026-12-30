@@ -30,7 +30,8 @@ export function sleeveStyle(id,look=0){
 // Two lengths with an outward and downward bend. Do not change the grip
 // or the release point. When a tool reaches its full extension, take the
 // slack out of the elbow progressively instead of snapping into a lock.
-export function bend(shoulder,hand,d){
+export function bend(shoulder,hand,d,stance){
+  if(stance?.form)return flex(shoulder,hand,d,stance);
   const dx=hand[0]-shoulder[0],dy=hand[1]-shoulder[1],dz=hand[2]-shoulder[2];
   const reach=Math.hypot(dx,dy,dz)||.001;
   const s=dx/reach,t=dy/reach,w=dz/reach;
@@ -42,6 +43,37 @@ export function bend(shoulder,hand,d){
   const r=(.044+.213*fall)*(1-.735*resting)/Math.sqrt(a*a+b*b+c*c+.065);
   const f=.476-.056*fall;
   return [shoulder[0]+dx*f+a*r,shoulder[1]+dy*f+b*r,shoulder[2]+dz*f+c*r];
+}
+
+// Intersect the two reach spheres in a plane normal to the upper-to-lower
+// grip line. The elbow pole turns out of the ribs as a hand comes across
+// the body. Near full extension soften the last few degrees, so the arm
+// does not pop straight or flip at the end of a thrust.
+function flex(base,hand,d,stance){
+  const dx=hand[0]-base[0],dy=hand[1]-base[1],dz=hand[2]-base[2];
+  const span=Math.sqrt(dx*dx+dy*dy+dz*dz+.000001);
+  const x=dx/span,y=dy/span,z=dz/span;
+  const push=d*stance.drive<0?stance.shoulder:0;
+  const cross=Math.max(0,-dx*d);
+  const high=Math.min(1,Math.max(0,dy*2.4));
+  const relaxed=Math.max(0,Math.min(1,(-dy-.063)*6))*Math.max(0,Math.min(1,(.391-dz)*4));
+  const out=d*(.59+.823*cross+.481*high+.91*push);
+  const down=-.853+.28*high+.49*push;
+  const back=-.317+.702*cross+.167*relaxed;
+  const dot=x*out+y*down+z*back;
+  const a=out-x*dot,b=down-y*dot,c=back-z*dot;
+  const radius=.312+.057*high+.037*cross-.112*relaxed;
+  const slack=radius*radius-.25*span*span;
+  const depth=Math.sqrt(.0015+.5*(slack+Math.sqrt(slack*slack+.000336)));
+  const magnitude=depth/Math.sqrt(a*a+b*b+c*c+.054);
+  const distance=.466-.032*relaxed;
+  const ex=base[0]+distance*dx+a*magnitude;
+  const ey=base[1]+distance*dy+b*magnitude;
+  const ez=base[2]+distance*dz+c*magnitude;
+  // Keep the point of a tucked elbow outside the fitted tunic.
+  const radial=Math.sqrt(ex*ex+ez*ez+.001);
+  const padding=Math.max(0,.432-radial)*.823;
+  return [ex+padding*d*.83,ey,ez+padding*.54];
 }
 
 function cap(m,p,d) {

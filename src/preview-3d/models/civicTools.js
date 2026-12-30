@@ -49,11 +49,13 @@ function nozzle(m,p){
   },1,0,j*tau/6);
   band(.602,.019,.093,ink);
   band(.619,.004,.056,0x489abb);
-  for(const d of sides){
-    m.rod(.082*d,0,.192,.115*d,0,.192,.048,p.edge,9);
-    stroke(m,[[.113*d,0,.192],[.119*d,.162,.089],[0,.162,.089]],.017,navy);
-  }
-  m.rod(-.071,.162,.089,.071,.162,.089,.023,p.c);
+  for(const d of sides)m.rod(.082*d,0,.192,.115*d,0,.192,.048,p.edge,9);
+}
+function valve(m,p,pull){
+  m.group(0,0,.192,0,()=>{
+    for(const d of sides)stroke(m,[[.113*d,0,0],[.119*d,.222,-.048],[0,.222,-.048]],.017,navy);
+    m.rod(-.071,.222,-.048,.071,.222,-.048,.023,p.c);
+  },1,pull||0);
 }
 function signal(m,p){
   m.frustum(0,.066,0,.036,.033,.404,p.shadow,10);
@@ -119,13 +121,22 @@ function net(m,p){
   binding(m,0,0,0,.041,.191,p);
   m.frustum(0,.593,0,.044,.054,.086,p.edge,9);
   loop(m,0,.91,0,.239,.277,.022,p.c,18);
-  for(let i=0;i<12;i++)m.group(0,.91,0,0,()=>{
-    const w=.239+.038*Math.abs(Math.sin(i*tau/12));
-    m.curve([[w,0,0,.008,pearl],[.196,0,.176,.006],[.114,0,.304,.006],[0,0,.359,.006]],5);
-  },1,0,i*tau/12);
-  for(const [s,z] of [[.924,.086],[.792,.174],[.661,.243],[.469,.305],[.239,.34]])
-    loop(m,0,.91,z,.242*s,.256*s,.006,pearl,12);
   inlay(m,0,.601,.047,.036,p);
+}
+function webbing(m,x,y){
+  // Attach every strand to the rigid hoop. Tension draws the tail back
+  // faster than the nearest ring when the shaft changes direction.
+  const depth=Math.sqrt(Math.max(.24,1-x*x-y*y));
+  for(let i=0;i<12;i++){
+    const a=i*tau/12,u=.239*Math.cos(a),v=.277*Math.sin(a);
+    m.curve([[u,.91+v,0,.008,pearl],[.791*u+.141*x,.91+.791*v+.141*y,.174*depth,.006],
+      [.447*u+.284*x,.91+.447*v+.284*y,.302*depth,.006],
+      [.359*x,.91+.359*y,.359*depth,.006]],5);
+  }
+  for(const [s,z] of [[.924,.086],[.792,.174],[.661,.243],[.469,.305],[.239,.34]]){
+    const f=z*(.67+.33*z/.359);
+    loop(m,x*f,.91+y*f,z*depth,.239*s,.277*s,.006,pearl,12);
+  }
 }
 function baton(m,p){
   m.frustum(0,.245,0,.046,.041,.762,p.shadow,10);
@@ -166,8 +177,13 @@ const fixed={
   civil_servant:(m,p)=>brief(m,p,false),staff_nurse:(m,p)=>brief(m,p,true),policeman:baton,estate_technician:spanner,
   mrt_controller:signal,property_agent:sign,wildlife_rescuer:net,carpark_attendant:tickets,firefighter:nozzle,
 };
-export function civic(m,id,p,k,active,slot){
+export function civic(m,id,p,k,active,slot,netPull,pull){
   if(id==='unemployed')return cover(m,p,['C','B','T','V'].includes(slot)?active:0);
   if(id==='queue_marshal')return stanchion(m,p,k);
   rigid(m,'civic:'+id+':'+p.id,m=>fixed[id](m,p));
+  if(id==='firefighter')valve(m,p,pull);
+  if(id==='wildlife_rescuer'){
+    if(netPull)webbing(m,...netPull);
+    else rigid(m,'civic:net',m=>webbing(m,0,-.31));
+  }
 }

@@ -81,6 +81,13 @@ export function smile(m,hurt=0,brim=brimHeight(m)) {
     part=>mascot(part,hurt>.15,brim,'smile',detail));
 }
 
+// On a one-piece mascot the pivot sits inside the collar. The cap,
+// forehead mark and smile have to rock together, including under armour.
+export function crown(m,yaw,nod,level,offset,draw) {
+  if(!nod&&!level)return m.group(0,offset,0,yaw,draw);
+  m.group(0,.793,0,yaw,()=>m.group(0,offset-.793,0,0,draw),1,nod,level);
+}
+
 export function boots(m,stride,walking,bare=false,draw=null) {
   for (const d of sides) {
     const phase=Math.max(0,d*walking);
@@ -98,13 +105,27 @@ export function boots(m,stride,walking,bare=false,draw=null) {
     const lift=front?stance?.raise:stance?.backLift;
     const idle=moved!=null?1-moved:stance?.z?0:1;
     const toe=front?stance?.toe||0:0;
-    const z=d*(.035*(1-Math.abs(stride))*idle+stride*.181)*(1-(kick?.balance||0))+
+    let z=d*(.035*(1-Math.abs(stride))*idle+stride*.181)*(1-(kick?.balance||0))+
       place+.046+.184*chamber+.577*drive+.151*(1-Math.cos(roll))+.062*Math.sin(roll);
-    const step=gait+(lift||0)+.134*Math.sin(roll)+.147*chamber+.32*drive;
+    let step=gait+(lift||0)+.134*Math.sin(roll)+.147*chamber+.32*drive;
     const pitch=-.34*phase*stride*d+roll+(front?stance?.frontPitch||0:0)+.403*chamber-1.201*drive;
     const uniform=!bare&&!m.sleeve?.look&&!m.attire?.footwear&&!m.attire?.greaves&&m.sleeve;
     const soft=uniform&&m.sleeve.id==='novice';
-    const x=d*((soft?.137:uniform?.153:.166)+ (stance?.wide||0)*(moved??1)-.097*drive);
+    let x=d*((soft?.137:uniform?.153:.166)+ (stance?.wide||0)*(moved??1)-.097*drive);
+    let yaw=d*(.111+pivot+toe);
+    if(stance?.form&&!stance.kick){
+      // Transform about a point on the outsole, including the lateral
+      // displacement when the trailing leg pivots. Without the X term
+      // a turning boot skates sideways at the moment it takes the weight.
+      const angle=front?0:d*(stance.peel||0);
+      const a=yaw+angle,ball=soft?.108:.136,depth=.082;
+      const contact=ball*Math.cos(roll)-depth*Math.sin(roll);
+      const heel=ball*Math.sin(roll)+depth*(Math.cos(roll)-1);
+      x+=ball*Math.sin(yaw)-contact*Math.sin(a);
+      z+=ball*Math.cos(yaw)-contact*Math.cos(a)-.151*(1-Math.cos(roll))-.062*Math.sin(roll);
+      step+=heel-.134*Math.sin(roll);
+      yaw=a;
+    }
     if(kick&&kick.lift>.006) {
       const hip=[.129*d-.097*d*kick.balance,.216,.063];
       const knee=[.148*d-.077*d*drive,.183+.207*chamber+.172*drive,.113+.196*chamber+.243*drive];
@@ -122,12 +143,12 @@ export function boots(m,stride,walking,bare=false,draw=null) {
     }else{
       // Keep a continuous line from hip to boot through a deep lunge.
       const trouser=bare?skin:m.attire?.greaves?.shadow??m.sleeve?.shadow??ink;
-      const knee=.039+z*.42+.044*phase;
-      m.sweep([[d*.141+(stance?.hipX||0),.318,stance?.hipZ||0,.105,trouser],
-        [d*.153+(stance?.hipX||0)*.59,.251+step*.64,knee+.6*(stance?.hipZ||0),.098,trouser],
+      const knee=.039+z*.42+.044*phase-.572*(stance?.hipY||0);
+      m.sweep([[d*.141+(stance?.hipX||0),.318+(stance?.hipY||0),stance?.hipZ||0,.105,trouser],
+        [d*.153+(stance?.hipX||0)*.59,.251+step*.64+.371*(stance?.hipY||0),knee+.6*(stance?.hipZ||0),.098,trouser],
         [x,.174+step,z-.021,.084,trouser],[x,.098+step,z-.034,.074]],10);
     }
-    m.group(x,.088+step,z,d*(.111+pivot+toe),()=>{
+    m.group(x,.088+step,z,yaw,()=>{
       if(draw&&(!bare||m.sleeve?.look===3))return draw(d);
       m.ellipsoid(0,-.026,0,.132,.06,.172,bare?0xca8959:ink,12,6);
       m.ellipsoid(0,.007,.004,.129,.081,.168,bare?skin:0xa65538,12,6);

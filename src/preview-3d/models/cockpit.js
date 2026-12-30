@@ -79,25 +79,28 @@ export function unlean(x,y,z,tilt,bank) {
   return [Math.cos(bank)*x+Math.sin(bank)*h,
     -Math.sin(bank)*x+Math.cos(bank)*h,c*z-s*y];
 }
-export function drive(m,p,bus,steer,yaw,bump,stop,check){
+export function drive(m,p,bus,motion){
+  const {wheel:steer,turn:yaw,bump,stop,check,nod,drive,back,recoil,load}=motion;
   const {id,kit,time,walk,hurt}=p;
-  const turn=-steer*(bus?1.31:1.54);
+  const turn=-steer*(bus?1.66:1.52);
   const tilt=-.572;
   const z=bus?.58:.548,y=bus?.578:.599;
   const radius=bus?.916:.963;
-  const lean=.092*stop-.083*bump+.06*check+.021*p.ready;
-  const bank=.097*yaw-.059*steer;
-  const x=-.06*yaw;
-  const down=.027*bump+.029*check-.006*Math.sin(time*2.42);
-  const forward=.023*stop-.016*bump-.027*check;
+  // The belts take the driver's weight just after the wheels stop.
+  // Keep the head partly level while the shoulders wind the wheel.
+  const lean=nod-.067*drive+.052*check+.038*load;
+  const bank=.132*yaw-.086*steer+.053*back*yaw;
+  const x=-.091*yaw+.031*steer;
+  const down=.047*bump+.036*check-.013*recoil-.005*Math.sin(time*2.42);
+  const forward=.046*stop+.018*bump-.034*check-.023*drive;
   m.group(0,bus?.507:.413,bus?.518:.005,0,()=>{
     m.group(0,y,z,0,()=>steeringWheel(m,bus?kit?.pattern:null),radius,tilt,turn);
-    if(!bus&&kit?.pattern)m.group(.197,.548,.577,.262,()=>{
+    if(!bus&&kit?.pattern) m.group(.197,.548,.577,.262,()=>{
       m.group(0,-.254,0,0,()=>keyFob(m,kit.pattern));
-    },.282,-.395*bump+.067*Math.sin(time*3),steer*.773);
+    },.282,-.481*bump+.347*recoil+.111*drive+.054*Math.sin(time*3),steer*.552-.381*yaw);
     m.group(x,-down,forward,0,()=>{
-      const look=.206*steer-.104*yaw;
-      const shoulders=.276*steer-.164*yaw;
+      const look=motion.look-.203*yaw;
+      const shoulders=.298*steer-.175*yaw+.042*load;
       m.group(0,0,0,look,()=>smile(m,hurt));
       m.group(0,0,0,shoulders,()=>costume(m,id,time,walk,kit,{turn:shoulders,look,drag:-yaw*.31,lightCloth:p.lightCloth}));
       const last=m.stance;

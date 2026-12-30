@@ -14,17 +14,11 @@ export function durian(m,r=.121,husk=0x9dba2e){
     m.rod(0,.11,0,.04,.201,0,.023,leather);
   },r/.121);
 }
-export function basket(m,p){
+export function basket(m,p,stems=true){
   m.lathe([[-.086,.147,.129,brass],[-.038,.174,.157,0xe8a441],[.116,.204,.184,leather],[.152,.206,.187]],12);
   for(let i=0;i<4;i++)m.frustum(0,-.037+.044*i,0,.179+i*.009,.18+i*.009,.013,i%2?brass:buff,14);
   for(let i=0;i<12;i++)m.group(0,0,0,tau*i/12,()=>m.rod(0,-.067,.164,0,.13,.202,.012,buff,5));
-  for(let i=-2;i<=2;i++){
-    const y=.175+.026*Math.abs(i);
-    leaves(m,.064*i,y,.024,.886);
-    flower(m,.072*i,y+(i%2?.061:0),.121,.071,i%2?(p?.gem||0xffb640):pink);
-    flower(m,.06*i,y+.091,-.041,.056,i%2?0xfff5d4:red);
-    m.rod(.06*i,.084,.009,.06*i,y+.086,-.037,.008,teal,5);
-  }
+  if(stems)bouquet(m,p);
   if(p){
     for(const d of sides)m.group(0,.091,.187*d,d===1?0:Math.PI,()=>{
       petal(m,0,0,.03,.046,.097,p.c,d*.87);
@@ -33,7 +27,16 @@ export function basket(m,p){
     });
   }
 }
-function wok(m,p,k){
+function bouquet(m,p){
+  for(let i=-2;i<=2;i++){
+    const y=.175+.026*Math.abs(i);
+    leaves(m,.064*i,y,.024,.886);
+    flower(m,.072*i,y+(i%2?.061:0),.121,.071,i%2?(p?.gem||0xffb640):pink);
+    flower(m,.06*i,y+.091,-.041,.056,i%2?0xfff5d4:red);
+    m.rod(.06*i,.084,.009,.06*i,y+.086,-.037,.008,teal,5);
+  }
+}
+function wok(m,p,empty){
   rigid(m,'wok:'+p.id,m=>{
     m.rod(0,0,-.136,0,0,.165,.037,leather,8);
     for(const z of [-.119,.098])m.rod(0,0,z,0,0,z+.022,.047,p.edge,8);
@@ -60,23 +63,23 @@ function wok(m,p,k){
       });
     });
   });
-  // Tossed ingredients follow an arc above the pan and return to it.
-  const flight=k*(2-k);
-  m.group(0,.013,.438,0,()=>{
-    for(let i=-2;i<=2;i++){
-      const z=.059*Math.sin(i*3.52)+.105*flight;
-      const y=.054+Math.abs(i)*.012+flight*(.263+.081*Math.cos(i*3));
-      m.group(.071*i,y,z,1.756*i,()=>{
-        if(i%2){
-          m.block(0,0,0,.081,.052,.067,buff,.009);
-          m.box(0,.027,0,.079,.006,.064,gleam);
-        }else{
-          m.ellipsoid(0,0,0,.081,.034,.049,i===0?red:green,8,4);
-          m.rod(0,0,0,0,.042,.039,.009,celery,5);
-        }
-      },1,k*5+i);
+  if(!empty)for(let i=-2;i<=2;i++){
+    m.group(...tossStart(i),0,()=>garnish(m,i,0));
+  }
+}
+export function tossStart(i){
+  return [.071*i,.067+Math.abs(i)*.012,.438+.059*Math.sin(i*3.52)];
+}
+export function garnish(m,i,flight){
+  m.group(0,0,0,1.756*i+.534*flight,()=>{
+    if(i%2){
+      m.block(0,0,0,.081,.052,.067,buff,.009);
+      m.box(0,.027,0,.079,.006,.064,gleam);
+    }else{
+      m.ellipsoid(0,0,0,.081,.034,.049,i===0?red:green,8,4);
+      m.rod(0,0,0,0,.042,.039,.009,celery,5);
     }
-  });
+  },1,i+flight*tau);
 }
 function distaff(m,p,k){
   const yarn=p.id==='tailor'?pink:p.c;
@@ -114,13 +117,14 @@ function clippers(m,p,k,r){
   bead(m,0,.088,.021,.036,p.edge);
   inlay(m,0,.088,.056,.027,p);
 }
-function fishing(m,p,t,k,r,slot){
+function fishing(m,p,tackle){
+  const {flex=0,crank=[.159,.147,.125]}=tackle||{};
   // A line runs off the drum through each guide, including a bending tip.
   m.sweep([[0,-.239,0,.036,p.shadow],[0,.244,0,.032,p.c],[0,.574,0,.024],
-    [0,.997,.054-.131*r,.018],[0,1.276,.123-.276*r+.104*k,.009]],8);
+    [0,.997,.054+.355*flex,.018],[0,1.276,.123+flex,.009]],8);
   binding(m,0,0,0,.043,.182,p);
   m.frustum(0,-.214,0,.045,.047,.039,p.edge,9);
-  const line=[[0,.176,.094],[0,.576,.042],[0,.997,.086-.131*r],[0,1.276,.145-.276*r+.104*k]];
+  const line=[[0,.176,.094],[0,.576,.042],[0,.997,.086+.355*flex],[0,1.276,.145+flex]];
   for(let i=1;i<line.length;i++)m.group(...line[i],0,()=>loop(m,0,0,0,.033-i*.005,.039-i*.005,.007,p.edge,7),1,Math.PI/2);
   stroke(m,line,.004,pearl,4);
   m.rod(-.071,.147,.048,.079,.147,.048,.062,steel,12);
@@ -129,18 +133,12 @@ function fishing(m,p,t,k,r,slot){
     m.rod(.083*d,.147,.048,.092*d,.147,.048,.067,p.c,12);
     m.group(.094*d,.147,.048,d*Math.PI/2,()=>crest(m,0,0,0,.048,p));
   }
-  const angle=t*tau*(slot==='X'||slot==='B'?2:1);
-  const y=.147+.077*Math.sin(angle),z=.048+.077*Math.cos(angle);
+  const [,y,z]=crank;
   m.rod(.094,.147,.048,.109,y,z,.012,p.edge,6);
   m.rod(.109,y,z,.181,y,z,.024,p.shadow,8);
-  if(t<.53||t>.976){
-    m.rod(...line[3],.028,.794,.254,.005,pearl,4);
-    m.rod(.028,.719,.254,.028,.892,.254,.012,ink,6);
-    m.ellipsoid(.028,.806,.254,.046,.062,.046,red,9,6);
-    m.frustum(.028,.793,.254,.046,.048,.024,pearl,9);
-    m.frustum(.028,.841,.254,.044,.039,.013,p.edge,9);
-    m.curve([[.028,.729,.254,.007,silver],[.028,.694,.254,.007],[.051,.675,.254,.006],[.069,.706,.254,.004]],5);
-  }
+  // A counterweight travels opposite the reel handle.
+  m.rod(.105,.147,.048,.107,.294-y,.096-z,.01,p.c,6);
+  bead(m,.107,.294-y,.096-z,.022,p.edge);
 }
 function cane(m,p){
   m.frustum(0,.181,0,.029,.043,.644,p.shadow,10);
@@ -265,12 +263,16 @@ function sack(m,p){
   m.block(.061,-.256,.186,.121,.103,.011,p.c,.004);
   crest(m,.061,-.256,.193,.044,p);
 }
-const fixed={merchant:cane,florist:basket,personal_trainer:bell,karung_guni:sack,durian_seller:crate};
-export function vendor(m,id,p,{time,t,slot,ready:r,release:k}){
+const fixed={merchant:cane,personal_trainer:bell,karung_guni:sack,durian_seller:crate};
+export function vendor(m,id,p,{time,t,slot,ready:r,release:k,tackle,toss,flowers}){
   if(fixed[id])return rigid(m,'vendor:'+id+':'+p.id,m=>fixed[id](m,p));
   switch(id){
-    case 'fisher':return fishing(m,p,t,k,r,slot);
-    case 'hawker':return wok(m,p,slot==='C'?0:k);
+    case 'florist':
+      rigid(m,'basket:'+p.id,m=>basket(m,p,false));
+      return m.group(0,.084,0,0,()=>m.group(0,-.084,0,0,()=>
+        rigid(m,'petals:'+p.id,m=>bouquet(m,p))),1,flowers?.[0]||0,flowers?.[1]||0);
+    case 'fisher':return fishing(m,p,tackle);
+    case 'hawker':return wok(m,p,toss);
     case 'tailor':return distaff(m,p,k);
     case 'barber':return clippers(m,p,k,r);
     case 'kopitiam_barista':return kopi(m,p);

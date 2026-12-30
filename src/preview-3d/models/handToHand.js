@@ -1,3 +1,4 @@
+import {exchange} from './exchange.js';
 import {track} from './leverage.js';
 import {ease} from './joints.js';
 
@@ -110,7 +111,7 @@ export function pairedMotion(p,d) {
   const [x,y,z,yaw,pitch,roll]=!p.t&&!p.hit?(corsair?cutlass:ninja?star:ready):track(p.t,row(p,d,lead));
   const idle=(1-(p.flow?.open??p.active));
   const scale=throws&&p.t>=.53?ease(p.t,.791,.859):1;
-  return {hand:[x*d,y+.034*d*p.stride*idle,z+.062*d*p.stride*idle],
+  return exchange(p,{hand:[x*d,y+.034*d*p.stride*idle,z+.062*d*p.stride*idle],
     yaw:d*yaw,pitch,roll:d*roll,scale:corsair?.924:scale,
-    cut:corsair&&lead&&!p.support};
+    cut:corsair&&lead&&!p.support},d);
 }

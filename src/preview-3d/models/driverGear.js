@@ -5,11 +5,20 @@ import {finish,surface} from '../surfaces.js';
 import {crest,inlay} from './etching.js';
 const fleet=0x008d67,navy=0x1f3142;
 const original={c:fleet,edge:gold,shadow:0x0a674b,gem:0x96db48,mark:'stars',rank:1};
-export function slingBag(m,pattern) {
+export function slingBag(m,pattern,lag=0,tilt=0) {
   const p=pattern||original;
+  // The strap has two metal pivots. Keep both ends on their rings as
+  // the insulated box rotates independently under the strap.
+  for(const d of sides){
+    const x=.241*d*Math.cos(tilt),h=.241*d*Math.sin(tilt);
+    const y=-.228+h*Math.cos(lag),z=h*Math.sin(lag);
+    stroke(m,[[0,0,0],[d*.077,-.018,0],[x*.946,y*.756,z*.721],[x,y,z]],.021,navy,6);
+  }
+  m.group(0,-.228,0,0,()=>m.group(0,.228,0,0,()=>carrier(m,p)),1,lag,tilt);
+}
+function carrier(m,p){
   rigid(m,'sling:'+p.id,m=>{
     for(const d of sides){
-      stroke(m,[[0,0,0],[d*.077,-.014,0],[d*.247,-.189,0],[d*.244,-.266,0]],.021,navy,6);
       m.group(.241*d,-.228,0,Math.PI/2,()=>loop(m,0,0,0,.036,.046,.013,p.edge,8));
     }
     // A soft insulated carrier with a folded zip-over top. The piping,

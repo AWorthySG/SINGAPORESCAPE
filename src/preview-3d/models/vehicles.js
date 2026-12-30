@@ -2,11 +2,11 @@ import {letters} from '../../world-3d/city/letters.js';
 import { cabin,pressedPanels,tyre,enamel } from './bodywork.js';
 import { finish,surface,illuminated } from '../surfaces.js';
 import {dashboard,drive,unlean} from './cockpit.js';
-import {track} from './leverage.js';
+import {manoeuvre,riderPose} from './dynamics.js';
 import {slingBag,fleetTrim} from './driverGear.js';
 import { fittings, indicators, deliveryTrim } from './coachwork.js';
 import { shoe } from './shoes.js';
-import { arm, ease } from './joints.js';
+import { arm } from './joints.js';
 import { badge, gold, ink, pearl, rigid, silver, sides, smile } from './figure.js';
 import { costume } from './costume.js';
 
@@ -19,7 +19,7 @@ function wheel(m,x,y,z,r,t,side,steer=0) {
   m.group(x,y,z,Math.PI/2*side+steer,()=>{
     surface(m,finish.metal,()=>rigid(m,'tyre/'+small,part=>tyre(part,small)),enamel);
     if(small)m.group(0,0,0,Math.PI,()=>m.rod(0,0,.048,0,0,.062,.074,silver,16));
-  },1,0,-t*side);
+  },1,0,t*side);
 }
 function chassis(m,bus) {
   fittings(m,bus);
@@ -89,12 +89,9 @@ function chassis(m,bus) {
   }
 }
 
-const stowed=[-.572,.634,.118,0,.021,.133];
-function delivery(m,p,turn,spin,recover){
-  const {id,walk,time,hurt,t,slot}=p;
+function delivery(m,p,turn,spin){
+  const {id,walk,time,hurt}=p;
   deliveryTrim(m,turn);
-  const wide=slot==='X',cover=slot==='C',drop=slot==='Z';
-  const lead=slot==='T';
   const yaw=turn*.74;
   m.block(0,.148,0,.282,.079,.937,navy,.039);
   m.block(0,.186,0,.262,.039,.771,busPaint,.017);
@@ -115,81 +112,60 @@ function delivery(m,p,turn,spin,recover){
     m.block(0,.052,-.03,.103,.052,.051,navy,.019);
     m.block(0,.064,-.056,.082,.03,.007,sky,.003);
   });
-  const load=ease(t,.009,.281)-ease(t,.281,.527);
-  const follow=ease(t,.517,.654)-ease(t,.654,.998);
-  const extension=ease(t,.246,.494)-ease(t,.607,.986);
-  const coast=recover?extension:0;
-  const pitch=.021*walk+(recover?-.081:wide?.124:.083)*extension-.062*load;
-  const bank=-.245*turn-.082*load+.061*follow;
-  const shoulders=recover?-.144*extension:-.347*load+.288*extension+.132*follow;
-  const look=-turn*.103+.139*shoulders;
-  const z=-.022*load+.052*extension;
-  const dip=.038*load+.022*follow;
-  const draw=[wide?-.826:-.698,cover?.976:.783,wide?-.184:-.129,-.616,.638,.216];
-  const contact=[cover?-.512:wide?-.401:-.442,drop?.758:cover?.931:.914,.681,
-    wide?.491:.169,cover?-1.13:drop?-1.873:-1.549,.077];
-  const finish=[-.45,lead?.837:.742,.498,wide?1.063:.646,wide?-2.437:-2.06,-.351];
-  const hold=[-.482,.78,.095,.174,.111,.082];
-  const trackBag=!t?stowed:track(t,recover?
-    [[0,stowed],[.281,[-.601,.767,.227,.273,.127,.179]],[.589,hold],[1,stowed]]:
-    [[0,stowed],[.256,draw],[.384,[-.764,.827,.366,-.478,-.336,.369]],
-      [.53,contact,1.23],[.662,finish],[.831,[-.644,.721,.327,.215,-.933,-.324]],[1,stowed]]);
-  const [x,y,w,heading,lift,tilt]=trackBag;
+  const pose=riderPose(p,turn);
+  const {path,pitch,bank,look,shoulders,z,dip,drag,foot,sway}=pose;
+  const [x,y,w,heading,lift,tilt]=path;
   m.group(0,.207,-.047,0,()=>{
-    for(const d of sides)m.group(d*.034,.083,.183*d,d*.136-.127,()=>shoe(m,d,id),.888);
-    m.group(-.024*turn,-dip,z,0,()=>{
+    for(const d of sides){
+      const heel=d<0?foot:0;
+      m.group(d*.034,.083+heel*.14,.183*d,d*.136-.127+d*.42*heel,()=>shoe(m,d,id),.888,heel);
+    }
+    const side=-.024*turn+sway;
+    m.group(side,-dip,z,0,()=>{
       const prev=m.stance;m.stance={turn:shoulders};
       m.group(0,0,0,look,()=>smile(m,hurt));
-      m.group(0,0,0,shoulders,()=>costume(m,id,time,walk,p.kit,{look,turn:shoulders,drag:.349*load-.331*follow,lightCloth:p.lightCloth}));
-      const grasp=unlean(.339*Math.cos(yaw)+.024*turn,.759+dip,.477-.339*Math.sin(yaw)-z,pitch,bank);
+      m.group(0,0,0,shoulders,()=>costume(m,id,time,walk,p.kit,{look,turn:shoulders,drag,lightCloth:p.lightCloth}));
+      // Invert the deck transform and the rider's lean. The palm stays
+      // on the rotating rubber grip as the torso swings away from it.
+      const grasp=unlean(.299*Math.cos(yaw)/.884-side,(.878-.207)/.884+dip,
+        (.375-.299*Math.sin(yaw)+.047)/.884-z,pitch,bank);
       arm(m,1,grasp,fleet);
-      const hand=[x-.019*coast,y,w+.056*Math.sin(time*5.81)*walk*(1-load-extension-follow*.27)];
-      arm(m,-1,hand,fleet);
-      m.group(...hand,heading,()=>slingBag(m,p.kit?.pattern),1,
-        lift+.087*Math.sin(time*5.81-.571)*walk*(1-extension),tilt);
+      arm(m,-1,[x,y,w],fleet);
+      m.group(x,y,w,heading,()=>slingBag(m,p.kit?.pattern,pose.lag,pose.tilt),1,lift,tilt);
       m.stance=prev;
     },1,pitch,bank);
   },.884);
 }
 export function vehicle(m,p) {
-  const {id,time,walk,t,slot}=p;
+  const {id,time,walk}=p;
   const bus=id==='bus_captain',cycle=id==='delivery_rider';
-  const check=slot==='V',brake=slot==='C'&&bus,wide=slot==='X',swerve=slot==='C'&&!bus;
   const length=axle[id],base=length*2;
-  const entry=ease(t,.009,.251)-ease(t,.251,.517);
-  const cut=ease(t,.209,.469)-ease(t,.528,.955);
-  const rollIn=ease(t,.16,.578)-ease(t,.578,1);
-  const settle=ease(t,.523,.646)-ease(t,.646,.966);
-  const shift=ease(t,.298,.533)-ease(t,.591,.993);
-  const stop=brake?ease(t,.339,.556)-ease(t,.556,.863):check?.43*shift:0;
-  const bite=check?0:ease(t,.528,.6)-ease(t,.6,.763);
-  const amount=check?cycle?.228:.048:brake?.061:swerve?-.417:wide?bus?.565:.341:slot==='Z'?.212:.107;
-  const turn=amount*(rollIn+.29*entry-.451*settle);
-  const action=amount*(1.19*entry+.881*cut-.821*settle);
-  const steer=Math.max(-.64,Math.min(.64,(p.steer||0)*(check?1-shift:1)+action));
-  const ram=check?-.063:brake?.244:cycle?.151:wide?.491:slot==='T'?.223:.394;
-  const roll=ram*shift-(check?0:.056)*entry-.046*bite;
-  const travel=p.travel??time*walk*3.2;
-  // Steering precedes the change of bearing. Wheel displacement uses
-  // the arc of the rear axle. Only the body responds to suspension.
-  m.group(Math.sin(turn)*length,0,roll+length*(Math.cos(turn)-1),turn,()=>{
-    if(cycle)return delivery(m,p,steer,(travel+roll)/.132,check);
+  const motion=manoeuvre(p);
+  const {wheel:steer,advance,turn,bank,spring,pitch,stop,door}=motion;
+  const travel=(p.travel??time*walk*3.2)/(p.scale||1);
+  // Lock the tyres to the ground. The inner and outer front wheels
+  // describe different arcs about the same centre of rotation.
+  m.group(Math.sin(turn)*length,0,advance+length*(Math.cos(turn)-1),turn,()=>{
+    if(cycle){
+      const lean=-.231*steer-.162*turn;
+      m.group(0,0,0,0,()=>delivery(m,p,steer,(travel+advance)/.132),1,0,lean);
+      return;
+    }
     const curvature=Math.tan(steer*.86)/base;
     for(const d of sides)for(const f of sides){
       const u=1-d*.556*curvature,w=f>0?curvature*base:0;
       const lock=Math.atan2(w,u);
-      const along=roll-.556*d*turn;
+      const along=advance-.556*d*turn;
       const path=f>0?along*Math.hypot(u,w)/u:along;
       wheel(m,.556*d,.207,length*f,.207,(travel+path)/.207,d,lock);
     }
-    const pitch=.024*entry+.067*stop-.021*cut+.059*bite-.017*settle;
-    const rock=.01*Math.sin(time*12.9)*walk-.023*stop-.019*bite;
-    m.group(0,rock,0,0,()=>{
+    const pivot=bus?.464:.361;
+    m.group(0,pivot+spring,0,0,()=>m.group(0,-pivot,0,0,()=>{
       surface(m,finish.metal,()=>rigid(m,'car/'+id,part=>chassis(part,bus)),enamel);
       fleetTrim(m,bus,p.kit?.pattern);
-      indicators(m,bus,stop>.255||p.braking,steer,slot==='T'?.392*entry+.85*cut:0,
-        (Math.abs(steer)>.131||slot==='T')&&Math.sin(time*11.4)>-.25);
-      drive(m,p,bus,steer,turn,bite,stop,check?shift:0);
-    },1,pitch,-turn*.093-.04*steer);
+      indicators(m,bus,stop>.193||p.braking,steer,door,
+        (Math.abs(steer)>.131||door>.01)&&Math.sin(time*11.4)>-.25);
+      drive(m,p,bus,motion);
+    }),1,pitch,bank);
   });
 }

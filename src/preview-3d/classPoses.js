@@ -39,19 +39,24 @@ function woodAxe(m,edge) {
   m.frustum(0, .704, 0, .057, .057, .052, gold, 6);
 }
 
+import {shieldArm} from './models/balance.js';
 import {swordMotion,knifeMotion} from './models/fencing.js';
 function sword(m,p) {
   const {axe,implement,trim,kit,stride}=p;
-  const {hand,yaw,pitch,roll,arc,lift,block,high,strike,guard}=swordMotion(p);
+  const pose=swordMotion(p);
+  const {hand,yaw,pitch,roll,arc,lift,block,high,strike,guard}=pose;
   if(!guard)edge(m,p,swordMotion);
   arm(m,-1,hand,trim);
-  m.group(...hand,yaw,()=>axe?woodAxe(m,implement?.colour):blade(m,'swordsman',-1,kit?.pattern),1,pitch,roll);
-  const shield = [.482+.086*arc-.362*block, .583+.19*block+.179*high+.093*lift, .267-.111*strike-.078*stride+.36*block];
+  m.group(...hand,yaw,()=>axe?woodAxe(m,implement?.colour):
+    m.group(0,0,0,pose.axial||0,()=>blade(m,'swordsman',-1,kit?.pattern)),1,pitch,roll);
+  const [a,b,c,angle,tilt]=shieldArm(p,pose,[.482+.086*arc-.362*block, .583+.19*block+.179*high+.093*lift,
+    .267-.111*strike-.078*stride+.36*block,.57+.33*strike-.57*block,-.44*high]);
+  const shield=[a,b,c];
   arm(m,1,shield,trim);
-  if (axe||kit?.shield===false||carryGuard(m,kit,shield,.57+.33*strike-.57*block,-.44*high)) return;
-  m.group(...shield,.57+.33*strike-.57*block,()=>{
+  if (axe||kit?.shield===false||carryGuard(m,kit,shield,angle,tilt)) return;
+  m.group(...shield,angle,()=>{
     starterShield(m,'swordsman',kit?.guard,glint);
-  },1,-.44*high);
+  },1,tilt);
 }
 
 function knives(m,p) {

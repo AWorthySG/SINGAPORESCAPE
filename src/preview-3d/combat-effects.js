@@ -136,14 +136,33 @@ export function projectile(m, shot, actor) {
   const dx=to.x-from.x, dz=to.z-from.z, distance=Math.hypot(dx,dz);
   const yaw=from.yaw ?? Math.atan2(dx,dz);
   const optic=cls==='event_photographer'||cls==='social_influencer'||cls==='middle_manager';
+  const paired=cls==='pistoler'||cls==='ninja';
+  const matching=!paired||actor?.both||((actor?.hand??actor?.hitIndex??0)%2===hitIndex%2);
+  const mounted=!shot.direct&&matching&&(!rain||!hitIndex)&&t<.388&&actor?.swing>.414&&actor.swing<.744&&release(actor,cls,hitIndex);
   const lens=optic&&!shot.direct&&release(actor,cls,hitIndex);
   const fan=cls==='pistoler'&&(id==='fan_the_hammer'||id==='bullet_hell');
-  const [hand, height, reach]=lens|| (fan ? fannedBore : rain ? [.085,1.773,1.119] : releasePoint[cls] || releasePoint.archer);
+  // A free Merchant hand throws from the purse side. Keep the initial
+  // flight on that side as it leaves the animated hand for the target.
+  const toss=cls==='merchant'&&!actor?.kit?.shield&&!actor?.kit?.guardPattern?.tome&&
+    (id==='golden_cane'||id==='hire_bodyguards'||id==='pay_off'||id==='hostile_takeover');
+  const [hand, height, reach]=lens|| (toss?[.258,id==='hostile_takeover'?1.214:.975,.831]:fan ? fannedBore : rain ? [.085,1.773,1.119] : releasePoint[cls] || releasePoint.archer);
   const scale=from.scale??1;
-  const side=shot.direct?0:rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
+  let side=shot.direct?0:rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
     (cls==='pistoler'||cls==='ninja') && hitIndex%2 ? -hand*scale : hand*scale;
-  const y=(from.y||0)+scale*(shot.direct?.54:height)-(id==='dive_roll' ? .1 : id==='ghillie' ? .11 : 0);
-  const forward=shot.direct?0:Math.min(reach*scale,distance*(gun?.973:.79));
+  let y=(from.y||0)+scale*(shot.direct?.54:height)-(id==='dive_roll' ? .1 : id==='ghillie' ? .11 : 0);
+  const limit=distance*(gun?.973:.79);
+  let forward=shot.direct?0:Math.min(reach*scale,limit);
+  // Begin at the animated release, including shoulder rotation and
+  // a crouched shooter. Hand the projectile over to the original path
+  // immediately after it clears the weapon. A later recoil, reload or
+  // turn must never pull a projectile back towards the player.
+  if(mounted&&!lens&&t<.218){
+    const f=1-t/.218;
+    const a=f*f*(3-2*f);
+    side+=(mounted[0]*scale-side)*a;
+    y+=((from.y||0)+mounted[1]*scale-y)*a;
+    forward+=(Math.min(limit,mounted[2]*scale)-forward)*a;
+  }
   const x=from.x+forward*Math.sin(yaw)+side*Math.cos(yaw);
   const z=from.z+forward*Math.cos(yaw)-side*Math.sin(yaw);
   const vx=to.x-x, vz=to.z-z, flight=Math.hypot(vx,vz);
@@ -171,8 +190,7 @@ export function projectile(m, shot, actor) {
   }
   tether(m,shot,actor,[x,y,z],tip,loft);
   if (gun && !shot.direct && t<.36) {
-    const same=cls!=='pistoler'||actor?.both||((actor?.hand??actor?.hitIndex??0)%2===hitIndex%2);
-    const muzzle=same&&actor?.swing>.423&&actor.swing<.718&&release(actor,cls,hitIndex);
+    const muzzle=mounted;
     const base=muzzle?[from.x+(muzzle[2]*Math.sin(yaw)+muzzle[0]*Math.cos(yaw))*scale,
       (from.y||0)+muzzle[1]*scale,from.z+(muzzle[2]*Math.cos(yaw)-muzzle[0]*Math.sin(yaw))*scale]:[x,y,z];
     // The flare stays on the recoiling barrel. The tracer keeps its
