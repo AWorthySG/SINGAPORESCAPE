@@ -165,7 +165,10 @@ function drums(m,cloth) {
     m.frustum(0,0,0,.064,.064,.022,gold,12);
     m.box(0,.016,0,.046,.017,.046,0x863f2e);
   },1,1.57);
-  for(const d of sides) m.rod(.124*d,-.126,.064,.093*d,-.193,.033,.014,brass,6);
+  for(const d of sides){
+    m.rod(.122*d,-.069,.062,.093*d,-.193,.033,.014,brass,6);
+    bead(m,.093*d,-.193,.033,.02,gold);
+  }
 }
 function crossedAxe(m) {
   for (const d of sides) {

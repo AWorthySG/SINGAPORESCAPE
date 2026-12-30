@@ -6,6 +6,22 @@ import {tint,piping,sheet} from '../modelling.js';
 import {crest,binding,inlay,petal} from './etching.js';
 
 const plain={c:0x91b9d9,shadow:0x44638b,shine:0xe8f5ff,edge:gold,gem:0x18cfd9,mark:'stars',rank:1};
+// Class training sets use individual finishes. A fitted weapon keeps
+// its own geometry, trim and enamel, including both edges of an axe.
+const arms={
+  swordsman:{c:0xaac6d1,shadow:0x702631,edge:0xd9a447,gem:0xb12535},
+  rogue:{c:0xb8d2e0,shadow:0x362447,edge:0x9285ba,gem:0xd4569f},
+  corsair:{c:0xabc2ca,shadow:0x483149,edge:0xe2a547,gem:0x17a790},
+  samurai:{c:0xcdd9e5,shadow:0x292039,edge:0xe8aa43,gem:0xb92c38},
+  knight:{c:0x93abc4,shadow:0x233c6b,edge:0xe7b24e,gem:0x2661c3},
+  gladiator:{c:0xa5b4ce,shadow:0x792737,edge:0xcd8838,gem:0xc5332c},
+  lancer:{c:0x98c5c4,shadow:0x345362,edge:0x2b9085,gem:0x7ae4cd},
+  paladin:{c:0xe5ad46,shadow:0x995224,edge:0xffdd80,gem:0x4cabe2},
+  juggernaut:{c:0x465672,shadow:0x27324b,edge:0x8da8c2,gem:0x52c5d4,shine:0xc3d6da},
+  berserker:{c:0x6f8494,shadow:0x553336,edge:0xad642b,gem:0xf48429},
+  halberdier:{c:0x939daf,shadow:0x462a39,edge:0xcd7e38,gem:0xd83a2c}
+};
+for(const id of Object.keys(arms))arms[id]={...plain,...arms[id]};
 const lengths={
   // Guard, pommel, point, blade half-width, bend.
   swordsman:[.171,-.141,1.067,.077,0],
@@ -108,7 +124,7 @@ function steelwork(m,id,d,p){
   for(let i=0;i<wraps;i++){
     const y=b+(i+.5)*grip/wraps;
     m.group(0,y,0,0,()=>{
-      m.frustum(0,0,0,.043,.044,.019,katana?(p===plain?0xe03932:p.edge):p.rank>1?p.shadow:brass,8);
+      m.frustum(0,0,0,.043,.044,.019,katana?(p===arms.samurai?0xe03932:p.edge):p.rank>1?p.shadow:brass,8);
       if(katana)for(const f of sides)m.box(0,0,.044*f,.018,.016,.006,p.gem);
     },1,0,(katana&&i%2?1:-1)*.37);
   }
@@ -169,7 +185,7 @@ function steelwork(m,id,d,p){
   }
 }
 export function blade(m,id,d=-1,p) {
-  const cfg=p||plain;
+  const cfg=p||arms[id]||plain;
   rigid(m,'blade:'+id+':'+d+':'+cfg.id,part=>piece(part,cfg,finish.metal,()=>steelwork(part,id,d,cfg)),m.coarse?1:0);
 }
 
@@ -298,6 +314,16 @@ function hafted(m,id,p){
       });
     }
     m.frustum(0,1.011,0,.138,.098,.073,p.edge,8);
+    if(p===arms.juggernaut){
+      for(const d of sides)m.group(0,.838,d*.34,d<0?Math.PI:0,()=>{
+        for(const x of sides){
+          m.rod(.092*x,.078,.006,0,-.017,.012,.015,p.shine,5);
+          m.rod(.092*x,.019,.01,0,-.076,.014,.015,p.gem,5);
+        }
+      });
+      m.frustum(0,1.049,0,.079,.056,.018,p.shadow,8);
+      m.frustum(0,1.066,0,.058,.045,.021,p.gem,8);
+    }
   }else{
     // Flanged mace. A turned core carries six recessed fins instead of a
     // cluster of pyramids. Each rib returns to the socket at both ends.
@@ -320,5 +346,6 @@ function hafted(m,id,p){
 }
 export function heavyWeapon(m,id,p){
   if(lengths[id])return blade(m,id,-1,p);
-  rigid(m,'shaft:'+id+':'+p?.id,part=>piece(part,p||plain,finish.metal,()=>hafted(part,id,p||plain)),m.coarse?1:0);
+  const cfg=p||arms[id]||plain;
+  rigid(m,'shaft:'+id+':'+cfg.id,part=>piece(part,cfg,finish.metal,()=>hafted(part,id,cfg)),m.coarse?1:0);
 }

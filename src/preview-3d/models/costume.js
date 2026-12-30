@@ -1,3 +1,5 @@
+import {battleDress,parade} from './atelier/armour.js';
+import {fitHeadpiece} from './atelier/form.js';
 import {hair} from './garland.js';
 import {tassel} from './folds.js';
 import {streetwear} from './streetwear.js';
@@ -179,6 +181,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
       if(!look||look===2||look===4){
         if(!hidePack)fieldGear(part,id,palette);
         tailoring(part,id,palette,hidePack);
+        if(!look)battleDress(part,id,palette,hidePack);
       }
     }
     if(id==='firefighter'&&!look&&!hidePack)breathingSet(part);
@@ -205,6 +208,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const worn=!look&&!work&&kit?.helmPattern;
   const dye=work?0:kit?.helm;
   const fitted=worn&&(!melee||worn.family==='plate'&&/helm(et)?$/.test(worn.base))?worn:null;
+  const broad=!!m.sleeve&&!look&&!kit?.helmPattern;
   const wreath=fitted&&id==='dancer'&&fitted.base.endsWith('_headdress');
   // Keep the top of a fitted helmet just clear of the crown. Decorations
   // that float above the hairline still sit on their original mount.
@@ -212,7 +216,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
     /helm(?:et)?$/.test(fitted.base)?1.262:1.348;
   crown(m,(motion.look||0)-(motion.turn||0),motion.nod,motion.level,.024,()=>{
     const first=m.count;
-    rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0),part=>{
+    rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0)+(broad?'/portrait':''),part=>{
       if(wreath)surface(part,finish.hair,()=>hair(part));
       if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted,id));
       if(look===7)stockingCap(part,dark,cloth);
@@ -223,7 +227,9 @@ export function costume(m,id,time,walk,kit,motion={}) {
       if(!look){
         if(work)shiftGear(part,id,palette);
         else hatFittings(part,id);
+        surface(part,finish.metal,()=>parade(part,id,palette),trimPalette);
       }
+      if(broad)fitHeadpiece(part);
       metal(part,0,dye);
     },clothLevel);
     if(!look&&!fitted){

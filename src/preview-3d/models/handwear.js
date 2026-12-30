@@ -1,8 +1,46 @@
 import {ink,leather,brass,gold,pearl,sides,silver,steel,rigid,stroke,tau,bead} from './figure.js';
+import {finish,surface} from '../surfaces.js';
+import {piping} from '../modelling.js';
 import {inlay,crest,petal} from './etching.js';
 
 const fist={c:0xb95125,shadow:leather,edge:gold,shine:0xf09b48,gem:0xf5f6da,rank:1,mark:'sun'};
+// The practice pair shares the punch pivot with fitted weapons. Keep
+// the thumb inside the guard and roll the leather over the knuckles.
+function sparring(m,d,claws,open) {
+  const face=claws?0xc42133:0xfff2d2,shadow=claws?0x681935:0xbc8a59;
+  surface(m,claws?finish.leather:finish.cloth,()=>{
+    m.group(0,.008,-.119,0,()=>{
+      m.lathe([[0,0,0,ink],[0,.096,.084,ink],[.019,.116,.1,shadow],[.046,.116,.1,face],
+        [.105,.108,.1,face],[.117,.11,.1,shadow],[.138,.129,.106,face],
+        [.221,.14,.113,face],[.27,.129,.091,face],[.31,.085,.061,shadow],[.327,0,0,shadow]],14,true,true);
+    },1,Math.PI/2);
+    m.ellipsoid(-d*.113,-.042,.063,.058,.073,.092,claws?0x9c2036:0xe6c59c,10,6);
+    for(let i=-1;i<=1;i++){
+      const x=.075*i,z=.165-.018*Math.abs(i);
+      m.ellipsoid(x,.01,z,.059,.075,.052,face,10,5);
+      if(claws)surface(m,finish.metal,()=>{
+        m.block(x,.09,.094,.063,.039,.086,brass,.012);
+        const t=.314-.038*Math.abs(i);
+        m.sweep([[x,.091,.103,.025,steel],[x,.108,.162,.029,silver],
+          [x*1.12,.095,t-.075,.023,0xeffdff],[x*1.19,.043,t,0,steel]],5);
+      });
+    }
+    if(!claws){
+      for(let j=0;j<4;j++){
+        const z=.124-j*.059;
+        piping(m,t=>[.13*Math.cos(t*tau),.009+.107*Math.sin(t*tau),z+.038*Math.cos(t*tau+.17*j)],
+          12,.014,j===2?0xe6b374:pearl,5);
+      }
+      if(open)m.ellipsoid(-d*.122,.043,.122,.039,.049,.098,pearl,8,5);
+    }else{
+      for(const z of [-.104,-.027])m.rod(0,0,z,0,0,z+.014,.118,pearl,12);
+      for(const f of sides)m.rod(-.049*f,-.098,-.093,.049*f,-.106,-.029,.009,ink,5);
+    }
+  });
+}
 export function gauntlet(m,d,type,open,pattern){
+  if(!pattern&&(type==='claws'||type==='knuckles'))return rigid(m,'gauntlet:practice:'+type+':'+d+':'+Number(!!open),
+    part=>sparring(part,d,type==='claws',open),m.coarse||0);
   const p=pattern||fist,glove=type==='monk_gloves',claws=type==='claws';
   rigid(m,'gauntlet:'+type+':'+d+':'+Number(!!open)+':'+p.id,m=>{
     // Bands and lacing follow the inside of each wrist.
