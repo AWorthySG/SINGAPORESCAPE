@@ -3,6 +3,7 @@ import { WATCH_NAMES, WATCH_ROLES, watchId } from '../data/raidWatch.js';
 import { EXPEDITION_TIERS, PILLAGE_DEFENDER_HP } from '../data/expeditions.js';
 import { findPath } from '../engine/pathfinding.js';
 import { NPC } from './npc.js';
+import { reserveApproach, RESERVE_STEPS } from './raidApproach.js';
 
 // Street guards, the watch and residents share the same difficulty snapshot.
 // Scale the minimum too, before large HP pools and incoming hits are compressed.
@@ -175,7 +176,7 @@ export function deployWatch(g, raid) {
 
 // Enter from different sides on real streets. Keep the spawn inside the
 // playable radius, in reach of the player, away from the next street boss.
-export function deployReserve(g, raid, wave, slot) {
+export function deployReserve(g, raid, wave, slot, arrivals = {}) {
   const { town } = raid, cfg = g.pathCfg();
   const role = WATCH_ROLES[(wave + slot) % WATCH_ROLES.length];
   const side = (wave + slot) % 4;
@@ -185,14 +186,16 @@ export function deployReserve(g, raid, wave, slot) {
       for (let j = 0; j < r * 2; j++) {
         const u = j % 2 ? (j + 1) / 2 : -j / 2;
         const s = (side + turn) % 4;
-        const x = g.player.x + [r, -u, -r, u][s];
-        const y = g.player.y + [u, r, -u, -r][s];
+        const x = g.player.x + (s === 0 ? r : s === 1 ? -u : s === 2 ? -r : u);
+        const y = g.player.y + (s === 0 ? u : s === 1 ? r : s === 2 ? -u : -r);
+        if (arrivals.reachable && !arrivals.reachable(x, y)) continue;
         if (chebyshev(x, y, town.x, town.y) > radius || !g.world.inBounds(x, y) ||
             g.world.isBlocked(x, y) || g.world.objectAt(x, y)) continue;
         if ((Math.abs(x - town.x) === 6 && y === town.y) || (x === town.x && y === town.y + 3)) continue;
         if (g.npcsNearTile(x, y, 0).some(n => n.alive)) continue;
         const path = findPath(cfg, { x, y }, g.player, { reachAdjacent: true, maxNodes: 2400 });
-        if (path.length && path.length <= 18) return postGuard(g, raid, role, { x, y }, wave, slot);
+        if (path.length && path.length <= RESERVE_STEPS) return postGuard(g, raid, role, { x, y }, wave, slot);
+        if (arrivals.reachable === undefined) arrivals.reachable = reserveApproach(cfg, g.player);
       }
     }
   }

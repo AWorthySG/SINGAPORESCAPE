@@ -31,16 +31,25 @@ export function raiseAlarm(g, raid, person) {
   person.callUntil = g.tickCount + 6;
   raid.defence.caller = person;
   recordIncident(g, raid, person);
-  const guards = raid.watch.filter(standing).sort((a, b) => distance(a, person) - distance(b, person));
-  // Send the closest free patrol, plus a second responder within earshot.
-  // An area attack mustn't keep changing the first guard's assignment.
-  const free = guards.filter(n => !standing(n.respondingTo));
-  const escort = free[0];
-  const backup = free[1];
+  // An area attack may raise several alarms. Keep the two nearest free
+  // guards in watch order and honour earlier assignments in the same tick.
+  let escort, backup, onDuty = false, first = Infinity, second = Infinity;
+  for (const guard of raid.watch) {
+    if (!standing(guard)) continue;
+    onDuty = true;
+    if (standing(guard.respondingTo)) continue;
+    const d = distance(guard, person);
+    if (d < first) {
+      backup = escort; second = first;
+      escort = guard; first = d;
+    } else if (d < second) {
+      backup = guard; second = d;
+    }
+  }
   if (escort) escort.respond(g, person, true);
-  if (backup && distance(backup, person) <= 16) backup.respond(g, person, false);
+  if (backup && second <= 16) backup.respond(g, person, false);
   const message = escort ? escort.name + ' is responding.' :
-    guards.length ? 'The patrols are already engaged.' : 'No patrol can answer.';
+    onDuty ? 'The patrols are already engaged.' : 'No patrol can answer.';
   g.msg(person.name + ' calls for help! ' + message, 'combat');
   g.bus.emit('sfx', 'ability:windup');
   g.bus.emit('quest');
@@ -83,15 +92,21 @@ export function defenceCleared(raid) {
 
 export function raidDefenceStatus(g, raid) {
   const d = raid.defence;
-  const active = raid.watch.filter(standing);
-  const reserves = active.filter(n => n.reinforcement);
   const order = d.queue[0];
-  const priority = (reserves.length ? reserves : active).sort((a, b) =>
-    Number(!!b.respondingTo) - Number(!!a.respondingTo) || distance(a, g.player) - distance(b, g.player))[0];
+  let priority, remaining = 0, best = -1, closest = Infinity;
+  for (const guard of raid.watch) {
+    if (!standing(guard)) continue;
+    if (guard.reinforcement) remaining++;
+    const rank = (guard.reinforcement ? 2 : 0) + Number(!!guard.respondingTo);
+    const away = distance(guard, g.player);
+    if (rank > best || (rank === best && away < closest)) {
+      priority = guard; best = rank; closest = away;
+    }
+  }
   return {
-    wave: d.wave, total: d.plan.length, remaining: reserves.length,
+    wave: d.wave, total: d.plan.length, remaining,
     nextAt: d.plan[d.wave + d.queue.length]?.at || 0,
-    waiting: !!order && order.due <= g.tickCount && reserves.length >= 4 + raid.tier,
+    waiting: !!order && order.due <= g.tickCount && remaining >= 4 + raid.tier,
     incoming: d.queue.reduce((sum, o) => sum + o.count - o.sent, 0),
     seconds: order ? Math.max(0, Math.ceil((order.due - g.tickCount) * TICK_MS / 1000)) : 0,
     caller: d.caller?.callUntil > g.tickCount ? d.caller : null,
@@ -106,9 +121,11 @@ export function tickDefence(g, raid) {
   if (!order || g.tickCount < order.due) return;
   // Deploy only a bounded number at once. The rest wait for a vacancy.
   let slots = 4 + raid.tier - raid.watch.filter(n => n.reinforcement && standing(n)).length;
-  const before = order.sent;
+  // Path reachability is common to this wave, square occupancy isn't.
+  // Forget the mask on the next tick in case a door or the player moved.
+  const before = order.sent, arrivals = {};
   while (slots-- > 0 && order.sent < order.count) {
-    const guard = deployReserve(g, raid, order.number, order.sent);
+    const guard = deployReserve(g, raid, order.number, order.sent, arrivals);
     if (!guard) break; // Try a new street next tick if the arrival lane is occupied.
     const person = raid.residents.find(n => n.alertUntil > g.tickCount && standing(n) &&
       !raid.watch.some(w => standing(w) && w.respondingTo === n));

@@ -199,12 +199,23 @@ export function nextBuilding(g, raid, cycle = false) {
 // monsters or use the normal boss-travel route when a street is empty.
 export function pillageTarget(g, raid, picked, inReachOnly = false) {
   const distance = n => chebyshev(g.player.x, g.player.y, n.x, n.y);
+  let reach;
   const available = n => n?.alive && n.hp > 0 && n !== g._pickSkip &&
-    (g._autoSkip.get(n.entityId) || 0) <= g.tickCount && (!inReachOnly || distance(n) <= g.attackRange());
+    (g._autoSkip.get(n.entityId) || 0) <= g.tickCount && (!inReachOnly || distance(n) <= (reach ??= g.attackRange()));
   if (picked?.townRaid && available(picked) &&
       (picked === raid.foe || raid.targets?.includes(picked) || raid.watch.includes(picked) || raid.residents.includes(picked))) return picked;
-  const nearest = list => list.filter(available).sort((a, b) => distance(a) - distance(b))[0];
-  const reserves = nearest(raid.watch.filter(n => n.reinforcement));
+  // Keep the first of two equally close targets, exactly as the former
+  // stable sort did. A volley can ask several times during one frame.
+  const nearest = (list, accepts) => {
+    let best, range = Infinity;
+    for (const n of list) {
+      if ((accepts && !accepts(n)) || !available(n)) continue;
+      const d = distance(n);
+      if (d < range) { best = n; range = d; }
+    }
+    return best;
+  };
+  const reserves = nearest(raid.watch, n => n.reinforcement);
   if (!raid.pillage) return reserves || (available(raid.foe) ? raid.foe : null);
   // Residents are optional. Only seek them out on an explicit order.
   if (raid.priority === 2) {
@@ -213,8 +224,8 @@ export function pillageTarget(g, raid, picked, inReachOnly = false) {
   }
   const building = nearest(raid.targets);
   if (raid.priority === 1 && building) return building;
-  const threat = nearest(raid.watch.filter(n => n.target === g.player));
-  if (threat && distance(threat) <= Math.max(3, g.attackRange())) return threat;
+  const threat = nearest(raid.watch, n => n.target === g.player);
+  if (threat && distance(threat) <= Math.max(3, reach ?? g.attackRange())) return threat;
   if (reserves) return reserves;
   if (available(raid.foe)) return raid.foe;
   const post = raid.targets[raid.district];
