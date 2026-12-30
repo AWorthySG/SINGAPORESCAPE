@@ -1140,6 +1140,9 @@ export class Renderer {
     const battle = this._combatBusy = combatPressure(game, crowd);
     this._clarity ||= new CombatClarity();
     const trimBystanders = (constrained || heat > 0 || battle) && !game.photoMode;
+    // A splash can make the whole street flinch together. Keep the hit
+    // reaction, but avoid giving every distant victim a new cast shadow.
+    const packed = battle && (crowd || constrained || game.townRaid?.pillage) && game.graphicsProfile !== 'ultra';
     const idleRadius2 = heat ? 16 : constrained ? 25 : 49;
     const stillRadius2 = heat ? 49 : constrained ? 81 : 169;
     const heroTile = game.player;
@@ -1291,9 +1294,11 @@ export class Renderer {
       const dxTiles = n.x - heroTile.x, dyTiles = n.y - heroTile.y;
       const distance2 = dxTiles * dxTiles + dyTiles * dyTiles;
       const greeting = n.heroLook && !n._heroLookFailed ? -1 : waveK(n, timeMs);
-      const actorFocus = n === focus || n === game.player.target || n === game.worldSelection?.ref || n === game.hover?.npc || n.def.boss ||
-        n.target === heroTile || n.ally || n.windup > 0 || n.telegraph > 0 || n.castT > 0 || n.hurt > 0 || n.swing > 0 || greeting >= 0 || distance2 <= 9;
-      const idleAtRange = !fullMotion && !actorFocus && distance2 > idleRadius2 && !n.isMoving &&
+      const actorFocus = n === focus || n === game.player.target || n === game.worldSelection?.ref || n === game.hover?.npc ||
+        n === game.aim?.foe || n.def.boss || n.target === heroTile || n.ally || n.windup > 0 || n.telegraph > 0 ||
+        n.castT > 0 || n.swing > 0 || greeting >= 0 || distance2 <= 9 || n.raidResident && n.callUntil > game.tickCount ||
+        (n.hurt > 0 && (!packed || distance2 <= 25));
+      const idleAtRange = !fullMotion && !actorFocus && !(n.hurt > 0) && distance2 > idleRadius2 && !n.isMoving &&
         !(n.turnT > 0 || n.animMove > .01 || n.spawnT > 0 || n.target || n.champion || n.mechHealer);
       const stillPose = idleAtRange && distance2 > stillRadius2;
       // Stagger the remaining idle samples by spawn so the crowd never
@@ -1324,9 +1329,11 @@ export class Renderer {
       const face = (n.faceX || n.facing?.dx || 1) < 0 ? -1 : 1;
       const posing = worldSun?.on && !calm && n.def.boss && n === focus
         ? bossShadowPose(n.swingProgress?.(), windAge, n.castT > 0 ? 1 - n.castT / 700 : 0, this._bossShadowPose ||= {}) : null;
-      const cast = !simplify && worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
+      const contactOnly = packed && distance2 > 36 && !n.def.boss && n !== focus && n !== game.player.target &&
+        n !== game.aim?.foe && n !== game.worldSelection?.ref && n !== game.hover?.npc;
+      const cast = !contactOnly && !simplify && worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
         calm ? face : turnFacing(face, turn), worldSun, sky * (sp?.a ?? 1), posing);
-      drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast || bystander);
+      drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast || bystander || contactOnly);
       if (n.def.boss) drawBossGlow(ctx, n, sx, sy, sc, timeMs, calm || trim);   // cast glow, heal pulse (hazardart.js)
       // (Sorted by where it stands: c.y is lifted on raised ground, c.lift says by how much.)
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);

@@ -190,6 +190,25 @@ test('ground figures: the copy and upload a frame on average, the slowest copy, 
   assert.match(text, /Terrain · WebGL\nground copy 1\.2 · max 5\.0 · upload 0\.4 ms\nground layer 0\.65 Mpx capped\nGPU Apple GPU\n/);
 });
 
+test('the live 3D readout reports the active scene and releases it on a view change', () => {
+  const g = freshGame();
+  g.camera.resize(390, 664, 1.6, 2);
+  g.deviceProfile = { active: 'phone' };
+  let scene = { actors: 83, pages: 16, crowd: 'Heavy' };
+  const hud = new PerfHud(g, { width: 780, height: 1328 }, undefined, () => false,
+    undefined, undefined, undefined, () => scene);
+  for (let i = 1; i <= 20; i++) hud.frame(1000 + i * 50, 4, 8, 14);
+  hud.refresh(2000);
+  assert.match(hud.text, /83 actors · 16 sections/);
+  assert.equal(hud.figures(2000).drawn, 83);
+  assert.equal(hud.figures(2000).webglTerrain, true);
+  scene = null;
+  hud.refresh(2050);
+  assert.ok(!hud.text.includes('Crowd load'));
+  assert.equal(hud.figures(2050).webglTerrain, false);
+  hud.remove();
+});
+
 test('the readout times the ground only while it is on, and shows it on a phone too', () => {
   const g = freshGame();
   g.camera.resize(390, 664, 1.6, 2);

@@ -43,6 +43,16 @@ test('camera cuts, changing countries and photo mode discard old crowd limits', 
   assert.equal(scene.actorBudget, 21);
 });
 
+test('Ultra restores the full frame immediately after an automatic crowd limit', () => {
+  const scene = makeScene();
+  crowdBudget(scene, 52, 23);
+  assert.equal(scene.crowd, 2);
+  scene.game.graphicsProfile = 'ultra';
+  crowdBudget(scene, 52, 23);
+  assert.equal(scene.crowd, 0);
+  assert.equal(scene.actorBudget, 13);
+});
+
 test('siege attacks and busy raid streets use the shared battle presentation', () => {
   const { game } = makeScene();
   assert.equal(combatPressure(game, true), false);

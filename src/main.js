@@ -260,7 +260,7 @@ function showPerf(on) {
   import('./ui/perfhud.js').then((m) => {
     if (ui.perfOn && !perfHud) {
       perfHud = new m.PerfHud(game, canvas, () => autoScale, () => renderer._islandFrame,
-        () => renderer.island.groundSpriteCount, () => renderer.island, () => renderer.depth);
+        () => renderer.island.groundSpriteCount, () => renderer.island, () => renderer.depth, () => renderer.three?.performanceView());
 
     }
   }).catch(() => {});
@@ -471,8 +471,10 @@ ui.setDeviceProfile = (choice, restore = false) => {
   ui._refreshDisplaySettings?.();
 };
 ui.readDesktopPerformance = () => ({
-  textureMode: renderer.island.groundTextureMode,
-  gpuMs: renderer.island.gpuMs, effectMode: renderer.island.effectMode, effectCount: renderer.island.effectCount,
+  ...(renderer.three ? { world3d: renderer.three.performanceView() } : {
+    textureMode: renderer.island.groundTextureMode,
+    gpuMs: renderer.island.gpuMs, effectMode: renderer.island.effectMode, effectCount: renderer.island.effectCount,
+  }),
   figures: cadence.figures, displayHz: cadence.displayHz, target: game.worldFrameTarget,
   metrics: stats.read(cadence.figures?.count || 0), art: artCacheStats(), routes: routeStats,
   width: canvas.width, height: canvas.height, scale: autoScale,

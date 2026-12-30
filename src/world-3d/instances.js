@@ -117,7 +117,7 @@ export class Instances {
     // Give a newly arrived wave its own lighter silhouettes immediately.
     // Promote the nearest first, without rebaking existing models when
     // pressure changes. Selected actors are posed outside this cache.
-    if(npc&&!far&&!scene.game.photoMode&&!items.has(key)&&
+    if(npc&&!far&&!scene.game.photoMode&&scene.game.graphicsProfile!=='ultra'&&!items.has(key)&&
         this.newFoes>=(scene.crowd>1?1:scene.crowd||this.compact?2:4))far=true;
     // Give the object under inspection its studio silhouette, without
     // rebuilding the entire district or changing the poses of the crowd.

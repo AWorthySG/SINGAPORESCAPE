@@ -12,6 +12,14 @@ Use [the online adventure](https://adventure.a-worthy.com/) for a shared charact
 - Normal roaming monsters, town raids and gathering sites are personal. Players can see each other travelling and working. Party bosses have shared health and the Arena runs live matches.
 - On a device without WebGL the adventure remains playable in 2.5D. Your character can still join players using 3D.
 
+## Crowded battles and raids
+
+In **Settings**, search for **Graphics**. Start with **Automatic** on a computer or **Adaptive** on a phone. **Balanced** keeps the angled view and uses lighter scenery from the start.
+
+In 3D the camera keeps nearby streets ready as you move. In a crowd it spends more time on your character, your target and incoming attacks. Distant actors can use simpler poses and repeated hits can share a number. Damage, loot, XP, raid timers and movement follow the same rules at every detail level. Photo mode and Ultra keep the normal 3D detail budget.
+
+Turn on **Show performance** in Settings to see frame rate and **Crowd load**. **Busy** cuts extra lighting and reflection work. **Heavy** also reduces distant effects and the number of actors that get a fully animated pose every frame. These limits ease after the fight. The **Performance dashboard** shows how many terrain sections are visible and how many are held ready for the next camera turn.
+
 ## World zoom
 
 Use **−** and **+** below the minimap to see more of the surrounding area or look closer. Press the percentage between them to return to **100%**. Open **Settings → Display → World zoom** for a slider. The separate **1×** control changes only the minimap.
