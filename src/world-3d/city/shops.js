@@ -2,6 +2,7 @@ import { base, sides, cream, white, wood, teak, sand, plaster, glass, brick, gol
   navy, red, jade, slate, steel, clay, archWindow, panes, shade, roof, plantPot, rosette, badge, bead,
   pillar, lantern, loop, plank } from '../ports/masonry.js';
 import { canvasShade, courses, facing, windowLight } from '../../preview-3d/carpentry.js';
+import {shopSides,roofLights,arcade,shophouse} from './shopfront.js';
 import { basket } from '../ports/trade.js';
 import { SUPERMARKETS } from '../../data/supermarkets.js';
 import { letters } from './letters.js';
@@ -74,14 +75,10 @@ function grocer(m,chain,lod) {
     for(let j=-8;j<=8;j++)m.box(j*.166,1.677,.611,.039,.302,.073,0x60c16c);
     m.box(0,1.261,.827,3.034,.127,.354,gold);
   } else if(chain==='coldstorage'){
-    m.ellipsoid(0,1.82,.084,1.516,.414,.812,0x638657,13,7);
-    if(!lod)for(let j=-3;j<=3;j++){
-      const x=.36*j,y=1.82+.416*Math.sqrt(1-(x/1.524)**2);
-      m.rod(x,1.822,.714,x,y,.104,.031,brass,7);
-    }
+    arcade(m,lod);
     for(const d of sides){
       for(const x of [.414,1.291])pillar(m,x*d,.678,.218,1.246,.059,wood,brass,false);
-      m.box(.885*d,1.902,.729,.314,.231,.087,gold);
+      m.box(.942*d,1.826,.729,.246,.093,.087,gold);
     }
   } else {
     const market=chain==='shengsiong';
@@ -91,9 +88,9 @@ function grocer(m,chain,lod) {
     });
     courses(m,0,0,[[2.116,2.939,1.461,.121,market?0xf29e33:sky],[2.189,2.98,1.47,.14,white],
       [2.234,2.956,1.477,.14,steel]]);
+    roofLights(m,market,lod);
     if(!lod)for(const k of sides){
       m.box(1.356*k,2.257,0,.035,.061,1.309,cream);
-      m.box(0,2.253,.655*k,2.741,.053,.041,white);
       m.box(1.296*k,1.991,.649,.037,.371,.078,market?red:sky);
       m.block(.83*k,2.283,-.301,.488,.112,.442,cream,.037);
       m.frustum(.83*k,2.346,-.301,.153,.153,.03,slate,12);
@@ -179,10 +176,14 @@ export function shopModel(o,lod) {
     for(const s of sides){
       pillar(m,1.296*s,.617,.126,1.403,.089,frame,cream,false);
       m.group(1.368*s,.87,-.02,s*1.571,()=>panes(m,0,0,.014,.9,.831,glass,frame,lod));
-      if(!lod)m.group(s*.684,1.002,-.775,Math.PI,()=>panes(m,0,0,.024,1.066,.709,glass,frame,false));
     }
+    const label=chain==='yakun'?'YA KUN':name.toUpperCase().replace('’',"'");
+    shopSides(m,{chain,lod,grocery,frame,label,sign:c,text:txt});
     if(grocery)grocer(m,chain,lod);
-    else cafe(m,chain,lod);
+    else{
+      cafe(m,chain,lod);
+      shophouse(m,chain,lod);
+    }
     m.block(0,1.544,.77,2.946,.493,.369,frame,.076);
     // Project the enamel beyond the frame. The old front face was
     // one millimetre behind the trim, covering the chain's own colour.
@@ -197,9 +198,11 @@ export function shopModel(o,lod) {
       if(chain==='oldchangkee')m.ellipsoid(0,1.899,.706,.444,.14,.13,gold,11,6);
     }
     m.box(0,1.322,.788,2.904,.045,.346,frame);
-    const label=chain==='yakun'?'YA KUN':name.toUpperCase().replace('’',"'");
-    if(!lod)surface(m,illuminated.sign,()=>letters(m,0,1.555,.992,2.494,.264,label,txt));
-    else m.box(0,1.55,.993,1.434,.068,.021,txt);
+    surface(m,illuminated.sign,()=>letters(m,0,1.555,.992,2.494,.264,label,txt));
+    if(lod)for(let i=-5;i<=5;i++){
+      const x=i*.254;
+      m.quad([x-.127,1.352,.928],[x-.127,1.196,1.066],[x+.127,1.196,1.066],[x+.127,1.352,.928],i%2?cream:c);
+    }
     if(!lod)for(const s of sides){
       plantPot(m,s*1.294,.148,.955,.148,wood);
       rosette(m,1.294*s,.346,.954,.172,jade,7,.986);
