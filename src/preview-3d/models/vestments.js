@@ -147,9 +147,8 @@ export function vestments(m,id,[shade,main]){
   }
   surface(m,finish.metal,()=>{
     if(id==='sorcerer'){
-      const pt=i=>[.094*Math.cos(i*.457),.617+.093*Math.sin(i*.457),.507,.006+.032*Math.sin((i-2)*Math.PI/10),gold];
-      m.curve(Array.from({length:11},(_,i)=>pt(i+2)),8);
-      badge(m,.063,.623,.521,.044,gleam,5);
+      // The enamel star sits within the open edge of the crescent.
+      badge(m,.055,.607,.537,.044,gleam,5);
     } else if(paladin) {
       for(const [width,z,c] of [[.082,.473,brass],[.063,.5,gold]]){
         m.block(0,.523,z,width,.224+width*.28,.034,c,.017);

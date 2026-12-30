@@ -1,3 +1,5 @@
+import {ceremony,vesture} from './atelier/festival.js';
+import {fieldCap,fieldJacket} from './atelier/field.js';
 import {battleDress,parade} from './atelier/armour.js';
 import {brush,paintVersion} from './atelier/pigment.js';
 import {fitHeadpiece} from './atelier/form.js';
@@ -183,7 +185,11 @@ export function costume(m,id,time,walk,kit,motion={}) {
       if(!look||look===2||look===4){
         if(!hidePack)fieldGear(part,id,palette);
         tailoring(part,id,palette,hidePack);
-        if(!look)battleDress(part,id,palette,hidePack);
+        if(!look){
+          battleDress(part,id,palette,hidePack);
+          fieldJacket(part,id,palette);
+          vesture(part,id,palette);
+        }
       }
     }
     if(id==='firefighter'&&!look&&!hidePack)breathingSet(part);
@@ -231,6 +237,10 @@ export function costume(m,id,time,walk,kit,motion={}) {
         if(work)shiftGear(part,id,palette);
         else hatFittings(part,id);
         surface(part,finish.metal,()=>parade(part,id,palette),trimPalette);
+        surface(part,finish.cloth,()=>{
+          fieldCap(part,id,palette);
+          ceremony(part,id,palette);
+        },trimPalette);
       }
       if(broad)fitHeadpiece(part);
       if(study&&!dye)brush(part,id);
