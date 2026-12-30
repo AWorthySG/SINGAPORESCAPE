@@ -476,7 +476,7 @@ ui.readDesktopPerformance = () => ({
   figures: cadence.figures, displayHz: cadence.displayHz, target: game.worldFrameTarget,
   metrics: stats.read(cadence.figures?.count || 0), art: artCacheStats(), routes: routeStats,
   width: canvas.width, height: canvas.height, scale: autoScale,
-  drawn: renderer._npcsInView?.length ?? 0, gpu: !!renderer._islandFrame,
+  drawn: renderer.three?.visibleActors?.length ?? renderer._npcsInView?.length ?? 0, gpu: !!(renderer.three || renderer._islandFrame),
   batched: renderer._islandFrame ? renderer.island.batchedSprites : 0,
 });
 ui.openDesktopPerformance = () => showDesktopPerformance(ui);
@@ -800,7 +800,7 @@ function frame(gameTime, dt, elapsed, stamp) {
       const work = now() - t;
       let loadingSpike = false;
       if (drawInterval > 0 && drawInterval <= 1000) {
-        loadingSpike = stats.hitches.sample(game, renderer._npcsInView?.length ?? 0, drawInterval, p1 - p0, p3 - p2, worldInCombat, p3);
+        loadingSpike = stats.hitches.sample(game, renderer.three?.visibleActors?.length ?? renderer._npcsInView?.length ?? 0, drawInterval, p1 - p0, p3 - p2, worldInCombat, p3);
         // Both ends of a trend interval must be active, including when
         // unlimited refresh and a deliberately quiet backdrop share rate 0.
         stats.frame(p1 - p0, p3 - p2, previousActiveDraw && !returningFrame ? drawInterval : 0, rate);

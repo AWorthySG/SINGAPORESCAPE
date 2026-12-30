@@ -48,7 +48,7 @@ export class Reflection {
   draw(scene) {
     const {gl,view,stream,figures,game,ground,instances,light,horizon,canvas}=scene;
     this.amount=0;
-    if (this.failed||game.lowFx||game.desktopEco||game.fxTrim||!ground.shore&&!ground.street)return;
+    if (scene.crowd||this.failed||game.lowFx||game.desktopEco||game.fxTrim||!ground.shore&&!ground.street)return;
     if(scene.small&&!game.photoMode&&(view.pitch>1.01||!ground.shore))return;
     const plane=ground.shore?-.044:0;
     const reflected=camera(view,plane);

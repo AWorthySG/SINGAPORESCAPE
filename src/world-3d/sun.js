@@ -120,17 +120,19 @@ export class Sun {
     const {gl,view,stream,figures,game,instances,canvas}=scene;
     this.amount=0;
     this.light=scene.light;
-    this.soft=!scene.small&&!(game.autoRenderStep>=1);
+    this.soft=!scene.crowd&&!scene.small&&!(game.autoRenderStep>=1);
     this.detail=!game.lowFx&&!game.desktopEco&&!game.fxTrim&&!(game.autoRenderStep>=2);
+    // Keep the cheap ground shadows and local lights even without the
+    // second geometry pass for the directional shadow map.
     if(game.lowFx||game.desktopEco||game.fxTrim)return;
-    if(!this.map&&!this.failed&&this.light.direct>.025)this.init(scene.small);
+    if(!(scene.crowd>1)&&!this.map&&!this.failed&&this.light.direct>.025)this.init(scene.small);
     // Snap to the atlas, independent of view rotation, to avoid visible
     // crawling along window sills and fingers as the camera follows.
     const span=Math.min(46,Math.ceil(view.distance*1.15+4)*2);
     const step=span/(this.size||768);
     this.grid=[Math.round(view.x/step)*step,Math.round(view.z/step)*step,1/span];
     this.lanterns.paint(scene,this.grid);
-    if(this.failed||this.light.direct<=.025||this.light.moon&&scene.small)return;
+    if(scene.crowd>1||this.failed||this.light.direct<=.025||this.light.moon&&scene.small)return;
     this.amount=this.light.direct;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,null);

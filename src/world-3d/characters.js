@@ -23,12 +23,13 @@ import { creatureLabel, rememberCrest } from './creatureLabels.js';
 import { partFrame, projectParts } from './bossParts.js';
 import { menuItem, serveDish } from './kitchen/menu.js';
 import { elevation } from './view.js';
+import { crowdBudget } from './crowd.js';
 import { storyBystander } from './sightline.js';
 
 // renderCenter already includes the old isometric elevation. Recover true
 // map coordinates before sampling the height in 3D, including moving targets.
 function locate(actor,out){
-  const c=actor.renderCenter?.();
+  const c=actor.renderCenter?.(out);
   out.x=c?c.x/TILE:(actor.fx??actor.x)+.5;
   out.z=c?(c.y+(c.lift||0))/TILE:(actor.fy??actor.y)+.5;
   return out;
@@ -174,7 +175,7 @@ function locals(scene,row) {
   let yaw=yawOf(n.facing);
   const focus=speaking?game.player:n.allyTarget||n.target;
   if (focus&&!walk) {
-    const p=position(focus);
+    const p=locate(focus,scene.focusPoint??={});
     if (Math.abs(x-p.x)+Math.abs(z-p.z)>.02) yaw=Math.atan2(p.x-x,p.z-z);
   }
   const old=scene.facing.get(n);
@@ -189,9 +190,12 @@ function locals(scene,row) {
   const telegraph=!!(n.windup||n.castT>0||n.mech?.type==='cast');
   const moving=walk||swing||hurt||dying||calling||telegraph;
   const essential=speaking||focused||parts||n.arenaGhost||heroAlly&&swing;
-  const acting=(telegraph||calling||swing||dying)&&d<13&&scene.acting<scene.actorBudget;
+  // During a rush the closest attacks go first. The rest still animate
+  // using separate ready, call and walking poses in the instance buffer.
+  const room=scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget;
+  const acting=(telegraph||calling||swing||dying)&&d<13&&(scene.crowd?room:scene.acting<scene.actorBudget);
   if(acting)scene.acting++;
-  const detail=essential||acting||(d<(moving||boss?11:6.6)&&scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget);
+  const detail=essential||acting||(d<(moving||boss?11:6.6)&&room);
   if(detail)scene.detail++;
   row.detail=!!detail;
   let w=show,h=show,box,first=-1;
@@ -208,7 +212,7 @@ function locals(scene,row) {
       else creature(m,model,n,t,walk,swing,hurt,calling,parts,speaking&&!scene.calm?'speak':null);
     };
     if (detail) {
-      figures.coarse=essential?0:scene.small||game.lowFx||game.fxTrim||d>4.35?1:0;
+      figures.coarse=essential?0:scene.crowd>1||scene.small||game.lowFx||game.fxTrim||d>4.35?1:0;
       if(!heroAlly)first=figures.count;
       figures.group(x,y,z,yaw,()=>build(figures),s,-hurt*.135,dying*1.35);
       figures.coarse=0;
@@ -296,8 +300,7 @@ export function characters(scene) {
   const {game,view}=scene;
   const near=game.viewportNpcs?game.viewportNpcs(...scene.bounds):game.nearbyNpcs();
   scene.acting=scene.detail=0;
-  scene.actorBudget=game.lowFx?3:game.fxTrim||scene.small?6:game.photoMode?21:13;
-  scene.vertexBudget=game.lowFx?34000:game.fxTrim||scene.small?64000:152000;
+  let threats=0;
   // Sort a separate list. The simulation's candidate order is also used
   // by auto-targeting, and must never depend on the camera or quality.
   const {x:px,z:pz}=scene.heroPos;
@@ -317,14 +320,18 @@ export function characters(scene) {
     if(!view.inFrame(view.onScreen(x,y,z,row.pt),2.14*scale))continue;
     const dx=x-px,dz=z-pz;
     row.range2=dx*dx+dz*dz;
+    const alert=n.windup||n.castT>0||n.mech?.type==='cast'||n.raidResident&&n.callUntil>game.tickCount;
+    const attacking=n.target===game.player;
+    if(n.alive&&row.range2<169&&(alert||attacking))threats++;
     // A small bias lets two passing neighbours finish their strides
     // without repeatedly exchanging the last animated-model slot.
-    row.priority=row.range2-(n===scene.speaker?96:0)-(row.detail&&scene.now-row.last<125?2.62:0)
-      -(n.target===game.player||n.allyTarget?38:0)
-      -(n.windup||n.castT>0||n.raidResident&&n.callUntil>game.tickCount?28:0)-(n.def.boss?44:0);
+    row.priority=row.range2-(n===scene.speaker||n===game.player.target||n===game.aim?.foe?144:0)
+      -(row.detail&&scene.now-row.last<125?2.62:0)
+      -(attacking||n.allyTarget?38:0)-(alert?72:0)-(n.def.boss?44:0);
     row.last=scene.now;
     actors.push(row);
   }
+  crowdBudget(scene,actors.length,threats);
   actors.sort((a,b)=>a.priority-b.priority);
   // Frame only the scripted conversation. Keep every resident in the
   // simulation and restore the street as soon as the shot ends.
