@@ -210,9 +210,9 @@ export function costume(m,id,time,walk,kit,motion={}) {
     /helm(?:et)?$/.test(fitted.base)?1.262:1.348;
   m.group(0,.024,0,(motion.look||0)-(motion.turn||0),()=>{
     const first=m.count;
-    rigid(m,fitted?'hat/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0),part=>{
+    rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0),part=>{
       if(wreath)surface(part,finish.hair,()=>hair(part));
-      if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted));
+      if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted,id));
       if(look===7)stockingCap(part,dark,cloth);
       else if(!melee||!battleHelmet(part,id)){
         headwear(part,id,palette);

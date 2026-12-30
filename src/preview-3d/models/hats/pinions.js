@@ -6,7 +6,7 @@ import { badge, bead, brass, gleam, gold, silver, sides } from '../figure.js';
 // Mount a folded vane between two points in the hat's frame. Taper
 // individual barbs back towards the shaft rather than serrating the
 // whole edge. Keep a clean paired silhouette on a small screen.
-function vane(m,root,tip,width,curve,base,high,thread,side=1,metal=false) {
+export function vane(m,root,tip,width,curve,base,high,thread,side=1,metal=false) {
   const [x,y,z]=root,dx=tip[0]-x,dy=tip[1]-y,dz=tip[2]-z;
   const len=Math.max(.01,Math.hypot(dx,dy));
   const ux=dy/len,uy=-dx/len;
@@ -42,7 +42,7 @@ function vane(m,root,tip,width,curve,base,high,thread,side=1,metal=false) {
 
 // A bezel with a faceted stone is visible from either side of the helm.
 // Its backing meets the original pivot or the turned hem of the hat.
-function stud(m,x,y,z,angle,r,metal,gem){
+export function stud(m,x,y,z,angle,r,metal,gem){
   m.group(x,y,z,angle,()=>surface(m,finish.metal,()=>{
     m.ellipsoid(0,0,0,r,r,.031,brass,10,4);
     m.ellipsoid(0,0,.015,r*.901,r*.901,.026,metal,10,4);
@@ -157,8 +157,8 @@ function countingCap(m){
   });
 }
 
-// The pointed visor and feather comb remain distinct. No headwear is
-// changed on an equipped helm or when another costume owns the hat.
+// The class hat in the wardrobe. An equipped piece keeps its own
+// shell and uses the fittings in mount.js instead.
 export function hatFittings(m,id){
   switch(id){
     case 'knight':return knight(m);
