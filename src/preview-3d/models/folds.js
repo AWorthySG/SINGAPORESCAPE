@@ -4,7 +4,7 @@ import { badge, bead, brass, gleam, gold, pearl, sides, stroke, tau } from './fi
 // Two broad wrapped bands overlap above the forehead cross. The leading
 // edge makes the inverted V of the class portrait. The reverse band turns
 // over the rear of the head and terminates in a knot at the nape.
-export function wrap(m,dark,cloth,edge){
+export function wrap(m,dark,cloth,edge,loose=false){
   const crown=cloth===0x77227e?0xa339a2:tint(cloth,1.12);
   m.lathe([[1.244,.34,.304,dark],[1.282,.367,.329,dark],
     [1.38,.364,.327,cloth],[1.455,.328,.304,cloth],[1.543,.241,.222,crown],
@@ -29,7 +29,7 @@ export function wrap(m,dark,cloth,edge){
   m.group(.333,1.231,-.231,2.157,()=>{
     m.ellipsoid(0,0,0,.102,.079,.083,dark,14,8);
     m.ellipsoid(-.014,.013,.025,.091,.072,.082,cloth,13,6);
-    for(const d of sides){
+    if(!loose)for(const d of sides){
       const sash=(u,v)=>{
         const x=(v-.5)*.127;
         const s=Math.sin(Math.PI*u);

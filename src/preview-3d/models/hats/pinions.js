@@ -1,7 +1,7 @@
 import { piping, sheet, tint } from '../../modelling.js';
 import { finish, surface } from '../../surfaces.js';
 import { mix } from '../../carpentry.js';
-import { badge, brass, gleam, gold, silver, sides } from '../figure.js';
+import { badge, bead, brass, gleam, gold, silver, sides } from '../figure.js';
 
 // Mount a folded vane between two points in the hat's frame. Taper
 // individual barbs back towards the shaft rather than serrating the
@@ -98,11 +98,88 @@ function field(m,id){
   }
 }
 
+// The Juggernaut lifts the slotted brow over a locking spine. Each half
+// rolls away from the face with its own hinge and a recessed backing.
+function browPlate(m) {
+  surface(m,finish.metal,()=>{
+    for(const d of sides){
+      const plate=(u,v,h=0)=>{
+        const a=.153+1.247*u,r=.405+.037*(1-v)+h-.023*u;
+        return [d*r*Math.sin(a),1.387-.1*u+.173*v+.032*Math.sin(u*3.14)-.057*u*v,r*Math.cos(a)];
+      };
+      const n=m.coarse?7:13;
+      sheet(m,plate,n,3,(u,v)=>tint(0x415277,.71+.46*v),d<0);
+      for(const a of [0,1]){
+        piping(m,t=>plate(t,a,.001),n,.017,a===1?silver:0x232f51,5);
+        sheet(m,(t,s)=>plate(t,a,-.145*s),n,2,0x34415d,a===1?d<0:d>0);
+      }
+      for(let j=0;j<5;j++){
+        const slot=(u,v,b)=>plate(.049+.159*j+.099*u-.037*v,.158+.664*v,b);
+        sheet(m,(u,v)=>slot(u,v,.004),2,2,0x141a30,d<0);
+        if(!m.coarse)piping(m,t=>slot(t,0,.008),3,.005,silver,4);
+      }
+      stud(m,.429*d,1.346,.155,d*1.173,.073,silver,0x41c5d6);
+    }
+  });
+}
+
+function cord(m,id) {
+  const monk=id==='monk',c=monk?0xa51e14:0x981d18;
+  const y=monk?1.256:1.217;
+  const band=(u,v)=>{
+    const a=(u-.5)*3.22,r=.411+.016*Math.sin(3.14*v);
+    return [r*Math.sin(a),y+.079*(v-.5)+.074*(1-Math.cos(a)),-r*Math.cos(a)];
+  };
+  surface(m,finish.cloth,()=>{
+    sheet(m,band,18,3,c,true);
+    piping(m,t=>band(t,.83),18,.01,monk?gold:0xff8b4d,5);
+    m.ellipsoid(0,y,-.421,.088,.064,.052,c,10,5);
+    for(const d of sides){
+      m.sweep([[0,y,-.41,.024,c],[.137*d,y+.075,-.457,.037,0xf47826],
+        [.178*d,y+.031,-.464,.036,c],[.118*d,y-.011,-.484,.026,c],
+        [0,y,-.437,.021,c]],6,true);
+    }
+  });
+  if(monk)stud(m,0,y,-.469,Math.PI,.057,gold,0x1bb486);
+}
+
+function countingCap(m){
+  surface(m,finish.metal,()=>{
+    for(const d of sides){
+      const strand=t=>{
+        const a=.146+1.524*t;
+        return [d*.356*Math.sin(a),1.413+.016*t-.051*Math.sin(t*3.14),.348*Math.cos(a)];
+      };
+      piping(m,strand,13,.008,gold,5);
+      if(!m.coarse)for(let j=0;j<8;j++)bead(m,...strand(.13*j),.013,j%2?gold:gleam);
+      stud(m,d*.353,1.41,-.023,d*1.596,.053,gold,0x168884);
+    }
+  });
+}
+
 // The pointed visor and feather comb remain distinct. No headwear is
 // changed on an equipped helm or when another costume owns the hat.
 export function hatFittings(m,id){
   switch(id){
     case 'knight':return knight(m);
+    case 'juggernaut':return browPlate(m);
+    case 'merchant':return countingCap(m);
+    case 'monk':case 'brawler':return cord(m,id);
+    case 'halberdier':
+      for(let j=0;j<3;j++){
+        vane(m,[.019,1.656,-.137],[.159+.106*j,1.966-.099*j,-.429-.083*j],
+          .092,.069,0x5d142b,j===1?0xffae42:0xd43835,0xffc380);
+      }
+      return stud(m,.037,1.67,-.135,1.182,.063,gold,0xe8322c);
+    case 'rogue':
+      for(const d of sides){
+        // Folded bat-wing profile, swept back clear of the daggers.
+        const root=[d*.383,1.275,-.092];
+        for(let i=0;i<2;i++)vane(m,root,[d*(.562-.096*i),1.608-.194*i,-.434-.086*i],
+          .087-.017*i,.086*d,0x281944,i===1?0x622366:0x953372,0xf28fa4,d,true);
+        stud(m,d*.416,1.294,-.086,d*1.828,.063,silver,0xd3418c);
+      }
+      return;
     case 'archer':case 'ranger':return hood(m,id);
     case 'sniper':case 'pistoler':return field(m,id);
     case 'corsair':

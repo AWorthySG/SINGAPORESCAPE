@@ -173,7 +173,7 @@ export function headwear(m,id,[dark,main,edge,hat]) {
   }
   if (hat==='mitre') mitre(m);
   if (hat==='fez') silkCap(m,dark,main,edge);
-  if (hat==='turban') wrap(m,dark,main,edge);
+  if (hat==='turban') wrap(m,dark,main,edge,id==='ninja');
   if (hat==='ribbon'||hat==='chef') headTie(m,id);
   if(hat==='wreath')garland(m);
   if (hat==='tricorn')tricorn(m);

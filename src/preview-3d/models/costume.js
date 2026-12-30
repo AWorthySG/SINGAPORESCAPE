@@ -21,6 +21,7 @@ import {surface,finish,tailoring as trimPalette} from '../surfaces.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
 import {battleHelmet} from './hats/battle.js';
+import {trailingSilk} from './hats/trailing.js';
 import {hatFittings} from './hats/pinions.js';
 import {classHeadwear} from '../../data/classRoster.js';
 import { tailoring } from './tailoring.js';
@@ -219,7 +220,10 @@ export function costume(m,id,time,walk,kit,motion={}) {
       if(!look)hatFittings(part,id);
       metal(part,0,dye);
     },clothLevel);
-    if(!look&&!fitted&&id==='merchant')tassel(m,time,walk,motion);
+    if(!look&&!fitted){
+      if(id==='merchant')tassel(m,time,walk,motion);
+      else trailingSilk(m,id,time,walk,motion,clothLevel);
+    }
     if(wreath||!fitted&&(!look||look===1)&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))
       settle(m,first,time,walk,motion,id!=='dancer');
   });
