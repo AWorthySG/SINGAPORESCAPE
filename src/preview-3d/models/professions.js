@@ -1,3 +1,4 @@
+import {offering,procession} from './devotion.js';
 import {poseOf} from './workingPoses.js';
 import {recoveryGrip} from './tradeGestures.js';
 import { markBook } from './workbook.js';
@@ -482,6 +483,8 @@ function recoveryDetails(m,p,style,hand,touch,a){
 }
 export function jobPose(m,p) {
   const motion=routine(p);
+  if(p.id==='priest')return offering(m,p,motion);
+  if(p.id==='zealot')return procession(m,p,motion);
   if(p.id==='tuition_teacher')return markBook(m,p);
   if(p.id==='durian_seller')return produce(m,p);
   if(p.id==='kopitiam_barista')return pullCoffee(m,p);

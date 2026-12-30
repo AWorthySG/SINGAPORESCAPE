@@ -155,17 +155,55 @@ export function censer(m,time,active,pattern){
       },1,0,-.326*d);
     }
     m.frustum(0,0,0,.037,.041,.209,p.shadow,7);
-    m.lathe([[.214,0,0,p.edge],[.237,.061,.061,p.shadow],[.264,.121,.121,p.c],
-      [.333,.162,.162,p.edge],[.361,.168,.168,p.shadow],[.39,.146,.146,p.c],
-      [.479,.068,.068,p.edge],[.502,.029,.029,p.shadow],[.507,0,0]],12);
-    for(let i=0;i<8;i++)m.group(0,0,0,tau*i/8,()=>{
-      inlay(m,0,.323,.159,.047,p);
-      m.ellipsoid(0,.41,.135,.019,.031,.014,p.gem,6,4);
-    });
-    bead(m,0,.503,0,.037,p.edge);
+    lampBowl(m,p);
   });
   for(let i=0;i<3;i++){
     const v=(time*.803+i/3)%1;
     m.ellipsoid(.04*Math.sin(time*4+i),.536+v*(.112+.193*active),.013,.017,.032*(1-v),.017,p.gem,6,4);
   }
+}
+
+function lampBowl(m,p){
+  m.lathe([[.214,0,0,p.edge],[.237,.061,.061,p.shadow],[.264,.121,.121,p.c],
+    [.333,.162,.162,p.edge],[.361,.168,.168,p.shadow],[.39,.146,.146,p.c],
+    [.479,.068,.068,p.edge],[.502,.029,.029,p.shadow],[.507,0,0]],12);
+  for(let i=0;i<8;i++)m.group(0,0,0,tau*i/8,()=>{
+    inlay(m,0,.323,.159,.047,p);
+    m.ellipsoid(0,.41,.135,.019,.031,.014,p.gem,6,4);
+  });
+  bead(m,0,.503,0,.037,p.edge);
+}
+
+// Hang the brazier between two strands. Each end of each strand
+// belongs to the moving handle or the bowl. The lid stays uppermost,
+// and the last few links roll as they pass through the low point.
+export function hangingLamp(m,pattern,time,active,side,angle,tilt){
+  const p=pattern||lamp;
+  const reach=.417,dx=reach*Math.sin(side),dy=-reach*Math.cos(side)*Math.cos(angle);
+  const dz=reach*Math.cos(side)*Math.sin(angle);
+  m.rod(-.106,0,0,.106,0,0,.028,p.shadow,9);
+  for(const d of sides){
+    const x=dx+.057*d;
+    const y=dy+.022*Math.cos(tilt),z=dz+.022*Math.sin(tilt);
+    const length=Math.hypot(x,y,z);
+    const pitch=Math.atan2(Math.hypot(x,z),y);
+    m.group(.086*d,0,0,Math.atan2(x,z),()=>{
+      m.group(0,0,0,0,()=>{
+        rigid(m,'censer/links/'+p.id,part=>{
+          for(let i=0;i<6;i++)part.group(0,(i+.5)/6,0,i%2?Math.PI*.5:0,()=>{
+            loop(part,0,0,0,.049,.097,.019,p.edge,8);
+          });
+        });
+      },length);
+    },1,pitch);
+  }
+  m.group(dx,dy,dz,Math.sin(time*3.1)*.104,()=>{
+    m.group(0,-.352,0,0,()=>rigid(m,'censer/bowl/'+p.id,b=>lampBowl(b,p)));
+    for(let i=0;i<3;i++){
+      const v=(time*.823+i/3)%1;
+      m.ellipsoid(.039*Math.sin(time*4+i),.157+v*(.119+.194*active),.018-.141*v*Math.sin(angle),
+        .018*(1-v),.046*(1-v),.017,p.gem,6,4);
+    }
+  },1,tilt);
+  return [dx,dy,dz];
 }

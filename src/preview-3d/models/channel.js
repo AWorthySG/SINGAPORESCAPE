@@ -50,23 +50,59 @@ export function cast(m,p) {
   const wizard=id==='wizard',reach=wizard?.806:.662;
   const [a,b,c]=crystals[id];
   const sky=skill==='wizard_meteor'||skill==='chaos_storm';
-  const [x,y,z,yaw,pitch,roll]=raise(p,[a,b,c-reach,0,Math.PI*.5,0],sky);
-  const grip=[x,y,z+.069*stride*(1-p.active)];
+  const [x,y,z,turn,angle,tilt]=raise(p,[a,b,c-reach,0,Math.PI*.5,0],sky);
+  const load=pulse(t,.036,.27,.445),drive=pulse(t,.317,.468,.53);
+  const stop=pulse(t,.53,.619,.738),settle=pulse(t,.663,.798,.971);
+  const pull=skill==='soul_siphon'||skill==='dark_pact';
+  const u=2*Math.PI*ease(t,.052,.502);
+  const circle=(ease(t,.051,.194)-ease(t,.366,.503))*(p.support?.481:1);
+  const back=p.hit?1-ease(t,0,.31):0;
+  const next=p.hit+1<p.total?ease(t,.693,1):0;
+  const keep=back+next,loose=1-(p.flow?.open??p.active);
+  // A staff is levered up from below. A wand can turn its tip all
+  // the way around the wrist before opening the fingers to release.
+  const grip=wizard?[x-.08*load+.05*drive-.038*settle,
+    y+.132*load-.088*drive-.09*stop+.066*settle,
+    z+.101*load+.061*drive-.083*stop+.049*settle]:
+    [x+.211*Math.cos(u)*circle+.131*stop,
+      y+.171*Math.sin(u)*circle-.048*stop,
+      z+.178*circle-.068*stop];
+  const returnTo=wizard?ready:across;
+  for(let i=0;i<3;i++)grip[i]+=(returnTo[i]-grip[i])*keep;
+  grip[2]+=.069*stride*loose;
+  const yaw=turn+(wizard?-.266*load+.122*stop:.571*circle*Math.cos(u)+.384*stop-.193*settle)
+    +(returnTo[3]-turn)*keep;
+  const pitch=angle+(wizard?-.24*load-.266*drive+.139*stop-.081*settle:
+    -.413*circle*Math.sin(u)+.132*stop-.126*settle)
+    +(returnTo[4]-angle)*keep;
+  const roll=tilt+(wizard?.19*load-.098*stop:circle*.578-.271*stop+.152*settle)
+    +(returnTo[5]-tilt)*keep;
   arm(m,-1,grip,trim);
   const channel=pulse(t,.109,.467,.842);
   m.group(...grip,yaw,()=>{
     focus(m,wizard,time,kit?.pattern,.54*release+.46*channel);
     socket(m,id,0,reach,0);
   },1,pitch+.615*tuck,roll);
-  // The free hand begins the gathering gesture before the wrist turns.
+  // The balancing hand begins the gathering gesture before the wrist turns.
   // Draw a siphoned spell back towards the heart, or support the tome.
-  const gather=pulse(t,.001,.251,.473),drive=pulse(t,.298,.497,.894);
+  const gather=pulse(t,.001,.251,.473),reachOut=pulse(t,.243,.476,.893);
   const receive=(skill==='soul_siphon'||skill==='dark_pact'||!!p.recovery)?pulse(t,.494,.708,.963):0;
   const wide=skill==='arcane_power'||skill==='hex'||skill==='chaos_storm';
   const defend=skill==='mana_shield'||skill==='sorcerer_technique';
-  const hand=[.448-.275*gather+(wide?.157:defend?-.294:-.202)*drive-.293*receive,
-    .529+(skill==='dark_pact'?.465:.191)*gather+(sky?.624:defend?.395:.292)*drive+.102*receive,
-    .256+.232*gather+(sky||wide?.195:.419)*drive-.041*receive-.061*stride*(1-p.active)];
+  const hand=[.448-.275*gather+(wide?.157:defend?-.294:-.202)*reachOut-.293*receive,
+    .529+(skill==='dark_pact'?.465:.191)*gather+(sky?.624:defend?.395:.292)*reachOut+.102*receive,
+    .256+.232*gather+(sky||wide?.195:.419)*reachOut-.041*receive-.061*stride*loose];
+  hand[0]+=(wizard?.094:-.157)*stop+.037*keep;
+  hand[1]+=(pull?.172:.069)*settle+.166*keep-.042*stop;
+  hand[2]+=.079*drive-.083*stop+.113*keep;
+  if(wizard&&!sky&&!defend&&!p.recovery&&!kit?.guardPattern?.tome){
+    // Catch the lower end in the free hand during the wind-up and
+    // open it as the weighted end rolls forward.
+    const brace=.754*pulse(t,.084,.253,.482);
+    hand[0]+=(grip[0]+.293-hand[0])*brace;
+    hand[1]+=(grip[1]-.21-hand[1])*brace;
+    hand[2]+=(grip[2]+.166-hand[2])*brace;
+  }
   if(kit?.guardPattern?.tome){
     hand[0]=Math.max(.315,hand[0]);
     hand[1]=Math.min(.633,hand[1]);
