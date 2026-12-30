@@ -2,6 +2,7 @@ import { surface,finish as F } from '../../../preview-3d/surfaces.js';
 import { jewel,orePiece,sheen,veinEdge } from './inclusions.js';
 import {stoneAt,glint,crack} from './matrix.js';
 import {tone} from './palette.js';
+import {exposed} from './exposures.js';
 import {shade} from '../../creatures/shapes.js';
 import {lance} from '../../../preview-3d/models/groves/foliage.js';
 
@@ -101,12 +102,16 @@ function outcrop(m,t,s,lod){
     const shift=(j===1?-.024:.016*Math.sin(7.1*j))-.039*side;
     const y0=(1-.492*side*side-.279*side+.059*Math.sin(j*3.484+turn))*(centre?.985:.94);
     const rows=[];
+    const tilt=.19*Math.sin(turn*27+j*.473),breakAt=.412*Math.cos(turn*51+.36*j);
     for(let k=0;k<=n;k++){
       const x=k*2/n-1, v=Math.sin(k*4.337+j*1.234+turn*52.3);
       const offset=.019*v-.083*x+.052*Math.sin(x*4.417+turn*6.456)+.014*Math.cos(j*4.1+x*6.1);
       const X=x*width+shift;
       const fracture=.061*Math.sin(7.53*x+turn*3.509+j*2.113)+.039*v;
-      const H=h*Math.max(.197,y0+x*grade*.537-.263*x*x-.234*Math.pow(x,6)+fracture);
+      const distance=Math.abs(x-breakAt);
+      const shoulder=(id==='gem_rock'?.108:.178)*Math.max(0,1-distance*1.92);
+      const shape=shoulder-.096+x*tilt-.054*Math.sin(x*8+j+turn*11);
+      const H=h*Math.max(.197,y0+x*grade*.537-.263*x*x-.234*Math.pow(x,6)+fracture+shape);
       const Z=z+offset;
       const r=zWidth*(.526+.071*v)*(1-.138*x*x);
       const lip=centre?fraction*(.867+.228*Math.sin(turn*33+k*1.12)):.789;
@@ -185,23 +190,13 @@ function outcrop(m,t,s,lod){
       }
     }
     front=rows;
-    if(centre&&!/brine|mandai|empyrean|eternal/.test(id)){
-      const chunks=id==='gem_rock'?3:id==='laterite_rock'?5:id==='obsidian_vein'?4:id==='gold_rock'?2:1;
+    const raised=(centre||id==='coal_rock'&&j===2)&&exposed(m,t,rows,lod);
+    if(centre&&!raised&&!/brine|mandai|empyrean|eternal/.test(id)){
+      const chunks=id==='laterite_rock'?5:id==='obsidian_vein'?4:1;
       for(let i=0;i<chunks;i++){
         const k=Math.round(n*(chunks===1?.574:.207+.56*i/(chunks-1)));
-        const pt=rows[k][3];
-        const gem=id==='gem_rock';
-        const size=gem?i===1?.133:.094:chunks>3?.084:.121+.032*Math.sin(5.172+i*2.061);
-        nugget(m,t,i,vein,pt,size,gem?i===1?.314:.201:id==='obsidian_vein'?.191:.153,lod);
-        if(!lod&&gem){
-          nugget(m,t,i,vein,split(rows[k-1][3],rows[k][2],.513),.057,.158,lod);
-          nugget(m,t,(i+2)%3,vein,split(rows[k+1][3],rows[k][2],.471),.039,.112,lod);
-        }
+        nugget(m,t,i,vein,rows[k][3],chunks>3?.084:.092,id==='obsidian_vein'?.191:.153,lod);
       }
-    }
-    if(centre&&id==='gold_rock'&&!lod){
-      nugget(m,t,2,pigment,rows[9][5],.117,.147,lod);
-      nugget(m,t,3,pigment,rows[6][2],.068,.107,lod);
     }
     if(centre&&id==='jade_seam'&&!lod){
       for(const k of [2,7]) {

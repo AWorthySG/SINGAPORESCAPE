@@ -15,10 +15,11 @@ export function crack(m,vein,colour,r=.008){
 
 export { boulder as stone };
 export function toe(m,t,lod,empty){
+  // Tiny scree comes from this particular deposit.
   const {base:b,pigment:p,turn,form}=t;
   const grass=/slice|prism|tablet|cubes|vein/.test(form)||t.id==='perak_china_clay';
   boulder(m,.568,empty?.19:.164,.451,b,turn,.09,true);
-  const n=lod?5:11;
+  const n=lod?5:empty?11:9;
   for(let i=0;i<n;i++){
     const a=i*2.4+turn*.91,f=Math.sin(i*14.147+turn*7.11);
     const r=.116+f*.043;
