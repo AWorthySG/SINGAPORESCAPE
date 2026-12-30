@@ -4,6 +4,7 @@ import {angler} from './angler.js';
 import {merchant} from './merchant.js';
 import {toolSpace} from './toolSpace.js';
 import {offering,procession} from './devotion.js';
+import {present,presentHand,register,ticket,stitch,thread,mic} from './presenter.js';
 import {workingTool,assistTool} from './craftwork.js';
 import {teaHand,pourTea} from './inertia.js';
 import {handling} from './handling.js';
@@ -91,6 +92,7 @@ function grip(m,p,motion) {
   const arc=(p.hit%2?1:-1)*(r-ease(t,.53,.733)+ease(t,.733,1));
   const recoil=Math.sin(5*t*Math.PI)*a;
   const frame=handling(p,motion,recovery,amount);
+  present(p,motion,frame);
   const tool=workingTool(p,motion,frame);
   const wrist=frame.slice(0,3),[,,,yaw,inclin,roll]=frame;
   // Carry the device from the outside corner. The other hand meets
@@ -108,8 +110,14 @@ function grip(m,p,motion) {
     // screen to the crowd after the founder has finished using the keys.
     if(checking)m.group(0,0,.103,swivel,()=>m.group(0,0,-.103,0,()=>implementInHand(m,id,tool)));
     else implementInHand(m,id,tool);
+    if(id==='mrt_controller')socket(m,id,0,.412,Math.cos(yaw)>=0?.071:-.071);
+    if(id==='financial_advisor')socket(m,id,0,.193,.096);
+    if(id==='carpark_attendant')socket(m,id,.096,.235,.071);
+    if(laptop)socket(m,id,.062,.249,.192);
+    if(id==='bubble_tea_barista')socket(m,id,.046,.461,0);
     if(id==='wildlife_rescuer')socket(m,id,0,.91,.016);
     if(id==='florist')socket(m,id,0,.317,0);
+    if(id==='wedding_emcee')socket(m,id,0,.243,0);
     if(id==='middle_manager')socket(m,id,0,.405,0);
     if(id==='social_influencer')socket(m,id,0,.637,.034);
   },1,inclin,roll);
@@ -121,50 +129,23 @@ function grip(m,p,motion) {
     const free=pay?ease(t,.014,.272)-ease(t,.814,.992):0;
     hand=base.map((v,i)=>v+(hand[i]-v)*free);
   }
-  if (id==='financial_advisor'&&(count||motion==='press'||recovery)){
-
-    const tap=.02*Math.sin(27*t);
-    const key=touch(.146-.103*(recovery?amount:k),.12+tap,.099+.066*(1-k));
-    hand=hand.map((q,i)=>q+(key[i]-q)*(recovery?amount:a));
-  }
-  if(checking){
-    const typing=touch(.074,.049+.026*Math.sin(31*t),.083);
-    const tap=ease(checking,.71,.965);
-    hand=hand.map((v,i)=>v+(typing[i]-v)*tap);
-  }
+  register(p,motion,touch,hand,recovery,amount,swivel);
   if(recovery?.palm)hand=hand.map((q,i)=>q+(recovery.palm[i]-q)*amount);
 
   if(id==='queue_marshal'&&recovery){
     const grip=touch(0,.512,0);
-    hand=hand.map((q,i)=>q+(grip[i]-q)*(recovery?amount:k));
+    hand=hand.map((q,i)=>q+(grip[i]-q)*amount);
   }
   if(link&&!both.has(id)){
     hand[1]+=.128*link;hand[2]+=.073*link;
   }
   const raiseGlass=id==='wedding_emcee'&&(motion==='toast'||motion==='cheer');
-  const showing=id==='civil_servant'&&!recovery;
-  const speaking=id==='karaoke_host'&&!recovery;
   const tickets=id==='carpark_attendant'&&!recovery;
   const needle=id==='tailor'&&!recovery;
   const tea=id==='bubble_tea_barista'&&!recovery;
   const cup=tea&&motion==='pour';
-  if(showing)hand=[.435-(motion==='decree'?-.086:.134)*k,.458+(motion==='decree'?.413:.138)*k+.116*r,.241+.368*k];
-  if(speaking)hand=[.415-.311*k,.578+.203*k,.298+.177*k];
-  if(id==='property_agent'&&motion==='call')hand=[.487-.124*k,.581+.314*k,.283-.029*k];
-  let mark;
-  const write=tickets?ease(k,.18,.903):0;
-  if(tickets) {
-    // Keep the nib on the actual rotated form, including when the wrist
-    // tilts at the end of the stroke. Lift it between marks.
-    mark=touch(.015+.048*Math.sin(23*t),.121+.038*Math.sin(14*t),.059+.039*recoil);
-    const rest=touch(.207+.048*Math.sin(23*t),.182+.038*Math.sin(14*t),.202+.039*recoil);
-    hand=hand.map((v,i)=>v+(rest[i]-v)*write);
-  }
-  if(needle) {
-    const seam=motion==='pull'||motion==='rip';
-    hand=[.487+(seam?.18:-.25)*k,.539+.184*k+.077*recoil,.31+(seam?.135:.294)*k];
-  }
-  if(raiseGlass)hand=[.513-.107*k,.543+(.647+.056*Math.sin(29*t))*k,.252+.187*k];
+  const accessory=recovery?null:tickets?ticket(p,touch,hand):
+    needle?stitch(p,motion,hand):presentHand(p,motion,hand);
   if(tea)hand=teaHand(p,motion,touch,hand);
   if(id==='karung_guni'&&!recovery){
     const swing=motion==='swing'||motion==='spin';
@@ -172,7 +153,7 @@ function grip(m,p,motion) {
     const support=swing?.831*(p.flow?.open??a):a;
     for(let i=0;i<3;i++)hand[i]+=(base[i]-hand[i])*support;
   }
-  const off=recovery?null:assistTool(p,motion,touch,hand);
+  const off=recovery?null:accessory||assistTool(p,motion,touch,hand);
   // Keep a supporting hand under a book, crate or second tool. On
   // one-handed poses the shield takes the place of the loose accessory.
   if(p.kit?.shield&&!both.has(id)){
@@ -186,39 +167,22 @@ function grip(m,p,motion) {
   if(spellPages(m,p.kit,hand,p.time,t,p.active))return;
   if(recovery){
     recoveryDetails(m,p,recovery.motion,hand,touch,amount);
-    if(!both.has(id))m.group(...hand,-.222+(recovery.turn+.222)*amount,()=>otherTool(m,id),1,
-      .196+(recovery.tip-.196)*amount,recovery.roll*amount);
+    const yaw=-.222+(recovery.turn+.222)*amount;
+    const pitch=.196+(recovery.tip-.196)*amount;
+    const tilt=recovery.roll*amount;
+    if(recovery.motion==='stitch')thread(m,p,touch,hand,[yaw,pitch,tilt]);
+    if(!both.has(id))m.group(...hand,yaw,()=>otherTool(m,id),1,pitch,tilt);
     return;
   }
   if(id==='staff_nurse')socket(m,id,...hand);
   if(off){
+    if(needle)thread(m,p,touch,hand,off);
+    if(id==='karaoke_host')mic(m,p,hand,off);
     m.group(...hand,off[0],()=>otherTool(m,id),1,off[1],off[2]);
     return;
   }
   if(raiseGlass&&a>.025)recoveryDetails(m,p,'toast',hand,touch,a);
   if(cup&&a>.025)pourTea(m,p,hand,touch,a);
-  if(needle){
-    const eye=touch(.259,.439,.082);
-    // Thread from the spindle to the actual eye of the needle.
-    const y=-.222-.141*arc,h=.196-.147*k,z=.616*k;
-    const up=.356*Math.cos(z),x=-.356*Math.sin(z),f=up*Math.sin(h);
-    const end=[hand[0]+Math.cos(y)*x+Math.sin(y)*f,hand[1]+up*Math.cos(h),hand[2]-Math.sin(y)*x+Math.cos(y)*f];
-    const mid=eye.map((v,i)=>(v+end[i])*.5);
-    mid[1]-=.179-.078*k;mid[2]+=.129;
-    m.curve([[...eye,.007,0xdd5989],[...mid,.007],[...end,.007]],6);
-  }
-  if(tickets){
-    const [x,y,z]=mark.map((v,i)=>(v-hand[i])*write+(1-write)*[-.03,.235,-.063][i]);
-    const tip=Math.atan2(z,y),tilt=Math.atan2(-x,Math.hypot(y,z));
-    m.group(...hand,0,()=>otherTool(m,id),1,tip,tilt);
-    return;
-  }
-  if(showing||speaking||needle){
-    const tip=showing?.196-.427*k:speaking?.196-.721*k:.196-.147*k;
-    const rotation=needle?.616*k:speaking?.417*k:.081*k;
-    m.group(...hand,-.222-.141*arc,()=>otherTool(m,id),1,tip,rotation);
-    return;
-  }
   const size=pay&&both.has(id)?ease(t,.04,.239)-ease(t,.802,.98):1;
   if((!both.has(id)||pay)&&size>.012)
     m.group(...hand,-.222-.31*arc,()=>otherTool(m,id),size,pay?.196-.929*k:.196+.319*k+.346*recoil,
@@ -228,22 +192,12 @@ function grip(m,p,motion) {
 // holding an accessory. Keep these within reach of the two palms.
 function recoveryDetails(m,p,style,hand,touch,a){
   if(a<.025)return;
-  const [x,y,z]=hand;
-  if(style==='stitch'){
-    const eye=[x-.299*a,y+.181*a,z+.029];
-    const [u,v,w]=touch(0,.127,.047);
-    m.curve([[u,v,w,.008*a,pearl],[.005,.439,.539,.007*a,pearl],[...eye,.006*a,pearl]],5);
-  }else if(style==='toast'){
+  if(style==='toast'){
     m.group(...hand,0,()=>{
       m.frustum(0,.103,0,.078,.106,.215,pearl,13);
       m.frustum(0,.207,0,.111,.111,.021,gold,13);
       m.frustum(0,.216,0,.092,.092,.009,0xaf493e,13);
     },a);
-  }else if(style==='count'){
-    for(let j=0;j<3;j++){
-      const s=Math.sin(p.t*17+j*1.1);
-      m.frustum(x+.055*(j-1),y+.138+.054*s,z,.052*a,.052*a,.024*a,gold,10);
-    }
   }else if(style==='mist'){
     for(let j=0;j<9;j++){
       const v=(p.t*2.1+j*.37)%1;
