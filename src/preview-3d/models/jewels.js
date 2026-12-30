@@ -244,7 +244,8 @@ function bosses(m,p){
   return true;
 }
 
-import {piece,finish} from '../surfaces.js';
+import {piece,finish,surface} from '../surfaces.js';
+import {mix} from '../carpentry.js';
 function setting(m,p,ring){
   return piece(m,p,finish.metal,()=>mountStone(m,p,ring));
 }
@@ -264,15 +265,31 @@ function mountStone(m,p,ring){
       }
       const q=(i,k,z)=>[k*Math.sin(i*tau/n),k*Math.cos(i*tau/n),z];
       const rim=p.base.includes('obsidian')?p.shadow:p.edge;
-      for(let i=0;i<n;i++){
-        const j=i+1;
-        m.quad(q(i,.124,0),q(i,.115,.048),q(j,.115,.048),q(j,.124,0),rim);
-        m.quad(q(i,.115,.048),q(i,.073,.094),q(j,.073,.094),q(j,.115,.048),i%2?p.c:p.gem);
-        m.tri(q(i,.073,.094),[0,0,.099],q(j,.073,.094),p.gem);
-        m.tri(q(i,.124,0),[0,0,-.055],q(j,.124,0),p.shadow);
-        if(i%2===0)bead(m,...q(i,.114,.043),.022,rim);
-      }
-      m.tri([-.079,.07,.069],[-.009,.071,.097],[-.036,.042,.102],pearl);
+      surface(m,finish.metal,()=>{
+        for(let i=0;i<n;i++){
+          const j=i+1;
+          m.quad(q(i,.117,-.024),q(i,.131,.009),q(j,.131,.009),q(j,.117,-.024),rim);
+          m.quad(q(i,.131,.009),q(i,.127,.024),q(j,.127,.024),q(j,.131,.009),p.shadow);
+          m.quad(q(i,.127,.024),q(i,.118,.047),q(j,.118,.047),q(j,.127,.024),rim);
+          m.tri(q(i,.117,-.024),[0,0,-.055],q(j,.117,-.024),p.shadow);
+          if(n===4||i%2===0){
+            m.sweep([[...q(i,.117,.008),.009,p.shadow],[...q(i,.124,.033),.014,rim],
+              [...q(i,.113,.063),.012,rim],[...q(i,.093,.075),.006,gleam]],6,true);
+          }
+        }
+      });
+      surface(m,finish.crystal,()=>{
+        const bright=mix(p.gem,0xfaffff,.68),ink=mix(p.gem,0x140b21,.466);
+        for(let i=0;i<n;i++){
+          const a=q(i,.062,.109),b=q(i+1,.062,.109),e=q(i+.5,.089,.087);
+          const u=q(i,.118,.047),v=q(i+1,.118,.047);
+          m.tri(u,a,e,i%3===2?bright:ink);
+          m.tri(e,b,v,i%2?p.gem:mix(p.gem,pearl,.314));
+          m.tri(u,e,v,i%4===3?bright:mix(ink,p.gem,i%3*.42));
+          m.tri(a,b,e,i%2?bright:p.gem);
+          m.tri(a,[0,0,.109],b,i%3?mix(p.gem,pearl,.134):p.gem);
+        }
+      });
     }else{
       const cut=5+p.seed%5;
       cabochon(m,p,cut);
@@ -348,6 +365,16 @@ function chain(m,p){
 export function jewellery(m,p,ring){
   if(ring){
     band(m,p);
+    if(!p.job&&gems.test(p.base))surface(m,finish.metal,()=>{
+      for(const d of sides){
+        m.sweep([[.044*d,.204,.067,.032,p.c],[.128*d,.189,.08,.029,p.edge],
+          [.193*d,.136,.073,.016,p.c],[.226*d,.083,.051,.002,p.edge]],8,true);
+        for(let j=0;j<3;j++){
+          const angle=.597+j*.147;
+          bead(m,.24*d*Math.sin(angle),.24*Math.cos(angle),.095-j*.007,.014-j*.002,j%2?gleam:p.gem);
+        }
+      }
+    });
     m.group(0,.221,.064,0,()=>face(m,p,true),1,-.473);
   }else{
     chain(m,p);

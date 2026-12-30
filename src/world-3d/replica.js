@@ -19,10 +19,12 @@ import { TRAIL_BY_ITEM } from '../data/hiddenTrails.js';
 import { keepsake } from './trails/finds.js';
 import { ITEMS } from '../data/items.js';
 import {grimoire,creel} from '../preview-3d/models/offhand.js';
-import {quiverRack} from '../preview-3d/models/fieldGear.js';
+import {fletching,quiverRack} from '../preview-3d/models/fieldGear.js';
 import { wield } from '../preview-3d/classPoses.js';
 import { Mesh } from '../preview-3d/mesh.js';
 import { implementInHand } from '../preview-3d/models/tools.js';
+import { finish as material, surface } from '../preview-3d/surfaces.js';
+import { shade } from './items/materials.js';
 import { leather, gold, steel, sides } from '../preview-3d/models/figure.js';
 import { pigment,seedOf } from './groves.js';
 import { finish } from './kit.js';
@@ -98,26 +100,63 @@ function armour(m,id,eq) {
 }
 
 function arrows(m,c,edge) {
+  // Display the same split nock and three barred feathers as a nocked
+  // arrow. Space the blades apart at both ends of the fan.
   for(let i=-1;i<=1;i++){
-    m.group(.106*i,0,0,0,()=>{
-      m.frustum(0,0,0,.021,.028,.875,leather,6);
-      m.frustum(0,-.452,0,0,.057,.154,c,5);
-      for(const d of sides)m.ellipsoid(d*.031,.335,0,.044,.099,.021,edge,6,4);
-    },1,0,-.146*i);
+    m.group(.194*i,.052*Math.abs(i),i===0?.031:0,-.061+i*.53,()=>{
+      surface(m,material.wood,()=>m.lathe([
+        [-.391,.019,.019,leather],[-.312,.021,.021,0xbb612a],
+        [.274,.019,.019,0xb75d24],[.473,.012,.012,leather]
+      ],9,true,true));
+      m.group(0,.493,0,0,()=>fletching(m,false,{gem:edge},0,i),1.16);
+      surface(m,material.metal,()=>{
+        const collar=shade(c,.63),ridge=shade(c,1.38);
+        m.lathe([[-.396,.013,.013,collar],[-.339,.027,.027,c],
+          [-.317,.027,.027,gold],[-.311,.027,.027,collar],[-.297,.022,.022,c]],8);
+        for(const d of sides){
+          const point=[0,-.537,0],barb=[d*.075,-.318,0];
+          const heel=[0,-.364,0],lip=[.066*d,-.343,0];
+          for(const h of sides){
+            const peak=[0,-.385,.023*h],seam=[d*.046,-.351,.009*h];
+            m.tri(point,peak,seam,d===h?ridge:c);
+            m.tri(point,seam,lip,d===h?0xe8faff:ridge);
+            m.tri(peak,heel,seam,collar);
+            m.tri(seam,heel,barb,c);
+            m.tri(seam,barb,lip,collar);
+          }
+        }
+      });
+      for(const end of [-.274,.224])for(let j=0;j<3;j++)
+        m.frustum(0,end+j*.012,0,.022,.022,.009,j===1?edge:leather,9);
+    },1,0,-.142*i);
   }
 }
 function cartridges(m,rifle,c,accent) {
+  const brass=0xd5923e,lacquer=0x9c571f,shadow=0x592e21,rim=0xffdf82;
   for(let j=-1;j<=1;j++){
-    m.group(j*.233,0,0,0,()=>{
+    m.group(j*.242,.043*Math.abs(j),j?-.014:.061,j*.297,()=>{
+      // Draw a single continuous profile. An earlier gap between the
+      // pistol projectile and the case was most visible from the side.
       const z=rifle?.264:.133;
-      m.frustum(0,-z,0,.092,.092,.046,gold,12);
-      m.frustum(0,.001,0,.089,.082,2*z-.021,0xcd8540,12);
-      if(rifle)m.frustum(0,z,0,.082,.056,.076,gold,11);
-      m.frustum(0,z+.059,0,rifle?.056:.08,rifle?.053:.08,.083,c,12);
-      m.frustum(0,z+.109,0,rifle?.054:.081,rifle?.05:.074,.026,accent,12);
-      if(rifle)m.frustum(0,z+.192,0,.051,0,.152,c,12);
-      else m.ellipsoid(0,z+.112,0,.074,.069,.074,c,12,6);
-    },1,0,-.161*j);
+      const base=rifle?.093:.102;
+      const profile=[[-z-.026,0,shadow],[-z-.026,.034,brass],[-z-.031,.037,lacquer],
+        [-z-.031,base*.93,gold],[-z-.025,base,rim],[-z-.006,base,brass],
+        [-z,.079,lacquer],[-z+.012,.079,shadow],[-z+.023,.091,rim],
+        [-z+.04,.091,brass],[z-.049,.086,brass]];
+      if(rifle)profile.push([z-.04,.085,rim],[z+.004,.059,brass],[z+.029,.059,lacquer],
+        [z+.034,.059,gold],[z+.035,.051,shadow],[z+.049,.051,shade(c,.791)],
+        [z+.095,.051,c],[z+.11,.051,accent],[z+.176,.039,c],[z+.235,.018,shade(c,1.16)],
+        [z+.269,0,shade(c,1.28)]);
+      else profile.push([z-.012,.086,lacquer],[z-.005,.086,rim],[z,.085,gold],
+        [z+.003,.078,shadow],[z+.019,.078,shade(c,.811)],[z+.051,.078,c],
+        [z+.064,.078,accent],[z+.088,.075,c],[z+.121,.062,shade(c,1.063)],
+        [z+.139,.039,shade(c,1.167)],[z+.145,.018,shade(c,1.239)],[z+.145,0,c]);
+      m.lathe(profile.map(([h,r,t])=>[h,r,r,t]),18,true);
+      for(let i=0;i<8;i++){
+        const a=i*.785398;
+        m.frustum(.062*Math.sin(a),-z-.031,.062*Math.cos(a),.006,.005,.004,lacquer,5);
+      }
+    },1,0,-.142*j);
   }
 }
 

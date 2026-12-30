@@ -1,3 +1,4 @@
+import {mix} from '../../preview-3d/carpentry.js';
 import {finish,surface} from '../../preview-3d/surfaces.js';
 import {tau,sides,bead,badge,shade,pearl,night,slate,pale,wood,tone,seedOf} from './materials.js';
 
@@ -8,22 +9,27 @@ function point(r,y,angle,aspect=1){
 // An irregular boulder and growing points identify an uncut mineral.
 export function jewel(m,c,n=8,aspect=1){
   const row=(r,y,i)=>point(r,y,tau*i/n,aspect);
-  for(let i=0;i<n;i++){
-    const a=row(.254,.68,i),b=row(.254,.68,i+1);
-    const l=row(.439,.442,i-.5),r=row(.439,.442,i+.5);
-    const u=row(.449,.389,i),v=row(.449,.389,i+1);
-    const d=row(.219,.158,i+.5);
-    const t=i%3;
-    m.tri(a,b,[0,.683,0],shade(c,1.471+t*.094));
-    m.tri(a,l,r,shade(c,.79+t*.21));
-    m.tri(a,r,b,shade(c,1.241+t*.216));
-    m.tri(l,u,r,shade(c,1.312));
-    m.tri(u,v,r,shade(c,1.105));
-    m.tri(u,v,d,shade(c,.561+t*.357));
-    m.tri(v,d,row(.218,.158,i+1.5),shade(c,1.391-t*.259));
-    m.tri(d,row(.218,.158,i+1.5),[0,0,0],shade(c,.719+t*.403));
-  }
-  badge(m,-.227,.539,aspect*.302,.097,pearl);
+  const glint=mix(c,0xf5fdff,.657),fire=mix(c,0xffefb8,.53),deep=shade(c,.522);
+  // Cut the star facets into the table and alternate the pavilion cuts
+  // around a thin girdle. Reflections are attached to the actual facets.
+  surface(m,finish.crystal,()=>{
+    for(let i=0;i<n;i++){
+      const a=row(.228,.68,i),b=row(.228,.68,i+1);
+      const t=row(.306,.602,i+.5),s=row(.306,.602,i-.5);
+      const u=row(.442,.44,i),v=row(.442,.44,i+1),l=row(.445,.413,i),r=row(.445,.413,i+1);
+      const d=row(.272,.208,i+.5),e=row(.272,.208,i-.5);
+      const tint=.92+.273*Math.sin(i*4.71+.35);
+      m.tri(b,a,[0,.68,0],mix(c,0xb9edff,.211+.193*Math.cos(i*tau/n)));
+      m.tri(a,b,t,i%3===0?glint:shade(c,tint+.31));
+      m.tri(s,a,u,shade(c,tint-.184));
+      m.tri(u,a,t,i%4===1?fire:shade(c,tint+.173));
+      m.tri(t,v,u,i%4===3?glint:shade(c,1.506-.354*Math.sin(i*2.01)));
+      m.quad(u,v,r,l,mix(c,0xf3fffd,i%2?.56:.17));
+      m.tri(l,r,d,shade(c,1.29-.521*Math.cos(i*3.19)));
+      m.tri(l,d,e,i%3===0?glint:deep);
+      m.tri(e,d,[0,0,0],i%2?shade(c,1.34):shade(c,.716));
+    }
+  });
 }
 export function spike(m,x,z,h,r,c,n=5,pitch=.12,roll=0){
   m.group(x,.09,z,Math.PI*.15,()=>{
@@ -60,41 +66,77 @@ export function ore(m,id,c=tone(id),fragment=false) {
     const x=i?Math.sin(a)*.326:0,z=i?Math.cos(a)*.243:0;
     const r=i?.179+.023*((seed+i)%3):.391;
     m.group(x,.021,z,a,()=>{
-      roughStone(m,r,seed+i,shade(base,.872+.11*i),i?7:12);
+      const bed=roughStone(m,r,seed+i,shade(base,.872+.11*i),i?7:12);
+      if(ore&&(!i||!fragment))surface(m,dark?finish.stone:finish.metal,()=>{
+        lode(m,bed,r,c,dark,seed+i);
+      });
       if(!fragment)for(let j=0;j<3;j++){
         const a=2.094*j-i;
         m.group(0,0,0,a,()=>m.ellipsoid(.097*r,r*.367,.764*r,r*.214,r*.083,r*.17,
           shade(base,.811+j*.132),6,4));
       }
-      if(i===0&&ore){
-        for(let k=0;k<6;k++){
-          const angle=k*tau/6+.139*Math.sin(k*seed);
-          const y=.364+.109*(k%3);
-          m.group(.341*Math.sin(angle),y,.272*Math.cos(angle),angle,()=>{
-            const t=shade(c,.831+.17*(k%3));
-            surface(m,dark?finish.stone:finish.metal,()=>{
-              m.lathe([[-.152,0,0,t],[-.113,.076,.041,t,-.008],[-.041,.093,.073,t,.007,0,.026],
-                [.032,.118,.068,t,.011,0,-.031],[.083,.097,.065,shade(c,1.149),-.014],
-                [.122,.049,.03,t,-.021,0,.03],[.148,0,0]],6,false);
-              m.ellipsoid(-.031,-.062,.074,.047,.032,.014,shade(c,1.456),7,4);
-            });
-            m.sweep([[0,-.041,.039,.032,c],[.049,-.158,.087,.022],[.031,-.231,.061,.014]],4);
-          },1,0,(k%3-1)*.52);
-        }
-        m.ellipsoid(.009,.63,0,.18,.086,.151,shade(c,1.122),7,4);
-        surface(m,dark?finish.stone:finish.metal,()=>{
-          for(let j=0;j<4;j++)m.group(0,0,0,j*1.571+.21,()=>{
-            m.curve([[.097,.186,.289,.004,shade(c,.75)],[-.029,.283,.338,.021,c],
-              [.011,.371,.328,.014,shade(c,1.581)],[.071,.471,.303,.027,c],
-              [-.017,.545,.258,.019,c],[-.076,.635,.164,.004,shade(c,1.337)]],6);
-            m.sweep([[.066,.46,.31,.016,c],[.119,.433,.304,.009,shade(c,1.264)],
-              [.178,.471,.267,.001,shade(c,.874)]],5,true);
-          });
-        });
-      }
     });
   }
-  if(ore&&!dark)badge(m,.21,.654,.176,.084,shade(c,1.788));
+}
+
+function lode(m,bed,r,c,dark,seed){
+  // Anchor every vein on the real stratum. The original loose nuggets
+  // could hang in midair next to an unusually narrow ore sample.
+  const n=bed[0].length,small=n<10;
+  const low=shade(c,dark?.59:.46),mid=shade(c,1.084);
+  const high=dark?shade(c,1.388):mix(c,0xfff6cc,.347);
+  const at=(k,j)=>bed[k][(n+j)%n];
+  const mixPt=(a,b,u)=>a.map((x,i)=>x+(b[i]-x)*u);
+  const cast=(pt,f)=>[pt[0]*(1+f),pt[1]*(1+f*.66),pt[2]*(1+f)];
+  const chip=(p,r,a,t)=>{
+    const q=shade(c,.815+.111*t);
+    m.group(...p,a,()=>{
+      m.lathe([[-1.23,0,0,low],[-.748,.69,.55,low,0,0,-.177],
+        [-.289,.941,.67,q,.16,0,.098],[.423,.936,.584,mid,.037,0,-.167],
+        [.852+.094*t,.569,.405,high,-.082,0,.167],
+        [.897+.094*t,0,0,q,-.176,0,.361]],4+t%3);
+    },r,.417+.233*t,-.386+.214*t);
+  };
+  for(let j=0;j<(small?2:5);j++){
+    let col=(seed%n)+Math.floor(j*(small?3.74:2.381));
+    const vein=[];
+    for(let k=1;k<5;k++){
+      if(k===3)col+=(seed+j)%2?1:-1;
+      const a=at(k,col),next=at(k,col+1);
+      const centre=cast(a,.011);
+      const t=(seed+j+k)%4;
+      vein.push([...centre,r*(k===1?.019:k===4?.031:.051+.009*t),t===0?high:mid]);
+      if(k===1||small&&k===3)continue;
+      const lower=at(k-1,col),end=at(k-1,col+1);
+      const q=mixPt(a,next,.28+.082*t);
+      const corners=[cast(mixPt(a,lower,.623),.003),cast(mixPt(q,end,.353),.009),
+        cast(mixPt(q,next,.03),.012),cast(a,.025),cast(mixPt(a,at(k,col-1),.268),.014)];
+      const peak=cast(mixPt(q,lower,.187),.057+.036*t);
+      for(let z=0;z<5;z++){
+        const p=corners[z],b=corners[(z+1)%5];
+        m.tri(p,b,peak,z===2?high:z===3?mid:z===0?low:shade(c,.831+.145*t));
+        m.tri(b,p,mixPt(a,lower,.181),low);
+      }
+      if(small?k===4:k!==4||j%2===0){
+        const exposed=mixPt(a,next,.17+.13*t);
+        const z=col*tau/n;
+        chip(exposed,r*(k===4?.249:.203+.036*t),z+t*.521,t);
+        if(!small&&k>2)chip(mixPt(exposed,end,.418),r*.117,z+1.472,(t+1)%4);
+      }
+      if(!small)m.sweep([[...peak,.01,high],[...cast(mixPt(a,next,.563),.024),.008,mid],
+        [...cast(next,.013),.002,low]],4,true);
+    }
+    m.sweep(vein,5,true);
+  }
+  if(!small){
+    chip(mixPt(at(5,0),at(4,3),.28),r*.266,seed%83,seed%4);
+    for(let j=0;j<4;j++){
+      const k=1+(j+seed)%3,h=j*3+seed%n;
+      const p=mixPt(at(k,h),at(k+1,h+1),.456);
+      chip(p,r*.211,j*1.217,(j+seed)%4);
+      chip(mixPt(p,at(k+1,h),.419),r*.168,j*2.143,(j+2+seed)%4);
+    }
+  }
 }
 export function ingot(m,c,seal=4,single=false){
   if(single)return bar(m,c,seal);
@@ -155,6 +197,7 @@ function roughStone(m,r,seed,c,n){
   // a regular jewel. Adjacent facets always meet at the same coordinates.
   const rows=[[-.038,.584],[.29,.941],[.871,1],[1.331,.792],[1.589,.372],[1.609,0]];
   let previous;
+  const bed=[];
   for(const [i,[height,radius]] of rows.entries()){
     const ring=[];
     for(let j=0;j<n;j++){
@@ -171,7 +214,9 @@ function roughStone(m,r,seed,c,n){
     }
     if(i===0)for(let j=0;j<n;j++)m.tri(ring[(j+1)%n],ring[j],[0,-.048*r,0],shade(c,.71));
     previous=ring;
+    bed.push(ring);
   }
+  return bed;
 }
 
 export function coins(m){
