@@ -68,12 +68,36 @@ function parried(id,action,p,two,pole,rest) {
 
 function thrust(p,id,two,pole,rest,act) {
   const long=act==='pierce',chained=act==='volley';
-  const depth=long?.598:chained?.517:two?.562:.676;
-  const y=chained?[.71,.583,.746,.652][p.hit%4]:long?.633:.681;
+  const depth=two?.562:.676;
+  const y=chained?[.766,.531,.703,.591][p.hit%4]:.681;
   // Recover along the line of thrust. Keep both hands on the grip while
   // cycling the spear for the next lunge. The front ends never cross.
   const load=two?[.294,.543,.355,-.531,1.278,.429]:[-.514,.769,.22,.451,1.329,-.033];
   const pull=two?[.169,.603,.426,-.272,1.308,.319]:[-.38,.721,.334,.34,1.447,.06];
+  if(long){
+    // Take the butt past the back hip. Don't push both hands the
+    // same distance while the shaft slides through the front palm.
+    return track(p.t,[[0,rest],[.191,[.126,.72,.538,-.711,.383,.309]],
+      [.334,[.301,.488,.278,-.309,1.159,.173]],
+      [.421,[.241,.431,.33,-.128,1.281,.047]],
+      [.53,[.052,.563,.641,.032,1.418,.122],1.45],
+      [.592,[.037,.607,.693,.028,1.436,.081]],[.704,[.083,.584,.636,.026,1.396,.154]],
+      [.823,[.295,.582,.278,-.28,1.367,.136]],[1,rest]]);
+  }
+  if(chained){
+    const left=!!(p.hit%2),finish=p.hit+1>=p.total;
+    // Reuse the preceding beat's end guard. A high outside thrust and
+    // the low inside thrust use different amounts of elbow extension.
+    const inside=[.272,.477,.343,-.143,1.281,.146];
+    const outside=[.034,.705,.446,-.418,1.069,.431];
+    const home=left?inside:outside,other=left?outside:inside;
+    const line=left?[.28,.438,.273,-.092,1.465,.174]:[.111,.819,.391,-.343,1.156,.209];
+    const end=[left?.164:-.022,y,finish?.609:left?.489:.533,.052,1.386,.111];
+    return track(p.t,[[0,p.hit?home:rest],[p.hit?.204:.279,line],
+      [.379,[left?.207:.078,y-.047,.427,-.044,1.353,.207]],[.53,end,1.257],
+      [.587,[end[0],y+.029,end[2]+.053,.059,1.408,.087]],
+      [.814,other],[1,finish?rest:other]]);
+  }
   const drive=[two?.055:-.118,y,depth,two?.092:.078,pole?1.384:1.373,two?.135:.042];
   const peak=drive.slice();
   peak[2]+=.039;peak[1]+=.018;peak[4]+=.034;

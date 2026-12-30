@@ -32,8 +32,9 @@ export function balance(p,pose){
     const chained=p.total>1;
     // The first action extends the point, not the torso. Keep the
     // non-striking side outside the shaft while driving off the toe.
-    pose.pitch=blend(pose.pitch,1.512-f.lean+(chained?.038*reverse:0),line);
-    pose.yaw=blend(pose.yaw,pole?.036:.092,line);
+    const slope=action==='pierce'?-.122:chained&&pole?[-.047,.028,.072,-.109][p.hit%4]:0;
+    pose.pitch=blend(pose.pitch,1.512-f.lean+slope,line);
+    pose.yaw=blend(pose.yaw,pole?.036+(chained?.107*reverse:0):.092,line);
     pose.roll*=1-.727*line;
     hand[0]+=(pole?.068:-.082)*set;
     hand[1]-=.074*set;
@@ -44,7 +45,25 @@ export function balance(p,pose){
       // guide. Both hands stay on the wood and never pass each other.
       pose.grip=.253+.155*guard-.109*extend;
       pose.shift=.213+.086*extend-.088*set;
+      if(action==='pierce'){
+        pose.shift+=.11*extend;
+        pose.grip+=.119*set-.064*extend;
+        pose.axial=.729*beat(t,.504,.698,.851);
+      }
     }
+  }else if(id==='lancer'&&action==='set'){
+    // Set Spear is a check from a low, braced position. Hold the
+    // position for the stun instead of recoiling like a normal jab.
+    const lock=ease(t,.281,.52)-ease(t,.696,.882);
+    const seat=beat(t,.166,.33,.571);
+    pose.grip=.274+.182*lock+.089*seat;
+    pose.shift=.213-.146*seat-.073*lock;
+    hand[0]=blend(hand[0],.156,lock);
+    hand[1]=blend(hand[1],.494,lock);
+    hand[2]=blend(hand[2],.461,lock);
+    pose.pitch=blend(pose.pitch,1.283-f.lean,lock);
+    pose.yaw=blend(pose.yaw,.056,lock);
+    pose.roll=blend(pose.roll,.012,lock);
   }else if(top){
     const wind=beat(t,.112,.309,.441);
     const arrest=ease(t,.409,.546)-ease(t,.701,.848);
