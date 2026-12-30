@@ -4,16 +4,22 @@ import {syrup} from '../forms/sprouts.js';
 // Surface details use the same squash envelope as the main body. The
 // moving glints and trapped bubbles follow the jelly even while hopping.
 import {blade} from './foliage.js';
-import {sides,cheek} from './shapes.js';
+import {sides,cheek,iris} from './shapes.js';
 import {bead,badge} from '../../preview-3d/models/figure.js';
 
-const deep=0x008045,malachite=0x13b83e,lime=0x96e82e,lemon=0xe9f969;
+const deep=0x006e4c,malachite=0x069c48,lime=0x89e838,lemon=0xedfc8b;
 const white=0xfaffed,foam=0xa6f6cf,ink=0x102331;
 
 function bud(m,d){
-  m.group(.048,.076,-.107,d*1.17,()=>{
-    surface(m,finish.leaf,()=>blade(m,.239,.086,.068,0x6dbd18,d*.017,true,lemon));
-  },d<0?.857:.757,d<0?-.321:-.014);
+  const tilt=d===1?-.504:-.758;
+  const x=.021*d+.016;
+  surface(m,finish.leaf,()=>{
+    m.sweep([[.02,.009,-.093,.025,deep],[x,.087,-.099,.014,0x498717],
+      [x+.063*d,.139,-.087,.01,0x57871b]],6,true);
+    m.group(x,.104,-.092,d*1.384,()=>{
+      blade(m,d<0?.248:.229,d<0?.092:.078,.172,d<0?0x66c719:0x9ad527,d*.021,true,lemon);
+    },1,tilt,-.109*d);
+  });
 }
 
 // A meniscus where the jelly meets the ground, asymmetric ripples and
@@ -68,8 +74,8 @@ function glint(m,x,y,z,r){
 export function dewdrop(m,p,{body,r,mode,ridge,n,lean}){
   const edge=puddle(m,p,[[.007,0,0,deep],[.029,r*.789,r*.79,0x0eba52],
     [body*.139,r*.973,r*.949,lime],[body*.218,r,r,0x339c20],
-    [body*.478,r*.916,r*.939,deep],[body*.651,r*.792,r*.793,malachite,-.008],
-    [body*.823,r*(.479+ridge),r*(.501+ridge),0x66cf24,-.034,0,lean*.631],
+    [body*.46,r*.927,r*.96,deep],[body*.641,r*.814,r*.827,malachite,-.008],
+    [body*.802,r*(.552+ridge),r*(.568+ridge),0x58c737,-.034,0,lean*.631],
     [body*.957,r*.379,r*.371,lime,-.074,0,lean],
     [body+.016,r*.236,r*.246,0x74cc17,-.095,0,.023],
     [body+.064,.053,.053,lime,-.103,0,-.059],
@@ -83,14 +89,10 @@ export function dewdrop(m,p,{body,r,mode,ridge,n,lean}){
   for(const d of sides){
     // Sample each side independently. The two eyes ride different
     // ripples on landing, so a fixed socket can sink behind the jelly.
-    const angle=d*.378;
-    surface(m,finish.wet,()=>m.group(...edge(angle,body*.467,.002),angle,()=>{
-      m.ellipsoid(0,0,0,.073,.082,.05,ink,12,7);
-      m.ellipsoid(0,-.031,.021,.056,.044,.036,0x093329,11,6);
-      m.ellipsoid(0,-.046,.047,.039,.022,.012,0x3dc751,9,5);
-      bead(m,-.017,.029,.045,.023,white);
-      bead(m,.027,-.029,.053,.008,foam);
-    }));
+    const angle=d*.441;
+    m.group(...edge(angle,body*.463,-.011),angle,()=>{
+      iris(m,0,0,0,.079,0x118249,white,1.069);
+    },1,-.213);
     surface(m,finish.matte,()=>m.group(...edge(d*.559,body*.31,.003),d*.559,()=>cheek(m,0,0,0,.053)));
   }
   surface(m,finish.matte,()=>m.group(...edge(0,body*.342,.004),0,()=>{
@@ -102,6 +104,18 @@ export function dewdrop(m,p,{body,r,mode,ridge,n,lean}){
     m.ellipsoid(.012,.016,.005,.047,.021,.034,white,9,5);
   },1,-.664,-.254);
   if(m.coarse===2)return;
+  // Keep the interior sparks on the deforming meniscus. The crossed
+  // slivers read at a distance without screen effects or point lights.
+  for(const [a,f,span] of [[.793,.706,.049],[-.824,.215,.036],[2.46,.61,.047],
+    [-2.719,.734,.034],[1.776,.29,.026]]){
+    const height=body*(f+.022*Math.sin(p.t*3+a));
+    const r=span*(.852+.179*Math.sin(4*p.t+a*3.423));
+    m.group(...edge(a,height,.008),a,()=>surface(m,finish.matte,()=>{
+      const arm=i=>[(i%2?.16:.72)*r*Math.sin(i*.7853982),
+        (i%2?.18:1.185)*r*Math.cos(i*.7853982),0];
+      for(let i=0;i<8;i++)m.tri(arm(i+1),arm(i),[0,0,.012],i%2?lemon:white);
+    }),1,-.136-.461*f);
+  }
   for(let i=0;i<(m.coarse?7:13);i++){
     const a=i*2.4+.11,q=i%4;
     const h=[.209,.372,.584,.731][q]+.028*Math.sin(p.t*4+i);

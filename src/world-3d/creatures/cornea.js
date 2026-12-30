@@ -6,7 +6,7 @@ import {mix} from '../../preview-3d/carpentry.js';
 // iris and upper lid sharing a single curved surface. This also avoids
 // intersecting spheres in a profile view and in the small crowd models.
 const shells=new Map();
-const pupilInk=0x130e21, upper=0x261325, lower=0x65383a;
+const pupilInk=0x130e21, upper=0x1b1224, lower=0x4a3136;
 const ray=(x,y)=>.696-.263*(x*x+y*y)-.161*(x*x+y*y)**2;
 function shell(width,n){
   const key=n*100000+Math.round(width*10000);

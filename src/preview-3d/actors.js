@@ -139,14 +139,6 @@ function showMap(m, { time = 0, walk = 0, hurt = 0 } = {}) {
 }
 
 
-function eye(m, x, y, z, radius) {
-  m.ellipsoid(x, y, z, radius, radius * 1.12, radius * .77, ink, 11, 7);
-  if(!m.coarse)m.ellipsoid(x,y-radius*.384,z+radius*.524,
-    radius*.544,radius*.417,radius*.177,0x823932,7,5);
-  m.ellipsoid(x - radius * .22, y + radius * .385, z + radius * .59,
-    radius * .35, radius * .35, radius * .29, 0xffffff, 5, 3);
-}
-
 export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {}) {
   const phase = time * 18;
   const peck = ease(swing, .29, .53) - ease(swing, .57, .87);
@@ -183,23 +175,36 @@ export function chicken(m, { form, time = 0, walk = 0, swing = 0, hurt = 0 } = {
       m.lathe([[-.131,0,0,plumage],[.018,.164,.171,plumage,.047],
         [.106,.129,.112,plumage,.046],[.177,.116,.112,plumage,.055],
         [.23,.121,.109,plumage,.063],[.277,0,0,plumage,.076]],13,true,true);
-      m.group(0,.248,.078,0,()=>birdHead(m,plumage,cream,.167,.184,.153));
+      m.group(0,.248,.078,0,()=>{
+        const crown=birdHead(m,plumage,cream,.167,.184,.153);
+        for(const d of sides){
+          const [x,y,z]=crown(.139,d*1.273,.003);
+          m.group(x,y,z,d*.643,()=>{
+            m.ellipsoid(0,0,-.011,.052,.051,.02,0xd7944d,10,5);
+            iris(m,0,0,.003,.036,0x984321,cream,.912);
+            m.curve([[-.046*d,.016,.009,.004,leather],[-.019*d,.04,.01,.01,leather],
+              [.013*d,.046,.007,.008,leather],[.051*d,.04,-.016,.002,0xc08a58]],6);
+          },1,-.163);
+        }
+      });
       ruff(m,plumage,form);
       for (const d of sides) {
-        m.ellipsoid(d*.104,.268,.201,.054,.056,.029,0xe9a864,9,6);
-        eye(m, d * .102, .267, .218, .037);
-        m.curve([[d*.041,.299,.226,.004,leather],[d*.093,.324,.202,.013,leather],[d*.138,.339,.139,.002,leather]],6);
-        if(!young)m.ellipsoid(.032*d,.129,.228,.042,.069*mane,.04,red,8,5);
+        if(!young){
+          m.sweep([[d*.023,.219,.226,.014,red],[d*.034,.151,.24,.034,red],
+            [d*.038,.105,.235,.047,coral],[d*.037,.082,.228,.028,red],
+            [d*.036,.074,.227,0,red]],8,true);
+        }
       }
       beak(m);
       const n=young?3:spurred?rays+2:Math.min(7,rays+2);
       for(let i=0;i<n;i++){
         const q=2*i/(n-1)-1,z=.051+.098*q;
-        const h=(young?.067:spurred?.219:.137)*mane*(1-.423*q*q);
+        const h=(young?.067:spurred?.219:.135)*mane*(1-.483*q*q);
         const a=spurred?.143:stage==='elder'?.018:.061;
         const x=habitat?.038*(i%2?1:-1):0;
         m.sweep([[0,.366-.029*q*q,z,.032,red],[x*.31,.38+h*.29,z-a*.112,.038,coral],
-          [x*.63,.381+h*.733,z-a*.519,.025,red],[x*spread,.384+h,z-a,.002,coral]],7,true);
+          [x*.63,.381+h*.686,z-a*.539,.039,red],
+          [x*spread,.374+h,z-a,.025,coral],[x*spread,.387+h,z-a-.006,0,red]],7,true);
       }
     }, young?.917:1, .04 + tilt*idle + peck * .984 - stretch * .24 + .076 * Math.sin(phase) * walk);
   }, 1, .133 * peck - .16 * hurt);

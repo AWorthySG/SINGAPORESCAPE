@@ -1,21 +1,36 @@
 import {sides,gold,leather,pearl,ink,skin,bead,rigid} from './figure.js';
 import {finish,surface} from '../surfaces.js';
 import {lock,shade} from '../../world-3d/creatures/shapes.js';
+import {vane} from '../../world-3d/creatures/vanes.js';
 import {tuft} from '../../world-3d/creatures/tufts.js';
 import {sheet,piping} from '../modelling.js';
 
 const summer=0xffedc4,tan=0xf6c993;
+// Rounded coverts overlap one another in the folded wing. The short
+// return at the trailing end keeps a curved blade on the reduced mesh.
+function feather(m,a,b,c,w,main,dark,axis){
+  const shape=m.coarse?[.382,.958,1,.728,.009]:[.29,.867,1,.878,.604,.008];
+  const rows=shape.map((r,j)=>{
+    const u=j/(shape.length-1),t=1-(1-u)**1.224;
+    return sides.map(d=>w.map((v,i)=>a[i]*(1-t)**2+2*b[i]*t*(1-t)+c[i]*t*t+v*r*d));
+  });
+  vane(m,rows,main,dark,{axis,camber:.023,vein:shade(main,.865)});
+}
+
 function cover(m,d,c){
   m.ellipsoid(0,-.042,-.053,.093,.117,.186,tan,10,6);
-  for(let j=0;j<5;j++){
-    const y=.052-j*.042,z=.014-j*.012,x=.043*d,w=.278-j*.012;
-    m.curve([[x*.41,y,.022,.045,tan],[x,y+.008,z-.047,.056,c],
-      [x*1.264,y+.026,-w*.596,.044,c],[x*1.19,y+.039,-w*.812,.032,summer],
-      [x,y+.086,-w,.004,tan]],8);
+  for(let j=0;j<6;j++){
+    const u=j/5,y=.049-.151*u,L=.293-.064*u;
+    const base=[d*.026,y,.045];
+    const bend=[d*(.086+.023*u),y+.024,-L*.382];
+    const tip=[d*.064,y+.113-.057*u,-L+.008];
+    feather(m,base,bend,tip,[.011*d,.037,.016],c,0xeaba87,[d,0,0]);
   }
-  for(let j=0;j<(m.coarse?2:4);j++){
-    m.curve([[d*.071,.025-.018*j,.034,.035,c],[.091*d,.019-.036*j,-.019,.039,pearl],
-      [d*.101,.013-.034*j,-.053,.034,c],[.086*d,.029-.033*j,-.126,.003,tan]],7);
+  for(let j=0;j<(m.coarse?4:7);j++){
+    const u=j/(m.coarse?3:6),a=-.028+.084*Math.cos(4*u);
+    const y=.007-.128*u;
+    feather(m,[d*.047,y+.063,a+.029],[d*.116,y+.041,a-.047],
+      [d*.088,y-.057,a-.104],[.002,.048,-.027],c,tan,[d,0,.096]);
   }
 }
 export function henWing(m,d,c){
@@ -26,6 +41,13 @@ export function fan(m,c,form){
   const rooster=stage==='dire'||stage==='wild',young=stage==='young';
   const tips=rooster?0x234053:stage==='feral'?0x744031:habitat?0xa96928:c;
   const n=young?3:rays+2;
+  if(!rooster&&stage!=='elder'){
+    // A mantle of down fills the return where the fan meets the body.
+    // Keep a rounded base even when the tail is seen almost edge on.
+    const h=young?.133:.198;
+    m.sweep([[0,.01,-.162,.107,tan],[0,.039,-.222,.127,c],
+      [0,h*.537,-.289,.11,c],[0,h*.862,-.342,.066,tan],[0,h,-.356,.021,c]],8,true);
+  }
   for(let j=0;j<n;j++){
     const i=j/(n-1)*4-2;
     const elder=stage==='elder'&&habitat;
@@ -37,7 +59,17 @@ export function fan(m,c,form){
     if(rooster||stage==='elder')parts.push([x*.077,h,-L-.071,.042,tips],
       [x*.092,h*.914,-L-.17,.027,tips],[x*.103,h*.567,-L-.214,.001,shade(tips,.69)]);
     else parts.push([x*.077,h,-L,.007,tips]);
-    m.curve(parts,8);
+    if(rooster||stage==='elder')m.curve(parts,8);
+    else{
+      // Flat pen feathers spread away from the rump with an ivory edge.
+      const end=[x*.098,h+.027,-L-.059];
+      const mid=[x*.091,h*.706,-L*1.206];
+      feather(m,[i*.027,.014,-.169],mid,end,[.078,-.006*x,.011*x],
+        tips,0xc89976,[0,.354,-.857]);
+      const offset=.019;
+      feather(m,[i*.021,.02,-.172],[x*.079,h*.761,-L*.946],
+        [end[0]*.783,h-.042,-L+offset],[.061,.013*x,.01*x],c,0xdfb481,[0,.27,1]);
+    }
     if(!m.coarse)m.curve([[.047*i,.092,-.193,.009,tan],[.058*i,.15,-.246,.013,c],
       [.07*x,h*.816,-L*.804,.002,tan]],6);
   }
@@ -48,9 +80,9 @@ export function ruff(m,c,form){
       d*(.134+.024*j),.017-.051*j,-.09,.037,c,j%2?pearl:tan);
   }
   for(let j=-2;j<=2;j++){
-    const x=.066*j,z=.242-.016*j*j;
-    m.curve([[x*.66,.162,.144,.041,c],[x*.915,.127,z-.039,.044,summer],
-      [x,.069,z,.037,c],[x,.041,z+.019,.003,tan]],7);
+    const x=.066*j,z=.207-.016*j*j;
+    tuft(m,x*.677,.177,z-.059,x*.556,-.126,.071,.048,c,summer,[x,.066,1]);
+    if(!m.coarse)tuft(m,x,.112,z-.036,x*.417,-.147,.034,.045,summer,tan,[x,0,1]);
   }
 }
 export function beak(m){

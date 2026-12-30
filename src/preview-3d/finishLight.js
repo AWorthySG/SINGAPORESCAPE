@@ -135,10 +135,17 @@ export const finishFragment=`
       }else if(kind<10.5){
         // Translucent colour return in the meniscus. Keep the interior
         // saturated and catch small reflections along the turning edge.
-        float scatter=smoothstep(.15,.86,1.-facing);
-        coat=coat*(.84+.21*front+.029*ripple*nearCoat)+paint*(.168*bounce+.084*warm);
-        coat+=mix(blue,paint,.48)*(.19*scatter+.103*roll+.041*lift);
-        coat+=sun*(.07*soft+.229*hard+.211*hard*hard)+blue*.104*gleam;
+        float scatter=smoothstep(.16,.89,1.-facing);
+        // A returned band just inside the surface reads as the far
+        // wall of the gel. Separate the sky above it from the warmer
+        // ground bounce. No scene copy, blending pass or depth sort.
+        float edgeWave=facing+.024*ripple*nearCoat;
+        float beam=1.-smoothstep(.019,.141,abs(edgeWave-.382));
+        vec3 translucent=mix(blue,paint,.51);
+        coat=coat*(.785+.148*front+.065*ripple*nearCoat)+paint*(.254*bounce+.079*warm);
+        coat+=translucent*(.282*scatter+.113*roll+.04*lift+.084*sky);
+        coat+=mix(sun,paint,.38)*(.23*beam+.113*bounce)*skyLight;
+        coat+=sun*(.064*soft+.27*hard+.293*hard*hard)+blue*(.079*gleam+.105*strip);
       }else{
         float fluting=sin(dot(p,vec2(35.,143.))+1.93*ripple);
         coat*=1.+.035*ripple*nearCoat+.055*fluting*fine;

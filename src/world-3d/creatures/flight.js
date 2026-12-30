@@ -54,18 +54,16 @@ export function plumage(m,d,phase,length,c,panel,tip,count=6,curve=.0) {
 
   m.group(.139*d,.077,-.019,0,()=>{
     m.ellipsoid(.149*d,.019,0,.213,.07,.141,c,10,5);
-    const n=m.coarse?4:count;
-    for(let i=0;i<n;i++){
-      const u=i/(n-1);
-      if(!m.coarse){
-        primary(m,d,phase,length,tip,c,panel,u);
-        continue;
-      }
-      const dx=d*length*(1-u*.586),dy=.038+.09*(1-u)*Math.cos(phase-.451);
-      const dz=.12-.489*u;
-      const r=m.coarse?.048:.044;
-      m.sweep([[d*.02,.0,.045-u*.084,.05,c],[.635*dx,.05+dy*.57,dz*.54,r*1.18,panel],
-        [.844*dx,.051+dy*.8,dz*.88,r,tip],[dx,dy+.041,dz,.004]],7);
+    // Keep separated vanes and the light stripe at every distance.
+    // Broad, folded primaries cost less than a row of round shafts.
+    const n=m.coarse===2?5:m.coarse?6:count;
+    for(let i=0;i<n;i++)primary(m,d,phase,length,tip,c,panel,i/(n-1));
+    if(m.coarse!==2)for(let i=0;i<(m.coarse?3:6);i++){
+      const u=i/(m.coarse?2:5);
+      const x=d*length*(.678-.333*u),z=.125-.422*u;
+      const dy=.064+.039*Math.cos(phase-.714)*(1-u);
+      vaneTip(m,[d*.087,.044,.038],[x*.672,.129,z*.589],[x,dy,z],
+        [d*.045*u,.014,.071],shade(panel,1.084),c,[0,1,0]);
     }
     if(!m.coarse)for(let i=-2;i<=2;i++){
       const u=i*.046;
@@ -79,9 +77,9 @@ export function bird(m,p) {
   const {stage,habitat,fan=1,reach=1,mane=1,rays=3}=p.form||{};
   const young=stage==='young',elder=stage==='elder',sharp=stage==='feral'||stage==='dire';
   const dawn=key==='dawncarver',horn=key==='hornbill'||dawn,blue=key==='kingfisher';
-  const c=dawn?p.c:horn?0x222035:blue?0x137cb7:p.c;
+  const c=dawn?p.c:horn?0x151833:blue?0x137cb7:p.c;
   const trim=horn?pearl:blue?0xf19b36:gold;
-  const accent=dawn?0xde8127:horn?0x383047:blue?0x17ced7:p.k;
+  const accent=dawn?0xde8127:horn?0x364778:blue?0x17ced7:p.k;
   const phase=t*(horn?9.83:13.5);
   const y=.557+.069*Math.sin(phase-.589)-hit*.151;
   m.group(0,y,.13*hit,0,()=>{
@@ -89,8 +87,8 @@ export function bird(m,p) {
     breast(m,c,trim,w,h,long);
     mantle(m,0,w,h*.852,long,c,accent);
     for (const d of sides) {
-      const span=(dawn?.731:horn?.676:.479)*(.458+.542*fan);
-      plumage(m,d,phase,span,c,accent,elder?0xd5bd84:horn?pearl:0x125794,(horn?8:6)+(young?-1:Math.min(3,rays-3)),.187);
+      const span=(dawn?.731:horn?.741:.504)*(.458+.542*fan);
+      plumage(m,d,phase,span,c,accent,elder?0xd5bd84:horn?pearl:0x125794,(horn?8:6)+(young?-1:Math.min(3,rays-3)),horn?.381:.294);
       const a=d*.072;
       const z=-.139+step*.013*d+.154*hit;
       m.curve([[a,-h*.653,.024,.023,dark],[a,-h,-.083,.019,dark],
@@ -113,6 +111,17 @@ export function bird(m,p) {
     }
     m.group(0,h*.672,horn?.237:.183,0,()=>{
       const skin=birdHead(m,c,trim,horn?.181:.157,.191,horn?.166:.151);
+      if(horn)for(const d of sides){
+        // The white neck ruff grows from beneath the cheek, clear
+        // of the dark eye patch, and folds over the breast.
+        const count=m.coarse?2:5;
+        for(let j=0;j<count;j++){
+          const u=j/(count-1),x=d*(.094+.027*u),z=.079-.158*u;
+          vaneTip(m,[x,.017,z+.019],[x*1.33,-.081,z-.021],
+            [x*1.202,-.157-.041*Math.sin(u*3.142),z-.123],[.007*d,.024,.063],
+            u<.25?0xffcd61:pearl,0xf1be6a,[d,0,.12]);
+        }
+      }
       if(stage||habitat)nape(m,p,horn?.173:.144,c,horn?pearl:accent);
       if(blue)for(let j=-2;j<=2;j++){
         lock(m, .057*j,.099,-.039,.021*j,.097*mane-.012*j*j,-.197*reach,.045,accent,c);
@@ -123,7 +132,7 @@ export function bird(m,p) {
         const [x,y,z]=skin(.128,d*1.184,.004);
         m.group(x,y,z,d*.872,()=>{
           m.ellipsoid(0,0,-.006,.043,.034,.023,shade(c,.617),9,5);
-          eye(m,0,0,.005,.032,false,horn?0x975232:0x382d49);
+          eye(m,0,0,-.002,horn?.04:.036,false,horn?0xf79324:0x443e60);
         },1,-.337);
         if(blue)marking(m,skin,[[-.124,1.432*d,.001],[-.073,1.311*d,.021],
           [.012,1.414*d,.022],[.093,1.49*d,.002]],0xef7a24);
@@ -134,8 +143,8 @@ export function bird(m,p) {
       });
       if(horn)surface(m,finish.horn,()=>{
         if(!m.coarse){
-          m.group(0,-.013,.132,0,()=>hornbillBeak(m,.026+.241*hit,dawn),dawn?.787:.869);
-          m.group(0,-.039,.036,0,()=>casque(m,!dawn,dawn),dawn?.879:young?.43:sharp?.871:elder?.907:.716);
+          m.group(0,-.013,.132,0,()=>hornbillBeak(m,.026+.241*hit,dawn),dawn?.837:.957);
+          m.group(0,-.038,.076,0,()=>casque(m,!dawn,dawn),dawn?.879:young?.43:sharp?.913:elder?.954:.953);
           return;
         }
         // The casque arches above the orange bill and stops short of the hook.
