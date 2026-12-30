@@ -1,5 +1,6 @@
 // A raid paints the party's latest server frame. The only clocks we advance
 // here are poses, visual effects and countdowns. No hit rolls or auto attacks.
+import { MobileBattleBudget, mobileBattleDpr, mobileBattleEnabled } from '../render/mobileBattle.js';
 import { LINK_MS, RAID_BOSSES, RAID_HINTS, RAID_COOLDOWNS, raidKit, raidPair } from '../arena/islandRaid.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { classAttackArt } from '../data/classAttackArt.js';
@@ -392,11 +393,12 @@ export function raidPrompt(raid, me, now) {
   return [event ? raid.event.text : 'Keep attacking', raidKit(me.cls).description];
 }
 
-export function raidDensity(game, w, h, dpr) {
+export function raidDensity(game, w, h, dpr, level = 0) {
   const lean = game?.lowFx || game?.desktopEco || game?.fxTrim || game?.heatLevel >= 2;
   const phone = game?.deviceProfile?.detected === 'phone';
   const pixels = lean ? 980000 : phone ? 1380000 : 2200000;
-  return Math.min(dpr, lean ? 1.5 : 2, Math.sqrt(pixels / (w * h)));
+  const base = Math.min(dpr, lean ? 1.5 : 2, Math.sqrt(pixels / (w * h)));
+  return mobileBattleEnabled(game) ? mobileBattleDpr(base, w, h, level) : base;
 }
 
 export function createRaidView(parent, send, game = null) {
@@ -427,8 +429,10 @@ export function createRaidView(parent, send, game = null) {
   const pairing = find('.ir-pair');
   const slots = new Map(), controls = new Map();
   let raid, mine, me, boss, layout, received, stamp, ticker, dead = false;
-  let previous = -Infinity, uiAt = -Infinity, calm = motionReduced();
+  const budget = game?.deviceProfile?.detected === 'phone' ? new MobileBattleBudget() : null;
+  let previous = -Infinity, uiAt = -Infinity, calm = motionReduced(), nextPaint = 0, level = 0;
   const serverTime = () => stamp + performance.now() - received;
+  const partyLoad = () => raid.players.length >= 3 || game.autoRenderStep >= 1 ? 1 : 0;
 
   function perform(id) {
     const c = controls.get(id);
@@ -501,32 +505,59 @@ export function createRaidView(parent, send, game = null) {
     }
   }
 
-  function tick() {
+  function tick(frameTime) {
     if (dead) return;
     ticker = requestAnimationFrame(tick);
+    if (!raid || !me) return;
+    // Schedule on display timestamps. A variable JS start time must not
+    // turn a slightly late 30 Hz draw into an extra skipped refresh.
     const time = performance.now();
-    if (!raid || !me || time - previous < (calm ? 90 : 28)) return;
-    const now = serverTime();
+    if (budget && !calm) {
+      const period = 1000 / 30;
+      if (frameTime + .75 < nextPaint) return;
+      nextPaint = (nextPaint && frameTime < nextPaint + period ? nextPaint : frameTime) + period;
+    } else if (time - previous < (calm ? 90 : 28)) return;
+    const now = serverTime(), elapsed = time - previous;
     previous = time;
     if (time - uiAt > 80) {
       uiAt = time;
       refresh(now, time - received > 4500 && raid.status === 'active');
     }
     if (!layout || !ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const mobile = budget && mobileBattleEnabled(game);
+    const current = mobile ? budget.level : 0;
+    if (level !== current) pixels(current);
+    ctx.clearRect(0, 0, layout.width, layout.height);
     const view = game?.camera?.view3d;
     const subject = view?.portrait ? { type:'squad', width:layout.width, height:layout.height,
-      raidLayer:true, calm, team:[], numbers:[] } : null;
+      raidLayer:true, mobileLevel:level, calm, team:[], numbers:[] } : null;
     paint(ctx, { raid, time, now, mine, layout, calm, subject, view }, slots, boss);
+    if (mobile && !calm && raid.status === 'active') {
+      // Let the stage recover from overworld load on its own clock.
+      budget.sample(elapsed, performance.now() - time, 30, partyLoad());
+    }
+  }
+  // Only a real layout change should move the formation or read the DOM.
+  function pixels(current) {
+    level = current;
+    const { width: w, height: h } = layout;
+    const pixel = raidDensity(game, w, h, window.devicePixelRatio || 1, level);
+    const width = Math.max(1, Math.round(w * pixel)), height = Math.max(1, Math.round(h * pixel));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    ctx?.setTransform(width / w, 0, 0, height / h, 0, 0);
   }
   function size() {
     if (!raid) return;
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) { layout = null; return; }
-    const pixel = raidDensity(game, w, h, window.devicePixelRatio || 1);
-    canvas.width = Math.round(w * pixel); canvas.height = Math.round(h * pixel);
-    ctx?.setTransform(pixel, 0, 0, pixel, 0, 0);
-    layout = formation(w, h, raid.players.length);
+    if (!layout || layout.width !== w || layout.height !== h) {
+      layout = formation(w, h, raid.players.length);
+      budget?.clearWindow();
+      previous = -Infinity;
+      nextPaint = 0;
+    }
+    pixels(mobileBattleEnabled(game) && budget ? budget.level : 0);
     calm = motionReduced();
   }
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(size) : null;
@@ -543,7 +574,14 @@ export function createRaidView(parent, send, game = null) {
       raid = next; mine = id; me = raid.players.find(p => p.id === id);
       received = performance.now();
       stamp = Number.isFinite(serverNow) ? serverNow : raid.now;
-      if (reset) { init(); size(); }
+      if (reset) {
+        budget?.reset();
+        if (budget && mobileBattleEnabled(game)) {
+          budget.change(game.heatLevel >= 2 ? 2 : partyLoad());
+        }
+        init();
+        size();
+      }
       set(find('.ir-health span'), 'Phase ' + raid.phase);
       find('.ir-track i').style.transform = 'scaleX(' + ratio(raid.hp, raid.maxHp) + ')';
       set(find('.ir-track strong'), raid.hp + ' / ' + raid.maxHp);

@@ -171,7 +171,7 @@ function roster(node, fighters, users, seat) {
   });
 }
 
-export function mountLiveBoard(box, { arena3D, matchCameraButton, thumbControls, seat, users, send, onLeave, onAuto, auto = false, practice = false, priority = 'nearest',
+export function mountLiveBoard(box, { mobile, arena3D, matchCameraButton, thumbControls, seat, users, send, onLeave, onAuto, auto = false, practice = false, priority = 'nearest',
   bindSkillHover, hideSkillHover }) {
   const brief = window.matchMedia?.('(pointer: coarse)').matches
     ? 'Tap for the gold ring. Hold to preview and drag to aim.'
@@ -210,7 +210,7 @@ export function mountLiveBoard(box, { arena3D, matchCameraButton, thumbControls,
     </div>`;
   box.replaceChildren(root);
   const find = selector => root.querySelector(selector);
-  const canvas = find('canvas'), stage = mountLiveStage(canvas, seat, users, arena3D);
+  const canvas = find('canvas'), stage = mountLiveStage(canvas, seat, users, arena3D, mobile);
   const notice = find('.lb-notice'), time = find('time'), range = find('.lb-clock b'), band = find('.lb-clock span');
   const guide = find('.lb-guide'), help = find('.lb-help'), hint = find('.lb-foot span');
   if (matchCameraButton) guide.prepend(matchCameraButton());
@@ -550,11 +550,12 @@ export function mountLiveBoard(box, { arena3D, matchCameraButton, thumbControls,
     // Use the court's projection for the angle, including on small screens.
     // Convert both positions with today's camera. Walking with the other
     // thumb must not turn a held aim between pointermove and pointerup.
-    const origin = livePoint(canvas, drag.x, drag.y);
-    const to = livePoint(canvas, e.clientX, e.clientY);
+    const rect = canvas.getBoundingClientRect();
+    const origin = livePoint(canvas, drag.x, drag.y, rect);
+    const to = livePoint(canvas, e.clientX, e.clientY, rect);
     aimAt(to.x - origin.x, to.y - origin.y);
     if (drag.selecting) {
-      const now = clockNow(), rect = canvas.getBoundingClientRect();
+      const now = clockNow();
       const project = i => liveClientPoint(rect, view.fighters[i]);
       drag.choice = canTarget(now) ? dragBasicTarget(state, seat, now,
         { x: drag.x, y: drag.y, dx, dy, width: window.innerWidth, height: window.innerHeight },

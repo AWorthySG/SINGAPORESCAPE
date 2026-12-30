@@ -138,7 +138,8 @@ export function arenaLayer(scene,frame) {
   const density=Math.min(frame.resolution,scene.limit/Math.max(w,h));
   const width=Math.round(w*density),height=Math.round(h*density);
   if (canvas.width!==width||canvas.height!==height) {
-    canvas.width=width; canvas.height=height;
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
   }
   gl.viewport(0,0,width,height);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
@@ -152,6 +153,7 @@ export function arenaLayer(scene,frame) {
     painter.draw(camera,0,geometry.count,outline);
   }
   m.reset();effects.reset();
+  m.coarse=frame.mobileLevel?1:0;
   for (const row of rows) {
     if (!row.piece) continue;
     const r=row.piece.rect,{x,z}=at(r.x+r.w*.5,r.y+r.h*.5);
@@ -159,6 +161,7 @@ export function arenaLayer(scene,frame) {
   }
   paint(m,0);
   m.reset();
+  m.coarse=0;
   const poses=actors.map((_,i)=>actorPose(frame,i,at));
   for (const [i,p] of poses.entries()) {
     const {x,z,classId,yaw}=p;
@@ -166,7 +169,12 @@ export function arenaLayer(scene,frame) {
     const f=frame.fighters[i],down=!f.hp||f.outAt;
     const fallen=down?calm?1:sat((now-(f.outAt||now))/300):0;
     const scale=classId==='bus_captain'||classId==='grab_driver'?.778:1;
+    if(frame.mobileLevel&&!actors[i].mine){
+      p.lightCloth=true;
+      m.coarse=1;
+    }
     m.group(x,.319*fallen,z,yaw,()=>hero(m,p),scale,0,fallen*1.39);
+    m.coarse=0;
     const play=actors[i].playback;
     if (play&&detail&&!calm&&play.key!=='Z'&&play.key!=='G') {
       skillEffect(effects,{x,z,yaw,classId,skillId:p.skillId,phase:'cast',t:play.progress},p);

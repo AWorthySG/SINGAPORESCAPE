@@ -633,14 +633,14 @@ export class Renderer {
     // pose. Unfinished decoration already has a painted fallback.
     const automatic = game.graphicsProfile === 'automatic';
     const heat = game.photoMode ? 0 : game.heatLevel || 0;
-    const constrained = !!game.desktopEco || game.autoRenderStep >= 1 || heat >= 2;
+    const constrained = !!game.desktopEco || game.autoRenderStep >= 1 || heat >= 2 || this.mobileLevel > 0;
     const lightFrame = constrained || automatic || game.performanceDepth || game.lowFx || game.graphicsProfile === 'balanced';
     // Reserve the end of a high-refresh frame for compositing and input.
     // Even the smallest budget still lets the first missing picture bake.
     const rasterTargetHz = game.worldFrameTarget || (game.desktopDisplay ? 120 : 60);
     const rasterPeriodMs = 1000 / Math.max(60, rasterTargetHz);
     const busyTicks = automatic && !game.photoMode && game.performanceStats?.hitches?.easing('monsters', frameStart);
-    const spriteBudgetMs = busyTicks ? 1 : constrained ? 1.5 : lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : 6;
+    const spriteBudgetMs = busyTicks || this.mobileLevel >= 2 ? 1 : constrained ? 1.5 : lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : 6;
     const available = automatic && sampleDepth && !game.photoMode && game.deviceProfile?.detected === 'phone'
       ? phoneBakeBudget(game, rasterPeriodMs, performance.now() - frameStart) : rasterPeriodMs * .36;
     bakeBudget.frame(Math.min(spriteBudgetMs, available));
@@ -1143,8 +1143,9 @@ export class Renderer {
     // A splash can make the whole street flinch together. Keep the hit
     // reaction, but avoid giving every distant victim a new cast shadow.
     const packed = battle && (crowd || constrained || game.townRaid?.pillage) && game.graphicsProfile !== 'ultra';
-    const idleRadius2 = heat ? 16 : constrained ? 25 : 49;
-    const stillRadius2 = heat ? 49 : constrained ? 81 : 169;
+    const busyPhone = this.mobileLevel >= 2;
+    const idleRadius2 = heat || busyPhone ? 16 : constrained ? 25 : 49;
+    const stillRadius2 = heat || busyPhone ? 49 : constrained ? 81 : 169;
     const heroTile = game.player;
     // Store only numbers and flags on the pooled draw rows. Their item
     // holds the actor until paint, then FrameDrawList releases it. Capture

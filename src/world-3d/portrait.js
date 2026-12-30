@@ -39,6 +39,14 @@ export class Portrait {
     const kit=subject?.kit||(worn?gearFor(game,classId):gear?materialKit(gear,classId):null);
     const {width:w,height:h}=ctx.canvas;
     if(!(w&&h))return false;
+    // The overworld is asleep during a party raid. Let the borrowed surface
+    // follow a phone rotation instead of squeezing a wide battle into the
+    // previous portrait buffer (or vice versa). Ordinary menu cards share it.
+    if(subject?.raidLayer&&this.scene.small&&game.pvpScene?.format==='island-raid'&&
+       w<=this.scene.limit&&h<=this.scene.limit){
+      if(canvas.width!==w)canvas.width=w;
+      if(canvas.height!==h)canvas.height=h;
+    }
     const fit=Math.min(1,canvas.width/w,canvas.height/h);
     const width=Math.max(1,Math.round(w*fit)),height=Math.max(1,Math.round(h*fit));
     if(subject?.type==='lesson'){
