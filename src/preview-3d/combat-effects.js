@@ -141,7 +141,11 @@ export function projectile(m, shot, actor) {
   const mounted=!shot.direct&&matching&&(!rain||!hitIndex)&&t<.388&&actor?.swing>.414&&actor.swing<.744&&release(actor,cls,hitIndex);
   const lens=optic&&!shot.direct&&release(actor,cls,hitIndex);
   const fan=cls==='pistoler'&&(id==='fan_the_hammer'||id==='bullet_hell');
-  const [hand, height, reach]=lens|| (fan ? fannedBore : rain ? [.085,1.773,1.119] : releasePoint[cls] || releasePoint.archer);
+  // A free Merchant hand throws from the purse side. Keep the initial
+  // flight on that side as it leaves the animated hand for the target.
+  const toss=cls==='merchant'&&!actor?.kit?.shield&&!actor?.kit?.guardPattern?.tome&&
+    (id==='golden_cane'||id==='hire_bodyguards'||id==='pay_off'||id==='hostile_takeover');
+  const [hand, height, reach]=lens|| (toss?[.258,id==='hostile_takeover'?1.214:.975,.831]:fan ? fannedBore : rain ? [.085,1.773,1.119] : releasePoint[cls] || releasePoint.archer);
   const scale=from.scale??1;
   let side=shot.direct?0:rain && hitIndex ? (hitIndex%2 ? 1 : -1)*(.62+.23*hitIndex) :
     (cls==='pistoler'||cls==='ninja') && hitIndex%2 ? -hand*scale : hand*scale;
