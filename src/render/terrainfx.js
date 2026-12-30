@@ -1386,7 +1386,12 @@ export class TerrainFx {
       for (let y = ty0; y < ty1; y++) {
         const sy = y * TILE - oy;
         const row = [];
-        for (let x = tx0; x < tx1; x++) for (const p of blendPlan(world, x, y)) row.push([x, p]);
+        for (let x = tx0; x < tx1; x++) for (const p of blendPlan(world, x, y)) {
+          // In 3D the wet bank and the water plane already meet at the
+          // shoreline. A second painted water edge runs uphill behind it.
+          if (opts.spatial && p.t === TERRAIN.WATER) continue;
+          row.push([x, p]);
+        }
         const paving = promenade?.tiles.filter((p) => p.y === y);
         if (!row.length && !paving?.length) continue;
         const layers = [...new Set(row.map(([, p]) => p.t))].sort((a, b) => BLEND_RANK[a] - BLEND_RANK[b]);
