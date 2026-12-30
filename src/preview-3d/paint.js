@@ -155,9 +155,9 @@ const fragment=(sun,detail)=>`
     vec3 peak=max(colour-.891,vec3(0.));
     vec3 span=vec3(.162,.151,.139);
     colour=min(colour,vec3(.891))+span*peak/(peak+span);
-    float contour=grain.z>.5?.132*rim+.121*(1.-smoothstep(.02,.21,facing)):
+    float contour=grain.z>.5?.186*rim+.164*(1.-smoothstep(.02,.243,facing)):
       .44*rim+.34*(1.-smoothstep(.067,.39,facing));
-    if(grain.z>95.5)contour+=.072*(1.-smoothstep(.04,.22,facing));
+    if(grain.z>95.5)contour+=.121*(1.-smoothstep(.04,.253,facing));
     else if(grain.z>63.5){
       float shell=step(abs(grain.z-65.),.5)+step(abs(grain.z-79.),.5);
       contour+=mix(.117,.32,shell)*(1.-smoothstep(.012,.237,facing));

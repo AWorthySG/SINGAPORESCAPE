@@ -1,4 +1,5 @@
 import { finish as F } from './surfaces.js';
+import { brushwork } from './nap.js';
 
 // Seamless height fields for the modelling materials. One small, shared
 // texture supplies tangent slope (RG), cavities (B) and roughness (A).
@@ -33,6 +34,7 @@ export function materialPage() {
   // Work in texel units so the finite differences give a surface gradient.
   // The periodic gutter keeps filtered samples clear of the next material.
   for(let kind=0;kind<32;kind++){
+    const marks=brushwork(kind,side);
     for(let i=0;i<area;i++){
       const x=i%side/side,y=Math.floor(i/side)/side,u=tau*x,v=tau*y;
       const a=broad[i],b=fine[i],c=tooth[i],d=dust[i];
@@ -67,7 +69,7 @@ export function materialPage() {
         case F.fur: case F.hair: case F.feather: {
           const feather=kind===F.feather;
           const strand=feather?12*v+4*Math.abs(Math.sin(2*u)):13*u+1.61*Math.sin(v*2+u*3)+.69*a;
-          h=.073*Math.sin(strand+.48*b)+.075*c+.036*d+.125*grain;
+          h=.039*Math.sin(strand+.48*b)+.047*c+.023*d+.102*grain;
           r=(kind===F.hair?.38:feather?.51:.76)+.082*b;break;
         }
         case F.scale: {
@@ -85,12 +87,19 @@ export function materialPage() {
         case F.horn:
           h=.074*grain+.038*Math.sin(11*v+.59*Math.sin(u*2)+.26*a);
           r=.433+.077*b;break;
-        case F.stone: case F.mineral: case F.earth:
-          h=.67*grain+.098*d-.32*Math.max(0,.47-3*Math.abs(a+.22*b));
-          r=(kind===F.mineral?.561:.864)+.085*c-.069*a;break;
+        case F.stone: case F.mineral: case F.earth: {
+          // Pale ledges and darker seams on a chipped edge. Each line
+          // crosses at a different angle to the grain of the rock.
+          const plane=Math.sin(v*4+u+.74*a+.28*b);
+          const fault=Math.max(0,1-3.371*Math.abs(plane));
+          const chip=Math.max(0,c+.33*d-.53);
+          h=.56*grain+.077*d-.32*Math.max(0,.47-3*Math.abs(a+.22*b));
+          if(kind!==F.earth)h+=.097*plane-.168*fault+.21*chip;
+          r=(kind===F.mineral?.513:.827)+.084*c-.061*a+.151*fault;break;
+        }
         case F.leaf: case F.foliage: {
           const vein=Math.sin(2*u),rib=Math.max(0,1-6*Math.abs(vein));
-          h=.076*Math.sin(v*8-3.61*Math.abs(vein))+.167*rib+(kind===F.leaf?.086:.35)*grain;
+          h=.076*Math.sin(v*8-3.61*Math.abs(vein))+.167*rib+(kind===F.leaf?.086:.142)*grain;
           r=.51+.091*a-.057*rib;break;
         }
         case F.paper:
@@ -103,7 +112,8 @@ export function materialPage() {
         case 0:h=.209*grain+.066*d;r=.76+.101*b;break;
         case 31:h=.371*a+.112*b+.027*c;r=.17+.026*a;break;
       }
-      heights[i]=h;rough[i]=r;
+      heights[i]=h+(marks?marks.height[i]:0);
+      rough[i]=r;
     }
     const left=kind%8*tile,top=Math.floor(kind/8)*tile;
     for(let j=0;j<tile;j++)for(let i=0;i<tile;i++){
@@ -112,7 +122,7 @@ export function materialPage() {
       const c=heights[((y+side-1)%side)*side+x],d=heights[((y+1)%side)*side+x];
       const p=4*((top+j)*width+left+i),k=y*side+x;
       data[p]=byte(.5+.5*(a-b));data[p+1]=byte(.5+.5*(c-d));
-      data[p+2]=byte(.5+.41*heights[k]+.34*(4*heights[k]-a-b-c-d));
+      data[p+2]=byte(.5+.41*heights[k]+.34*(4*heights[k]-a-b-c-d)+(marks?marks.wash[k]:0));
       data[p+3]=byte(rough[k]);
     }
   }
@@ -159,6 +169,8 @@ export const reliefFragment=`
     float kind=mod(floor(grain.z+.5),32.);
     float scale=kind>16.5?1.19:kind==8.?3.82:3.08;
     if(kind==23.)scale=1.94;
+    bool stroke=kind==6.||kind==7.||kind==24.;
+    if(stroke)scale=kind==24.?1.38:kind==7.?1.72:2.18;
     bool tailored=grain.z>63.5&&grain.z<95.5;
     if(tailored&&kind==0.)kind=1.;
     vec2 uv=grain.xy*scale;
@@ -178,7 +190,10 @@ export const reliefFragment=`
     // Take derivatives outside all per-pixel branches. The stored UVs are
     // continuous across triangle edges even where a swatch repeats.
     vec4 relief=microSample(kind,uv);
-    cavity=1.+(relief.b-.5)*.366*weight;
+    // The pigment covers several texels. Let the slope fade sooner
+    // than the pigment so fine fur doesn't sparkle during an orbit.
+    float pigment=stroke?(1.-smoothstep(1.36,4.35,footprint))*.632:.39*weight;
+    cavity=1.+(relief.b-.5)*pigment;
     float fallback=kind==4.||kind==9.||kind==10.||kind==18.||kind==26.?.293:.657;
     roughness=mix(fallback,relief.a,weight);
     if(weight<.01)return base;
