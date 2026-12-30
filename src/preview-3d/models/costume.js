@@ -18,6 +18,7 @@ import {wornPendant} from './jewels.js';
 import {fishingPack} from './offhand.js';
 import {drape} from './drape.js';
 import {surface,finish,tailoring as trimPalette} from '../surfaces.js';
+import {overcoat} from './colours.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
 import {battleHelmet} from './hats/battle.js';
@@ -169,7 +170,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const hidePack=!!(covered||pack);
   rigid(m,'suit/'+id+'/'+look+'/'+hidePack+'/'+(!look&&kit?.mail?.id),part=>{
     if(kit?.mail&&!look){
-      jacketShape(part,kit.mail);
+      jacketShape(part,kit.mail,false,()=>overcoat(part,kit.mail,id,palette));
       if(!hidePack)fieldGear(part,id,palette);
     }else{
       const plate=cut==='cuirass'||cut==='plates';
