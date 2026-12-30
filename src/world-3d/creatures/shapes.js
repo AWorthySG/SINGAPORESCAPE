@@ -1,49 +1,10 @@
-import {finish,surface} from '../../preview-3d/surfaces.js';
+import {cornea as iris} from './cornea.js';
+export {iris};
 export const dark=0x302539, pearl=0xffebca, gold=0xffbb43, rose=0xfc9289, sides=[-1,1];
 
 export function shade(col,f) {
   const mix=v=>Math.min(255,Math.round(f<1?v*f:v+(255-v)*(f-1)));
   return mix(col>>16)<<16|mix(col>>8&255)<<8|mix(col&255);
-}
-// Reflective iris, raised lower lid and two differently sized light sources.
-// At crowd distance the same silhouette is kept with a single highlight.
-export function iris(m,x,y,z,r,hue,glint=0xfffef0,pupil=0){
-  surface(m,finish.wet,()=>{
-    const close=!m.coarse&&r>=.02;
-    if(close&&pupil){
-      // A single domed surface from the pupil to the limbus. The iris
-      // fibres darken under the upper lid. Pupil width is species specific.
-      const annulus=(i,j)=>{
-        const a=i*Math.PI/10,ux=Math.sin(a),uy=Math.cos(a);
-        const spoke=.5+.5*Math.cos(i*2.513)*Math.cos(i*Math.PI);
-        const radius=[.001,.587,.668,.889,1][j];
-        const w=j<2?pupil:1,rx=ux*w*radius,ry=uy*radius;
-        const rz=.806*Math.sqrt(Math.max(0,1-rx*rx-ry*ry));
-        const col=j<=1?0x20182c:j===4?dark:shade(hue,.875-.321*uy+.295*spoke);
-        return [x+r*rx,y+1.093*r*ry,z+r*rz,rx,.927*ry,rz*1.534,m.paint?.(col)?.mid??col];
-      };
-      let prev;
-      for(let i=0;i<=20;i++){
-        const row=[0,1,2,3,4].map(j=>annulus(i,j));
-        if(prev)for(let j=1;j<=4;j++){
-          m.vertex(...prev[j-1]);m.vertex(...row[j-1]);m.vertex(...row[j]);
-          m.vertex(...prev[j-1]);m.vertex(...row[j]);m.vertex(...prev[j]);
-        }
-        prev=row;
-      }
-      m.ellipsoid(x,y,z-r*.013,r,1.093*r,.27*r,dark,12,5);
-      m.ellipsoid(x-r*.294,y+r*.406,z+r*.704,r*.237,r*.199,r*.119,glint,8,5);
-      m.ellipsoid(x+r*.366,y-r*.481,z+r*.644,r*.11,r*.094,r*.072,0xc6ecff,6,4);
-      return;
-    }
-    m.ellipsoid(x,y,z,r,r*1.118,r*.755,hue,close?14:8,close?9:5);
-    if(close){
-      m.ellipsoid(x+r*.047,y-r*.478,z+r*.573,r*.648,r*.395,r*.159,shade(hue,1.194),10,6);
-      m.ellipsoid(x-.021*r,y+.114*r,z+.57*r,.608*r,.736*r,.243*r,shade(hue,.556),10,6);
-      m.ellipsoid(x+r*.349,y-r*.382,z+r*.736,r*.142,r*.113,r*.084,0xffe3c9,6,4);
-    }
-    m.ellipsoid(x-r*.321,y+r*.379,z+r*.689,r*.323,r*.349,r*.206,glint,close?9:5,close?6:3);
-  });
 }
 
 export function eye(m,x,y,z,r,angry=false,hue=null,d=Math.sign(x)||1) {

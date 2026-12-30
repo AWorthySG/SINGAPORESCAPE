@@ -1,4 +1,7 @@
 import {rig,joint,sides,dark,cream,brass,gold,gleam,red,loop} from './forms.js';
+import {tuft} from '../creatures/tufts.js';
+import {finish,surface} from '../../preview-3d/surfaces.js';
+import {piping} from '../../preview-3d/modelling.js';
 import {sculpture,coronet} from './finish.js';
 import {grasp,forearm,simianChest,simianFace} from '../creatures/primates.js';
 import {ruff} from '../creatures/detail.js';
@@ -10,8 +13,15 @@ const straps=0x273150,canvas=0x374f5e,buckle=0x6c4537;
 function satchel(m,bare) {
   // Staggered pockets of scavenged supplies are tucked inside a rounded
   // canvas holdall, with the flask and fruit hanging from its handles.
-  m.block(0,0,0,.418,.284,.246,canvas,.067);
-  m.block(0,.121,0,.443,.089,.27,straps,.035);
+  surface(m,finish.cloth,()=>{
+    m.lathe([[-.157,0,0,straps],[-.142,.147,.099,straps],[-.106,.223,.136,canvas],
+      [-.034,.246,.142,canvas],[.049,.237,.134,canvas],[.086,.214,.126,canvas],
+      [.101,.24,.143,straps],[.126,.238,.14,canvas],[.136,.227,.126,canvas],
+      [.127,.201,.11,straps],[.059,.181,.08,straps],[.038,0,0,straps]],m.coarse?10:20,true,true);
+    if(!m.coarse)for(const y of [-.096,.092])piping(m,t=>[
+      .22*Math.sin(5.71*t-2.855),y-.013*Math.cos(t*6.28),
+      .14*Math.cos(5.71*t-2.855)],20,.006,y>0?tan:buckle,5);
+  });
   if(!bare){
     m.group(-.06,.175,.016,.313,()=>{
       m.ellipsoid(-.063,.039,0,.087,.079,.081,red,11,6);
@@ -25,8 +35,10 @@ function satchel(m,bare) {
     },1,.157*j,.132*j);
   }
   for(const d of sides){
-    m.block(d*.089,-.031,.143,.145,.132,.038,buckle,.015);
-    m.block(d*.089,.014,.171,.158,.048,.028,fur,.01);
+    surface(m,finish.leather,()=>{
+      m.block(d*.089,-.031,.133,.145,.143,.062,buckle,.023);
+      m.block(d*.089,.014,.157,.158,.064,.043,fur,.017);
+    });
     m.block(d*.089,-.015,.194,.046,.061,.018,gold,.006);
     m.block(d*.089,-.008,.209,.019,.024,.008,brass,.002);
     m.curve([[.173*d,.122,-.113,.018,brass],[.164*d,.211,-.011,.023,tan],
@@ -42,11 +54,13 @@ function satchel(m,bare) {
 }
 function head(m,p){
   simianFace(m,p,{chief:true,c:fur,fur:tan,skin:chin,paw});
-  m.group(0,.236,.011,0,()=>coronet(m,.102,red),1,-.071,-.106);
+  m.group(0,.228,.022,0,()=>coronet(m,.106,0x47c6a1,gold,brass,6),1,-.053,-.158);
   joint(m,p,2,.164,-.083,.167,.098,chipped=>{
     for(const d of sides){
       ruff(m,d*.166,-.061,.116,d*.819,.01,.075,chipped?.056:.142,tan,tip,5);
       if(!chipped){
+        for(let i=0;i<3;i++)tuft(m,d*(.101+.029*i),-.126+i*.048,.171,
+          d*(.121+.018*i),-.095-.032*(i%2),-.103,.061,tip,chin,[d*.81,-.25,1],.433);
         m.curve([[d*.092,-.123,.161,.039,chin],[d*.171,-.111,.166,.047,paw],
           [d*.196,-.066,.132,.028,tan],[d*.239,-.064,.085,.002,tip]],7);
         m.sweep([[d*.073,-.087,.313,.016,cream],[d*.077,-.154,.349,.009,cream],
@@ -64,9 +78,8 @@ function arm(m,p,d,y){
   joint(m,p,0,ox,oy,.061,.166,hurt=>{
     for(let j=0;j<(hurt?2:4);j++){
       const a=.067-j*.043;
-      m.curve([[d*.191,oy+a,-.031,.057,fur],[d*.299,oy+a-.026,.018,.062,tan],
-        [d*.346,oy+a-.068,-.049,.038,tan],
-        [d*(hurt?.371:.426),oy+a-.115-j*.01,-.096,.002,tip]],7);
+      tuft(m,d*.218,oy+a+.025,-.021,d*(hurt?.142:.217),-.144-j*.014,
+        -.127+.019*j,.076,fur,j%2?tan:tip,[d,.6,.62],.927);
     }
     if(!hurt&&p.form?.lair){
       for(let i=0;i<3;i++)vaneTip(m,[ox,oy-.046,0],[ox+.068*d,oy+.046,.067-i*.055],
@@ -104,18 +117,41 @@ function orchardTail(m,p,y){
     }
   },1,.091+.223*p.prep-.189*p.drive,-.133*p.beat);
 }
+function tail(m,p,sway){
+  // The weight leaves the rump almost horizontally, follows the ground
+  // and narrows into a hooked tip. Delay the tip on each forward jab.
+  const bend=.091*p.drive,flip=.042*Math.sin(p.t*3-.81);
+  const x=-.571+sway*.485;
+  m.curve([[0,.342,-.206,.098,fold],[-.184,.196,-.393,.091,fur],
+    [-.39,.143,-.392,.076,0xb75924],[x,.201,-.301,.068,tan],
+    [x-.084,.358,-.227,.063,tip],[x-.014,.598,-.206,.062,fur],
+    [x+.033,.794,-.18+bend,.054,tan],[x-.023,.877+flip,-.107+bend,.042,tip],
+    [x-.123,.889+flip,-.09+bend,.035,fur],[x-.17,.817+flip,-.061+bend,.026,tan],
+    [x-.149,.761+flip,-.035+bend,.006,tip]],11);
+  if(!m.coarse)for(let i=0;i<3;i++)tuft(m,x-.117-.023*i,.87+flip-.031*i,-.09+bend,
+    -.036+.017*i,-.081,.061,.024,fur,tip,[-1,0,.691]);
+}
+
 function monkey(m,p){
   const {beat,drive,step,t,prep}=p;
   const y=.488+.016*beat-.071*prep+.039*Math.abs(step);
   const sway=.103*Math.sin(2.93*t);
-  const end=-.41+sway;
   if(p.form?.lair)orchardTail(m,p,y);
-  else m.curve([[0,.343,-.202,.098,fold],[-.211,.266,-.416,.088,fur],
-    [-.453,.216,-.375,.078,tan],[-.529,.331,-.264,.068,tip],
-    [-.51,.476,-.243,.069,tan],[end,.674,-.356,.064,tan],
-    [end-.043,.847,-.309,.066,tip],[end-.164,.887,-.247,.068,tan],
-    [end-.203,.801,-.203,.056,fur],[end-.169,.769,-.17,.016,fold]],11);
+  else tail(m,p,sway);
   m.group(0,y-.037,-.006,.088*step,()=>simianChest(m,p,fur,chin,true),1.226,.151+.109*prep);
+  // A pair of shoulder straps meet at the rucksack's padded back.
+  surface(m,finish.leather,()=>{
+    for(const d of sides){
+      m.curve([[d*.172,y+.147,-.064,.038,buckle],[d*.211,y+.116,-.211,.028,tan],
+        [d*.048,y-.016,-.305,.026,buckle],[d*.117,y-.103,-.271,.021,tan],
+        [d*.177,y-.172,-.213,.021,tan]],7);
+    }
+    m.block(0,y-.014,-.285,.137,.137,.036,buckle,.022);
+    m.group(0,y-.014,-.312,Math.PI,()=>{
+      m.ellipsoid(0,0,0,.046,.048,.017,gold,8,4);
+      if(!m.coarse)m.ellipsoid(0,0,.008,.03,.032,.021,red,8,4);
+    });
+  });
   for(const d of sides){
     m.curve([[d*.174,y-.16,.262,.027,buckle],[d*.194,y+.074,.214,.033,buckle],
       [d*.176,y+.22,.089,.032,brass],[d*.18,y+.172,-.131,.032,buckle],

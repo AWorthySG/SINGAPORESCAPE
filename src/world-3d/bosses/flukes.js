@@ -3,15 +3,22 @@ import {sculpture} from './finish.js';
 import {scroll} from './brush.js';
 
 const sea=0x2672bf,surf=0x67bff2,white=0xfffdfa,moon=0x475897,sky=0x8fd2f3;
-const beds=[
+const equinoxBend=[
   [0,.369,.044,.178],[-.07,.282,-.149,.248],[-.208,.209,-.254,.197],
   [-.365,.166,-.269,.163],[-.504,.207,-.254,.137],[-.596,.303,-.217,.113],
   [-.607,.41,-.166,.082],[-.576,.482,-.117,.054],
 ];
 
+const harbour=[
+  [0,.369,.044,.178],[-.106,.286,-.136,.252],[-.238,.238,-.266,.211],
+  [-.414,.186,-.274,.178],[-.579,.214,-.271,.151],[-.72,.306,-.236,.129],
+  [-.769,.472,-.223,.094],[-.756,.597,-.217,.066],
+];
+
 // Put the individual scale plates on the outside of the bend. Their
 // cross sections follow the tangent instead of forming a grid at the hip.
 function curl(m,equinox){
+  const beds=equinox?equinoxBend:harbour;
   const seaBlue=equinox?moon:sea,pale=equinox?0xe1eee6:ice;
   m.curve(beds.map(([x,y,z,r],i)=>[x,y,z,r,i>5?sky:seaBlue]),14);
   for(let i=1;i<beds.length-1;i++){
@@ -37,7 +44,7 @@ function curl(m,equinox){
   if(!equinox){
     // Rolled white crests above and below the near-facing scales.
     for(const d of sides){
-      m.group(-.197,.19,-.235+d*.185,d<0?Math.PI:0,()=>{
+      m.group(-.26,.222,-.231+d*.185,d<0?Math.PI:0,()=>{
         m.curve([[.043*d,.121,-.026,.044,surf],[-.039*d,.016,.008,.064,sky],
           [-.116*d,-.071,.013,.054,surf],[-.226*d,-.121,-.035,.046,sky],
           [-.343*d,-.109,-.071,.006,white]],9);
@@ -69,12 +76,13 @@ function fin(m,equinox,chip){
 }
 export function flukes(m,p,equinox=false){
   const lift=.044*Math.sin(3.2*p.t)+.091*p.prep-.067*p.drive;
-  m.group(0,0,0,-.156+.094*p.step,()=>{
+  m.group(0,0,0,(equinox?-.156:-.411)+.094*p.step,()=>{
     sculpture(m,'scales/'+p.key,q=>curl(q,equinox));
-    m.group(-.576,.482,-.117,-.153+lift*2,()=>{
+    const [x,y,z]=(equinox?equinoxBend:harbour).at(-1);
+    m.group(x,y,z,-.153+lift*2,()=>{
       const draw=chip=>fin(m,equinox,chip);
       if(equinox)joint(m,p,2,0,.128,0,.144,draw);
       else draw(false);
-    },1,-.061+.121*p.step,-.097+lift*1.694);
+    },equinox?1:1.194,-.061+.121*p.step,-.097+lift*1.694);
   },1,0,-lift*.593);
 }

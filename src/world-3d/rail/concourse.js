@@ -1,10 +1,11 @@
 import { sides, navy, slate, steel, glass, cream, white, gold, brick, jade, red, plaster, stone,
-  base, pillar, archWindow, panes, badge, shade, blossom, loop } from '../ports/masonry.js';
+  base, pillar, archWindow, panes, badge, shade, loop } from '../ports/masonry.js';
+import {backOfHall,undercroft} from './rear.js';
 import { canopy } from './roof.js';
 import { approach } from './approach.js';
 
 import { courses, facing, windowLight, mix } from '../../preview-3d/carpentry.js';
-import { rosette } from '../field/details.js';
+import {border} from '../city/borders.js';
 
 const sky=0x98dfe4;
 function lightbox(m,x,y,z,line,code) {
@@ -39,11 +40,11 @@ function stationWall(m,p,w,y){
   const curving=p.has('curve')||p.roof==='arch'||p.roof==='barrel';
   const hue=glazed?mix(p.top,glass,.72):p.wall;
   const radius=curving?.264:.109;
+  const span=w-.283-radius;
   courses(m,0,0,[[.107,w-.217,1.051,.076,slate],[.294,w-.214,1.033,.086,p.wall],
     [.351,w-.269,.953,radius,hue],[y-.183,w-.167,1.034,radius,navy],
     [y-.078,w-.106,1.073,radius,p.wall]],curving?4:2);
   for(const s of sides){
-    const span=w-.283-radius;
     const n=p.lod?4:Math.ceil(span/.276);
     m.group(0,0,0,s===1?0:Math.PI,()=>{
       for(let j=0;j<n;j++) {
@@ -65,6 +66,7 @@ function stationWall(m,p,w,y){
       m.rod(s*(w*.5-.161),.244,.45*k,s*(w*.5-.093),y-.089,.536*k,.034,p.top,6);
     }
   }
+  if(p.kind!=='integrated'&&!p.has('mall')&&!p.has('shops'))backOfHall(m,p,span,y);
 }
 
 export function street(m,p) {
@@ -74,6 +76,7 @@ export function street(m,p) {
   base(m,up?3.457:3.227,1.809,stone);
   if(up) {
     m.box(0,.55,-.293,2.091,.939,.691,wall);
+    undercroft(m,p);
     for(const d of sides){
       const x=1.058*d;
       courses(m,x,-.009,[[.131,.423,1.044,.096,steel],[.249,.337,1,.088,wall],
@@ -98,14 +101,8 @@ export function street(m,p) {
   if(has('garden')||has('trees')||has('palms')||cut){
     for(const d of sides) {
       m.block(d*1.277,.236,.707,.513,.228,.407,0xaa7952);
-      for(let i=-1;i<=1;i++) {
-        const r=has('garden')?.213:.142;
-        m.ellipsoid(d*(1.256+.145*i),.418,.717,r,r*(1.166-.164*i*i),r,jade,7,4);
-        if(!lod){
-          rosette(m,d*(1.256+.145*i),.46,.746,.178,jade,5,.83,.23);
-          blossom(m,d*(1.26+.153*i),.516,.853,.061,i%2?0xfe7192:gold);
-        }
-      }
+      border(m,d*1.277,.342,.707,.564,has('garden')?.319:.251,lod,
+        d>0?gold:0xff6397,has('palms')?jade:0x638d29);
     }
   }
 }

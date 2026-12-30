@@ -1,3 +1,4 @@
+import {vapour} from '../hearthLight.js';
 import {
   badge,bead,blossom,brass,brick,cedar,clay,cream,glass,gold,ink,jade,
   lantern,loop,navy,paver,plaster,red,roof,rosette,sand,sea,sides,slate,
@@ -60,10 +61,7 @@ function censer(m,lod) {
   }
 }
 function smoke(m,t) {
-  for(let i=0;i<3;i++){
-    const u=(t*.796+i/3)%1,r=.057*(1-u);
-    m.ellipsoid(Math.sin(t*3+u*5)*.101,1.256+.435*u,-u*.151,r,.089*(1-u),r,0xe1deca,6,4);
-  }
+  vapour(m,0,1.241,-.017,.42,.128,t,true);
 }
 function littleShrine(m,lod) {
   m.block(0,.068,0,.458,.136,.491,stone);

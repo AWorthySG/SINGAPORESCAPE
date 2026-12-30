@@ -1,6 +1,6 @@
 import { bead, gold, gleam, ink, pearl, sides, silver, stroke } from './figure.js';
 import {sheet,piping} from '../modelling.js';
-import {surface,finish} from '../surfaces.js';
+import {surface,finish,illuminated} from '../surfaces.js';
 
 const teal=0x0e846b, dim=0x183454, glass=0x346184, sky=0x75b5c3, silverBlue=0xb7d7e3;
 function plate(m,bus) {
@@ -160,12 +160,31 @@ export function deliveryTrim(m,turn) {
   stroke(m,[[0,.349,.478],[-.057,.571,.45],[-.127,.715,.427],[-.191,.748,.392],[-.223,.96,.421]],.012,ink);
   m.group(0,.878,.375,turn*.74,()=>{
   m.rod(0,.012,.009,0,.012,.114,.088,dim,12);
-  m.rod(0,.012,.114,0,.012,.139,.071,gleam,12);
+  surface(m,finish.metal,()=>m.rod(0,.012,.114,0,.012,.139,.073,silverBlue,12));
+  surface(m,illuminated.lamp,()=>{
+    m.ellipsoid(0,.012,.139,.061,.061,.019,gleam,10,5);
+    m.rod(-.039,.021,.156,.039,.021,.156,.007,pearl,6);
+  });
   for(const d of sides) {
     m.rod(.148*d,0,0,.289*d,0,0,.014,ink,5);
     m.rod(.256*d,0,.009,.293*d,.145,.063,.011,silver,5);
     m.ellipsoid(.321*d,.147,.067,.063,.042,.024,teal,7,4);
+    surface(m,finish.glazing,()=>m.ellipsoid(.321*d,.147,.049,.055,.033,.012,sky,8,4));
+    m.rod(.319*d,.134,.036,.347*d,.159,.039,.004,pearl,4);
   }
   });
-  for(const d of sides)m.rod(.136*d,.146,-.28,.136*d,.146,.29,.011,silverBlue,5);
+  for(const d of sides){
+    m.rod(.136*d,.146,-.28,.136*d,.146,.29,.011,silverBlue,5);
+    m.group(0,.132,.475*d,d>0?turn:0,()=>{
+      const fender=(u,v)=>{
+        const a=1.81*v-1.047,x=2*u-1,r=.176-.023*x*x;
+        return [.079*x,r*Math.cos(a),d*r*Math.sin(a)];
+      };
+      surface(m,finish.metal,()=>sheet(m,fender,4,8,(u,v)=>v>.86?ink:u===.5?0x42b395:teal,d>0));
+      for(const s of sides){
+        piping(m,t=>fender(s===1?1:0,t),6,.007,dim,4);
+        m.rod(.058*s,0,0,.069*s,.139,-.023*d,.013,silver,5);
+      }
+    });
+  }
 }

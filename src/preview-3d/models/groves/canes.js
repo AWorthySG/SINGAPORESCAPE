@@ -8,7 +8,7 @@ import {sheath,spray} from './newGrowth.js';
 // Expose the pale central rib between pairs. Offset the split on either
 // side of the rib as it rolls away from the sun.
 export function pinnae(m,p,s,width,lod,seed){
-  const n=lod?6:14;
+  const n=lod?7:14;
   const spine=Array.from({length:n+1},(_,i)=>[...s(i/n),.016*(1-.94*i/n),i<n/2?p[4]:p[3]]);
   if(!lod)m.sweep(spine,4,true);
   surface(m,F.foliage,()=>{
@@ -19,11 +19,12 @@ export function pinnae(m,p,s,width,lod,seed){
         const tone=v<.47?2:1;
         const outer=t=>{
           const [x,y,z]=s(t),span=width*Math.sin(.137+t*2.943);
-          return [x+d*span*(.888+.102*ripple),y-span*(.528+.156*d+.081*ripple),z+span*(.57+.047*ripple)];
+          const split=1+.146*Math.sin(t*17.9+seed)+.086*ripple;
+          return [x+d*span*split,y-span*(.641+.138*d+.269*ripple),z+span*(.564+.113*ripple)];
         };
-        const f=outer(v+.142/n),g=outer(u-.142/n),middle=s((u+v)*.5);
+        const f=outer(v+.213/n),g=outer(u-.213/n),middle=s((u+v)*.5);
         const c=outer((u+v)*.5);
-        c[2]+=.039;c[1]-=.04;
+        c[0]+=width*.089*d;c[2]+=.065;c[1]-=.074;
         const e=[(middle[0]+c[0])*.5,(middle[1]+c[1])*.5+.046,(middle[2]+c[2])*.5];
         const point=(q,col,w)=>m.vertex(q[0],q[1],q[2],d*w,.558+.562*(1-w),v*1.72-.568,m.paint?.(col)?.mid??col);
         const tri=(A,B,C,ca,cb,cc,i,k,l)=>{
@@ -77,8 +78,28 @@ export function palm(m,t,lod){
       const length=r*(low?1:.785)*(.934+.101*Math.sin(5*i+spin));
       const arch=h*(fan?low?.73:.986:low?.626:.931);
       const fall=h*(fan?low?.282:.612:low?-.119-.062*Math.sin(i*4.319):.014);
-      const s=f=>[f*f*.137*Math.sin(i*7),f*arch-(arch-fall)*f*f,f*length];
-      m.group(0,0,0,i*tau/n+.12*Math.sin(2.17*i),()=>pinnae(m,p,s,r*(low?.226:.201),lod,i));
+      const bend=.168*Math.sin(i*7.37+spin);
+      const s=f=>[f*f*bend,f*arch-(arch-fall)*f*f,f*length*(1.14-.14*f)];
+      m.group(0,0,0,i*tau/n+.124*Math.sin(2.17*i),()=>pinnae(m,p,s,r*(low?.209:.17),lod,i),
+        1,.071*Math.cos(2*i),.116*Math.sin(4.91*i));
+    }
+    if(!fan){
+      // The newest fronds are upright folded spears. Old pinnae hang
+      // behind the coconuts, turning towards ochre at the torn tips.
+      for(let i=0;i<(lod?3:5);i++){
+        const q=Math.sin(spin+2.41*i);
+        m.group(0,0,0,spin+2.4*i,()=>{
+          const len=h*(.184+.038*q);
+          blade(m,.078,.044,.226+.107*q,len,p[2],p[4],.079*q,lod?2:5,!lod);
+          if(!lod)for(const side of pair)m.group(0,.049,0,side*.361,()=>
+            blade(m,.044,.037,.248,len*.69,p[2],p[3],.037*side,4));
+        });
+      }
+      if(!lod)for(let j=0;j<3;j++){
+        const dry=[0x653c29,0x88592c,0xb68334,mix(p[2],0xe4a842,.46),p[3]];
+        const s=t=>[.073*Math.sin(3*t),.103*t-h*.237*t*t,r*.529*(1.44*t-.44*t*t)];
+        m.group(0,-.041,0,spin+2.127*j,()=>pinnae(m,dry,s,.114,true,j));
+      }
     }
     if(fan)for(let i=0;i<7;i++)m.group(0,0,0,i*.897,()=>{
       blade(m,.084,.31,.34,.883,p[2],p[3],.087*Math.sin(i));

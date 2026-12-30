@@ -137,6 +137,9 @@ export function hat(m,p){
       m.group(-.136,.214,.187,-.47-.455*j,()=>plume(m,p,0,0,0,.842+.153*j,-1,
         j?0x459583:pearl),1,0,-.253*j);
     }
+  }else if(!rank){
+    plume(m,p,-.149,.216,.208,.73,-1,0x97132d);
+    plume(m,p,-.14,.194,.221,.574,-1,0xf05226);
   }else if(high)plume(m,p,-.15,.199,.219,.719,-1,rank===5?0xe5962c:wine);
   if(rank>1){
     const n=habitat&&rank===3?0:rank===3?1:rank===5?3:2;

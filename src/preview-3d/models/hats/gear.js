@@ -5,6 +5,7 @@ import {blossom} from '../garland.js';
 import {inlay,crest,petal} from '../etching.js';
 import {imprint} from '../../../world-3d/items/imprints.js';
 import {coif} from './coifs.js';
+import {helmMount,pins} from './mount.js';
 import {pointed,circlet} from './ceremony.js';
 import {band,dome,halo,peaked,plume,royal} from './bases.js';
 import {holiday} from './christmas.js';
@@ -55,6 +56,17 @@ function nape(m,p){
     m.quad(arc(i,a[0],a[1]),arc(i+1,a[0],a[1]),arc(i+1,b[0],b[1]),arc(i,b[0],b[1]),a[2]);
   }
   for(let j=2;j<30;j+=2)bead(m,...arc(j,-.124,.448),.016,p.edge);
+  // Rolled lower rims, with two hinged neck-guard straps. Their rivets
+  // cast a narrow shadow across the back when the player runs away.
+  for(const [h,r] of [[-.17,.454],[-.309,.455]])
+    piping(m,t=>arc(2+26*t,h,r),26,.009,p.shine,4);
+  for(const x of [10,20]){
+    const [a,b,c]=arc(x,-.133,.452);
+    m.group(a,b,c,Math.PI+(x/30-.5)*3.887,()=>{
+      m.block(0,-.008,0,.062,.257,.036,p.shadow,.008);
+      for(const h of [-.092,.043])bead(m,0,h,.019,.023,p.edge);
+    });
+  }
 }
 const plumes={aworthy:0x2e326f,sunstone:0xe22e3e,tempest:0x2689e3,verdant:0x7fb337,
   eclipse:0x682277,aurora:0xffa7da};
@@ -96,12 +108,13 @@ function device(m,p,line) {
     else inlay(m,0,0,.042,.069,p);
   },1,-.253);
 }
-function plate(m,p){
+function plate(m,p,wearer){
   const line=p.base.split('_')[0],royal=!p.base.includes('_med_')&&plumes[line];
   const light=p.base.includes('_med_');
   const guard=p.base==='slayer_helmet',champion=p.base==='champions_helm';
   dome(m,p,p.c,1.144);
   if(!light)nape(m,p);
+  const mounted=helmMount(m,p,wearer,light);
   band(m,p,p.shadow);
   const edge=p.edge;
   for(const d of sides){
@@ -117,13 +130,13 @@ function plate(m,p){
         for(const d of sides)bead(m,.094*d,-.192,.044,.014,p.edge);
       });
     }
-    if(guard||p.mark==='fang'||p.mark==='scales'){
+    if(guard||!mounted&&(p.mark==='fang'||p.mark==='scales')){
       m.curve([[d*.266,.086,0,.081,p.shadow],[d*.402,.174,0,.061,p.shine],
         [d*.5,.291,-.023,.037],[d*.48,.373,-.063,0]],7);
-    }else if(p.rank>=3)for(let j=0;j<3;j++)petal(m,d*.266,.071,.236,.042,
+    }else if(!mounted&&p.rank>=3)for(let j=0;j<3;j++)petal(m,d*.266,.071,.236,.042,
       .143+.049*j,j%2?p.edge:p.shine,-d*(1.01-j*.347));
   }
-  if(!light&&!guard)plume(m,p,.181,champion?gold:royal||p.gem);
+  if(!light&&!guard&&!mounted)plume(m,p,.181,champion?gold:royal||p.gem);
   if(!light&&!m.coarse)brow(m,p);
   else if(!light) {
     for(let j=-6;j<6;j++){
@@ -154,11 +167,11 @@ function tricorn(m,p){
   });
   crest(m,0,.112,.381,.081,p);
 }
-export function headpiece(m,p){
+export function headpiece(m,p,wearer=null){
   const forged=/halo|helm|crown|tiara|circlet/.test(p.base);
-  return piece(m,p,forged?finish.metal:garment(p),()=>crownShape(m,p));
+  return piece(m,p,forged?finish.metal:garment(p),()=>crownShape(m,p,wearer));
 }
-function crownShape(m,p){
+function crownShape(m,p,wearer){
   if(p.season)holiday(m,p);
   else if(p.kind==='lantern')lanternCrown(m,p);
   else if(p.base==='moonvine_diadem'||p.family==='dancewear'&&p.base.endsWith('_headdress'))circlet(m,p);
@@ -187,9 +200,13 @@ function crownShape(m,p){
       m.rod(d*.342,.037,.163,d*.418,-.092,.153,.009,p.edge,5);
       bead(m,d*.419,-.105,.154,.035,p.gem);
     }
-  }else if(p.family==='robes')pointed(m,p);
-  else if(p.family==='hide'||p.family==='leather')coif(m,p);
-  else plate(m,p);
+  }else if(p.family==='robes'){
+    pointed(m,p);
+    pins(m,p,wearer,false);
+  }else if(p.family==='hide'||p.family==='leather'){
+    const cloth=coif(m,p);
+    pins(m,p,wearer,cloth);
+  }else plate(m,p,wearer);
   if(p.kind==='monsoon'){
     m.ellipsoid(0,.092,.397,.091,.091,.029,pearl,10,4);
     imprint(m,{motif:p.mark,c:p.c,accent:p.gem},0,.094,.43,.081);

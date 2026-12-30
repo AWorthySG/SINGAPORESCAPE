@@ -1,3 +1,4 @@
+import {hearthLight} from './hearthLight.js';
 import {bankPool} from './waters.js';
 import {rockHeight} from './field/minerals/index.js';
 import {harvest,gatheringLabel} from './regrowth.js';
@@ -27,13 +28,10 @@ import { siegeDetails, shudder } from './ports/siege.js';
 import { place, fallen } from './places.js';
 
 function flames(m,x,y,z,w,t,far) {
-  for (let j=0;j<(far?3:7);j++) {
-    const p=t*3+j*2.35, height=.3+.16*Math.sin(p);
-    const a=x+Math.cos(2.45*j)*w*.33,b=z+Math.sin(2.45*j)*w*.16;
-    m.frustum(a,y+height,b,.17,.014,height*2,0xf0582e,6);
-    m.frustum(a+.021,y+.18,b+.076,.115,.02,.39,0xffbd2c,6);
-    if(!far)m.ellipsoid(a+.07*Math.sin(p),y+height*1.8+.14,b,.032,.064,.032,0xffe278,5,3);
-  }
+  const radius=Math.min(.508,.161+w*.086);
+  const seed=t+x*.432+z*.261;
+  hearthLight(m,x-w*.137,y,z,radius,.871,seed,far,true);
+  if(w>1.12)hearthLight(m,x+w*.222,y-.107,z+.111,radius*.803,.615,seed+.37,true,true);
 }
 
 // A wide field of view or low-effects mode can select a lightweight

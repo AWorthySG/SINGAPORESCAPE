@@ -14,6 +14,27 @@ Preserve the small-screen path and the WebGL 1 fallback when adding detail.
 An artwork change should not change save data, combat reach, navigation or
 the 2.5D view.
 
+## Designing for the playing camera
+
+Start with a three-quarter view from above at ordinary play size. Give each
+design a shape that still reads when its smaller fittings disappear. Look at
+the back as well as the front, especially for the player.
+
+- On an A-Worthling, keep the ivory face, little cross, curved closed eyes
+  and hatching readable below a hat. Use the shoulder line, hood, back of
+  the coat and equipment to distinguish jobs when facing away.
+- On an animal, separate the head from the shoulders, break up the outline
+  along the direction of growth and give the feet a clear point of contact.
+  Carry the big markings across the different levels of detail.
+- At street level, design a roof, a recessed shop front and a grounded
+  plinth as three distinct planes. Leave the entrance and signs readable.
+  Give every resource a recognisable harvestable part above its base.
+
+For comparisons, keep the model pose, scale, lighting setup and camera
+fixed. Include the lightweight versions alongside close views. Keep
+decorative geometry out of the simulation, including picking, attack
+origins and the set of trees the player can harvest.
+
 ## Model construction
 
 - In `preview-3d/modelling.js`, use `sheet` for a curved patch with two
@@ -58,7 +79,9 @@ The WebGL 1 passes share texture units.
 `relief.js` builds a 512 × 256 RGBA page once, using a local seed. Each
 64 × 64 cell wraps a 56 × 56 swatch with a four-pixel gutter. Red and green
 store slope, blue stores cavity detail and alpha stores roughness. Swatches
-0 and 31 supply sand and waves. Preserve the wrap when adding a pattern.
+0 and 31 supply sand and waves. Cell 0 uses its alpha channel for the
+grass blade pattern. `nap.js` also draws the fur, feather and foliage
+patterns directly into this page. Preserve the wrap when adding a pattern.
 The fragment shader uses the footprint of the continuous coordinates to
 fade out subpixel detail. Reflections skip this extra normal calculation.
 
@@ -93,8 +116,7 @@ The face in `models/mascot.js` is a curved surface with its own normals.
 The cheek stripes, closed eyelids, lip and cross follow the same profile.
 `smile` caches the brow position, blush and crowd detail independently.
 Keep both crowd sizes centred on the same cheek and crown as the close
-model. Use the lower brow under fitted helmets. Keep human hands on human
-residents and the soft mitten on mascots.
+model. Use the lower brow under fitted helmets. Use the same soft mitten on the townspeople and the player.
 
 Fit a garment in its local space before caching it. Use `fitJacket` only
 on the worn part so the equipment stands and item views retain their
@@ -109,10 +131,9 @@ that depend on the wearer, such as the Dancer’s hair, in the retained hat
 key. Animate the tails and hair after appending the retained part. The
 same garment can be drawn with lower stitch counts on a phone.
 
-In the town models, keep the scalp, collar, hair and hands in the same
-local reference frame as the head and load. `sculpt.js` sets up the cheek
-and bridge, `gaze.js` follows the sockets and `likeness.js` poses the mouth.
-Keep blink and speech geometry stable in the shared walking poses. Use
+In town, keep the hair, clothing and hands in the same local reference
+frame as the smiling face and the load the resident is carrying. Keep
+the speech geometry stable in the shared walking poses. Use
 the nearer model for an individual conversation and the lower detail
 versions for background groups.
 
@@ -195,3 +216,35 @@ the closed smile even when the gaze follows a target.
 Compare an outfit at rest, at full reach and from the back with the
 same light and focal length. Show bare hands as well as gloves. A prop
 needs to meet the palm at every grip, including when it changes hands.
+
+## Fitting the art to play
+
+In `models/costume.js`, the hat and overcoat retain the wearer's class
+alongside the equipment ID. The same piece of armour fits several classes.
+Keep the class fittings on the worn model. Use the original shape when the
+item is on a stand. Work caps, special trophies and a chosen costume have
+their own silhouettes.
+
+Use the contour of the moving surface to place eyes, gills and markings.
+The eye shells in `creatures/cornea.js` share a unit mesh at each pupil
+width and resolution. Comb a lock of fur across its root with
+`creatures/tufts.js`. For a single moving body, such as a frog calling,
+change the radius of successive sections. For a boss with a breakable
+throat, retain its independent joint.
+
+In `world-3d/bank.js` a one-tile border supplies the same terrain on both
+sides of every 16-tile patch. Use map coordinates to move shared corners.
+Keep the centre of each walkable cell, piers, built edges and cliffs in
+place. The 3D bank has its own wet strip and shallow-water weights. The
+2.5D renderer still paints the shoreline into the map.
+
+Keep the outline visible in a crowd before adding small fittings to a
+close model. A far tree should still show its type of foliage, a station
+its entrance and roof line, and a shop its sign. Fire, a fish near a
+reel and a creature inside a trap belong to the moving layer. Leave the
+stall, tools, landing and trap in the shared scenery cache.
+
+Use the recorded impact points in `world-3d/cuts.js`. A single hit draws
+a short glint at the victim. Sweeps stay at the original attacker position,
+a thrust reaches the farthest struck enemy and a slam lands at the target.
+Reducing secondary cuts in a crowd only changes the drawing.

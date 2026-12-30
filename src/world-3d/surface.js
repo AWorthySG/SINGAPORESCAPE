@@ -89,53 +89,75 @@ const fragment=fine=>`
       float shore=clamp(water-1.,0.,1.);
       float sparkle=smoothstep(1.48,1.91,a+b);
       float tide=.071*sin(clock*2.1+world.x*1.4+world.y*2.7)+.039*b;
-      float foam=smoothstep(.745,.808,shore+tide)*(1.-smoothstep(.84,.921,shore+tide));
-      float edge=smoothstep(.882,.988,shore+.049*a);
+      float chop=0.;
       vec2 wave=vec2(.61*c+.39*b,.68*a+.32*b)*(.43+.57*detail);
       // Crossing swell carries short wind waves. Use the same normal for
       // the moving reflection, the sun path and grazing-angle reflectance.
       if(relief>.5&&detail>.04){
-        vec2 r0=microSample(31.,world*.548+clock*vec2(.037,-.048)).rg-.5;
-        vec2 r1=microSample(31.,world.yx*1.43+clock*vec2(-.089,.063)).gr-.5;
-        wave+=detail*(1.+wet*.91)*(r0*1.76+r1*.896);
+        vec3 r0=microSample(31.,world*.548+clock*vec2(.037,-.048)).rgb-.5;
+        vec3 r1=microSample(31.,world.yx*1.43+clock*vec2(-.089,.063)).grb-.5;
+        wave+=detail*(1.+wet*.91)*(r0.xy*1.76+r1.xy*.896);
+        chop=detail*(r0.z+.73*r1.z+.69*r1.x);
         if(wet>.08)wave+=wet*detail*.76*rainRing(world*2.37);
       }
       float glance=clamp(1.-dot(-normalize(incident),normalize(vec3(wave.x*.126,1.,wave.y*.126))),0.,1.);
       float fresnel=.186+.184*glance+.571*glance*glance*glance*glance*glance;
       vec3 env=imageOf(wave*vec2(.006,.013));
       // Warm shafts travel independently of the foam at the shoreline.
-      float caustic=1.-smoothstep(.018,.173,abs(c-.4*a+.35*b));
-      float lens=1.-smoothstep(.007,.155,abs(b*.77-c*.536+a*.49));
+      float caustic=1.-smoothstep(.012,.147,abs(c-.4*a+.35*b+.413*chop));
+      float lens=1.-smoothstep(.007,.132,abs(b*.77-c*.536+a*.49-.54*chop));
       float caustics=caustic*.67+lens*.43+caustic*lens*.84;
       vec3 sand=tint*vec3(.697,.806,.549);
       float bed=smoothstep(.33,1.,shore+.038*c);
-      lit=mix(lit,lit*vec3(.71,.827,.887),1.-shore);
-      lit=mix(lit,vec3(.253,.781,.703)*tint,shore*.381);
-      lit=mix(lit,sand,.391*bed);
+      lit=mix(lit*vec3(.537,.777,.894),lit,shore);
+      lit=mix(lit,vec3(.219,.828,.749)*tint,shore*.463);
+      lit=mix(lit,sand,.418*bed);
       lit+=tint*(vec3(.012,.035,.046)*a+vec3(.091,.151,.127)*caustics*shore*detail*(1.-wet*.79));
       lit=mix(lit,env,fresnel*(1.-shore*.169));
       lit+=vec3(1.,.929,.761)*(.136*sparkle*detail+.423*highlight(wave*.115))*(1.-wet*.783);
-      float flecks=smoothstep(-.42,.83,a+b+.54*c);
-      lit=mix(lit,vec3(.882,.994,.938)*tint,.311*edge+.539*foam*(.34+.66*flecks));
+      // Two breaking edges travel through the same crossing swells.
+      // Reuse their height field for torn lace and very small, sunlit tips.
+      float wash=shore+.67*tide+.126*chop;
+      float edge=smoothstep(.814,.957,wash);
+      float foam=1.-smoothstep(.009,.086,abs(.746-wash));
+      float flecks=smoothstep(-.72,.91,a+b+.54*c+chop*2.47);
+      float salt=(.389+.61*flecks)*(.77*edge+.663*foam);
+      lit=mix(lit,vec3(.903,.994,.959)*tint,salt);
+      lit+=tint*detail*(.142+.26*sparkle)*smoothstep(.371,.711,chop+.19*c)*sunRay.w;
     } else if(water< -5.5) {
       float f=clamp(-water-6.,0.,1.);
       float run=sin(4.3*world.x+5.2*world.y+.81*clock);
       float toe=smoothstep(.044,.79,f);
       float w=.65+.125*sin(2.1*clock+world.x*1.4+world.y*2.7)+.052*run;
       float lip=1.-smoothstep(.005,.094,abs(w-f));
-      lit=mix(lit,tint*vec3(.453,.367,.261),toe*.673);
-      lit=mix(lit,tint*vec3(.923,.982,.94),lip*detail*(.221+.114*run));
+      lit=mix(lit,tint*vec3(.541,.457,.337),toe*.367);
+      lit=mix(lit,mist,skim*toe*.492);
+      lit=mix(lit,tint*vec3(.923,.982,.94),lip*detail*(.484+.177*run));
       if(relief>.5)lit*=.891+.202*microSample(0.,world*1.7).b;
     } else if(water<0.) {
       float paved=step(-3.5,water);
       if(relief>.5&&detail>.03){
         // Height variation on the original paving, boards and earth.
-        float kind=water< -4.5?28.:water< -3.5?0.:water< -2.5?12.:water< -1.5?22.:17.;
-        vec2 scale=kind==22.?vec2(2.32,.82):kind==28.?vec2(1.51):vec2(1.096);
-        vec4 grain=microSample(kind,world*scale);
+        bool meadow=water< -4.5;
+        float kind=water< -3.5?0.:water< -2.5?12.:water< -1.5?22.:17.;
+        vec2 pattern=world*(kind==22.?vec2(2.32,.82):vec2(1.096));
+        // Sample a continuous, oblique field across tiles. Follow the
+        // broad colour underneath to interrupt repetitions in the sward.
+        if(meadow)pattern=mat2(.762,.256,-.256,.762)*world+.26*tex.rb;
+        vec4 grain=microSample(kind,pattern);
         vec2 slope=grain.rg-.5;
         float ridge=dot(slope,sunRay.xz)*sunRay.w;
-        float cavity=(grain.b-.5)*(kind==28.?.273:.394);
+        float cavity=(grain.b-.5)*(meadow?.273:.394);
+        if(meadow){
+          float blade=grain.a-.5;
+          // Dunes and path colours can feather into a grass tile. Fade
+          // the upright blades on the painted edge instead of the grid.
+          float lawn=smoothstep(.012,.168,tex.g-tex.b)*smoothstep(-.158,.072,tex.g-tex.r);
+          float nearField=1.-smoothstep(11.,21.,depth);
+          vec3 dye=vec3(1.15,.792,.296)*blade;
+          dye+=vec3(-.061,-.017,.042)*(1.-smoothstep(.37,.791,tex.g));
+          lit+=tint*dye*(.681*lawn*nearField);
+        }
         lit*=1.+detail*(cavity+.348*ridge);
         lit+=tint*detail*max(ridge,0.)*.054;
       }
@@ -156,8 +178,7 @@ const fragment=fine=>`
     }
     lit*=1.-shadow*vec3(.298,.259,.18);
     lit+=lanternLight()*(.255+.71*tex.rgb)*(water > 0. ? .64 : 1.);
-    float fog=smoothstep(haze+.5,haze+25.,depth);
-    gl_FragColor=vec4(mix(lit,mist,fog*.93),1.);
+    gl_FragColor=vec4(throughAir(lit,mist,haze),1.);
   }
 `;
 

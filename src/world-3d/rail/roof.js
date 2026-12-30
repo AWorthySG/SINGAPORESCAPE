@@ -21,6 +21,54 @@ function height(style,u,v) {
 
 // Flat roofs still have a fall towards a drain, metal coping, inset seams
 // and a dark reveal between the cantilever and the passenger hall.
+function seams(m,p,y,w,d,tone,r){
+  const rail=p.kind==='viaduct'||p.kind==='cutting';
+  const panel=rail?.291:.244;
+  const n=Math.max(4,Math.round((w-2*r)/panel));
+  const step=(w-2*r)/n,z=d*.5-.111;
+  const lip=mix(tone,white,.471),shadow=mix(tone,navy,.54);
+  surface(m,F.zinc,()=>{
+    for(let i=0;i<n;i++){
+      const x=(i-n/2)*step,X=x+step;
+      const c=mix(tone,i%2?white:steel,.074+.061*(i%3));
+      const band=(a,b,h,t,ink)=>m.quad([a,h,-z],[a,h,z],[b,t,z],[b,t,-z],ink);
+      // A real standing seam has unequal folds. Leave the last ridge
+      // open to the gutter on each end of the flat roof.
+      if(p.lod){
+        band(x,X-.024,y,y,c);
+        band(X-.024,X,y,y+.014,lip);
+      }else{
+        band(x,x+.034,y+.022,y,shadow);
+        band(x+.034,X-.028,y,y,c);
+        band(X-.028,X,y,y+.022,lip);
+      }
+    }
+    if(!rail)return;
+    // Lift the centre sheet just enough to clear the ridge vent.
+    const l=w*.5-.221;
+    for(const a of sides){
+      const at=(x,h,v)=>[x,y+h,v*a];
+      m.quad(at(-l,.015,.137),at(l,.015,.137),at(l,.061,.137),at(-l,.061,.137),shadow);
+      const A=at(-l-.033,.072,.183),B=at(l+.033,.072,.183);
+      const C=at(l+.033,.107,0),D=at(-l-.033,.107,0);
+      if(a>0)m.quad(A,B,C,D,shade(tone,1.114));
+      else m.quad(B,A,D,C,shade(tone,.892));
+      if(!p.lod){
+        m.rod(...A,...B,.013,lip,5);
+        for(let j=0;j<n;j++){
+          const x=(2*j/(n-1)-1)*l;
+          m.rod(...at(x,.014,.146),...at(x,.074,.157),.017,tone,4);
+        }
+      }
+    }
+    for(const a of sides){
+      const x=(l+.028)*a;
+      m.tri([x,y+.074,-.182],[x,y+.071,.182],[x,y+.104,0],lip);
+      m.box(x,y+.043,0,.039,.058,.299,shadow);
+    }
+  });
+}
+
 function flat(m,p,y,w,d,tone) {
   const r=Math.min(.153,.16*d),edge=mix(tone,0x23334a,.45);
   const cap=p.has('steel')?0xaec1ca:mix(tone,cream,.54);
@@ -29,6 +77,7 @@ function flat(m,p,y,w,d,tone) {
     [y+.014,w,d,r,cap],[y+.046,w-.018,d-.018,r,tone],
     [y+.051,w-.102,d-.108,r*.83,tone],
   ],p.lod?1:3));
+  if(d>.58&&w>1.21)seams(m,p,y+.055,w,d,tone,r);
   if(p.lod)return;
   for(const s of sides){
     m.box(0,y-.04,d*.499*s,w-r*2,.021,.028,s>0?0xffdf94:cap);
@@ -45,10 +94,6 @@ function flat(m,p,y,w,d,tone) {
     });
   }
   const n=Math.max(4,Math.ceil(w/.267));
-  for(let i=1;i<n;i++) {
-    const x=w*(i/n-.5);
-    m.box(x,y+.059,0,.017,.019,d-.203,mix(tone,white,.33));
-  }
   if((p.kind==='viaduct'||p.kind==='cutting')&&d>1)surface(m,F.metal,()=>{
     // Open steel truss fastened between the boarding hall and fascia.
     for(const s of sides){
@@ -125,15 +170,23 @@ export function canopy(m,p,y,w,d,style=p.roof,tone=p.top) {
     return [a*(w*.5-inset)*sweep,y+height(style,a,b)+v,(d*.5-inset)*b];
   };
   const cap=has('steel')?white:lip;
+  const transparent=p.id==='chinatown'&&d>.8;
   const open=p.kind==='viaduct'||p.kind==='cutting'||d<.8;
   const foot=a=>[a[0],y-.184,a[2]];
   for(let i=0;i<steps;i++){
     for(let j=0;j<rows;j++){
-      const skylight=has('skylight')&&i>=steps*.285&&i<steps*.715;
+      const skylight=transparent||has('skylight')&&i>=steps*.285&&i<steps*.715;
       const roof=skylight?i%2?0x74c5d2:0x639fb8:i%3?tone:shade(tone,1.06);
       surface(m,skylight?F.glazing:F.zinc,()=>m.quad(pt(i,j),pt(i,j+1),pt(i+1,j+1),pt(i+1,j),roof));
       m.quad(pt(i,j,-.097,.039),pt(i+1,j,-.097,.039),pt(i+1,j+1,-.097,.039),pt(i,j+1,-.097,.039),trim);
-      if(!lod&&i%2===0)m.rod(...pt(i,j,.006),...pt(i,j+1,.006),.014,cap,5);
+      if(i%2===0&&(!lod||d>.87)){
+        const a=pt(i,j,.006),b=pt(i,j+1,.006);
+        // Highlight the rolled seam and use the darker side for the
+        // rain channel. Both elevations see the lip over the glazing.
+        if(!lod)m.rod(...a,...b,.014,cap,5);
+        const k=pt(i+.114,j,.002),l=pt(i+.114,j+1,.002);
+        m.quad(a,b,l,k,lod?cap:trim);
+      }
       if(!i)for(const k of [0,steps]){
         m.quad(pt(k,j),pt(k,j,-.097,.039),pt(k,j+1,-.097,.039),pt(k,j+1),trim);
         const a=pt(k,j,-.091,.101),b=pt(k,j+1,-.091,.101);
@@ -147,6 +200,12 @@ export function canopy(m,p,y,w,d,style=p.roof,tone=p.top) {
       m.quad(pt(i,k),pt(i,k,-.055),pt(i+1,k,-.055),pt(i+1,k),trim);
       m.quad(pt(i,k,-.055),pt(i,k,-.097,.039),pt(i+1,k,-.097,.039),pt(i+1,k,-.055),cap);
       if(!lod&&k===rows)m.rod(...pt(i,k,-.011),...pt(i+1,k,-.011),.013,cap,4);
+      if(d>.8&&w>1.355){
+        const c0=pt(i,k,-.031),c1=pt(i+1,k,-.031);
+        const d0=pt(i,k,-.044),d1=pt(i+1,k,-.044);
+        for(const q of [c0,c1,d0,d1])q[2]+=k?.005:-.005;
+        m.quad(d0,d1,c1,c0,has('steel')?0xe7f6fe:mix(cap,cream,.56));
+      }
       // A lightweight clerestory closes the gap between a lifting roof
       // and a horizontal wall. Keep the platforms beneath it open.
       if(open)continue;

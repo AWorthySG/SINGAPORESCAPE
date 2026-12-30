@@ -161,6 +161,12 @@ export function mantle(m,id,motion,dark,main,trim,p=null) {
   const cleric=id==='priest'||id==='paladin',spell=id==='wizard'||id==='sorcerer';
   const length=pennant?.689:short?.584:cloak||cleric?.738:rogue?.664:spell?.72:.702;
   const width=pennant?.68:plume?.941:1;
+  const spread=p?(cloak?.134:.088):spell?.212:rogue?.129:cleric?.17:.134;
+  const flared=!p&&(spell||cleric||rogue||id==='zealot');
+  // Allow more cloth across the skirt than the waist, with a return
+  // under each outer fold. The heraldry uses the very same surface.
+  const lining=festive?pearl:spell&&!p? (id==='wizard'?0x3775ca:0xbc4a98):trim;
+  const edgeTone=tint(lining,.753);
   const point=(u,t,h=0)=>{
     const w=t*t, a=Math.abs(u);
     let rim=rogue?.137*(a-.63)**2:pointed?(pennant?.273:.143)*a:.081*a*a;
@@ -172,7 +178,9 @@ export function mantle(m,id,motion,dark,main,trim,p=null) {
       if(rogue)rim+=.069*Math.abs(Math.sin(u*Math.PI*1.5));
       if(id==='zealot')rim+=.052*Math.sin(3*u*Math.PI)**2;
       if(id==='paladin')rim+=.048*Math.sin(2*u*Math.PI)**2;
-      if(id==='sorcerer')rim+=.049*Math.cos(2.5*Math.PI*u);
+      if(id==='sorcerer')rim+=.067*Math.cos(2.5*Math.PI*u);
+      if(id==='wizard')rim+=.084*Math.sin(2.5*Math.PI*u)**2;
+      if(id==='knight')rim+=.061*Math.sin(2*Math.PI*u)**4;
     }
     // The pleats begin narrow between the shoulders, then open into
     // folds with a longer wavelength towards the free end. The centre
@@ -181,45 +189,62 @@ export function mantle(m,id,motion,dark,main,trim,p=null) {
     const edge=a**3;
     const wave=3.41*Math.PI*u+.431*t+.132*Math.sin(u*4.9)+drag*t*.8;
     const ridge=Math.cos(wave)+.228*Math.cos(2*wave+.57);
-    const ripple=(.014+.034*edge+.006*t)*ridge*(.14+.86*fall);
+    const ripple=(.014+.053*edge+.009*t)*ridge*(.14+.86*fall);
     const fold=.009*Math.sin(9*u-.831)+.013*Math.sin(time*3.9-2.42*t+4*u);
-    const hem=.048*edge*(t-.346)+.039*edge*Math.sin(3.19*t);
+    const hem=.046*edge*(t-.346)+.039*edge*Math.sin(3.19*t);
+    const shell=(.19+.81*t)*fall;
+    const kick=(flared?.078:.051)*shell*Math.cos(3.336*Math.PI*u-.247+.227*drag);
+    const turnup=.089*a**5*shell;
     return [
-      width*u*(.311+.184*t+.016*fall+.018*edge*Math.sin(wave))+
+      width*u*(.311+.189*t+.021*fall+spread*shell+.022*edge*Math.sin(wave))+
         wind*w+.195*drag*w+fold*w,
-      .828-.053*edge-(length-rim)*t+hem+w*(.106*flutter+.031*flutter*Math.sin(7*time+3*u)+fold),
-      -.412+.181*u*u*width-(.091+.209*flutter)*fall-.034*Math.sin(t*Math.PI)
+      .828-.053*edge-(length-rim)*t+hem+w*(.106*flutter+.031*flutter*Math.sin(7*time+3*u)+fold)+.52*turnup,
+      -.412+.181*u*u*width-(.114+.216*flutter)*fall-.094*w+turnup+kick*edge-.034*Math.sin(t*Math.PI)
         +ripple+.026*w*Math.sin(time*4.1+u*3.25)-h
     ];
   };
   // A continuous normal around every fold. Rolled side seams have
   // thickness at grazing angles, including from the front in a roll.
-  const low=m.coarse||motion.lightCloth,across=low?16:30;
+  const low=m.coarse||motion.lightCloth,across=low?16:32;
   const at=(u,t)=>point(u*2-1,t);
   surface(m,finish.cloth,()=>{
     sheet(m,at,across,low?7:12,(v,t)=>{
       const u=2*v-1;
       if(t===0||v===0||v===1)return dark;
       const valley=Math.max(0,Math.cos(3.41*Math.PI*u+.43*t));
-      return tint(main,.831+.195*t+.054*Math.sin(5*u)-.206*valley*valley);
+      return tint(main,.897+.188*t+.061*Math.sin(5*u)-.287*valley*valley);
     });
     const stripe=(t,h,c)=>{
-      const face=(v,k)=>point(v*2-1,t+h*k,.003);
+      const face=(v,k)=>point(v*2-1,t+h*k,c===dark?.004:.011);
       sheet(m,face,across,1,c);
     };
-    stripe(.927,.073,dark);
-    stripe(.951,.024,festive?pearl:trim);
-    if(!low)stripe(.905,.009,trim);
+    stripe(.906,.094,dark);
+    stripe(.917,.049,lining);
+    if(!low){
+      stripe(.916,.011,tint(trim,1.139));
+      stripe(.881,.011,trim);
+    }
     for(const d of sides){
+      // A pointed, contrasting facing continues beneath the yoke.
+      // It follows the curling return at the outside of the cape.
+      const lapel=(t,v)=>point(d*(.954-(.062+.148*t)*(1-v)),t,
+        .009+Math.sin(Math.PI*v)*(.007+.029*t));
+      sheet(m,lapel,low?7:12,low?2:4,(t,v)=>v===1?edgeTone:
+        tint(v===0?dark:lining,.93+.176*t-.129*Math.sin(8*t)),d>0);
       const selvage=(t,w)=>point(d*(.94+.06*w),t,.002);
       sheet(m,selvage,10,1,dark,d>0);
       piping(m,v=>point(.945*d,v,.005),12,.0064,trim,5);
       piping(m,v=>point(d,v),12,.009,dark,6);
     }
     piping(m,u=>at(u,1),across,.0095,dark,6);
-    const yoke=(u,v)=>point(u*2-1,.019+v*(.105+.079*Math.sin(u*Math.PI)),.014);
+    const yoke=(u,v)=>{
+      const [x,y,z]=point(u*2-1,.009+v*(.103+.092*Math.sin(u*Math.PI)),
+        .029+.017*Math.sin(v*Math.PI));
+      return [x,y+.036*(1-v)**2,z];
+    };
     sheet(m,yoke,across,3,(u,v)=>v===1?dark:tint(main,1.103-.321*v));
-    piping(m,u=>yoke(u,.846),across,.0078,trim,5);
+    piping(m,u=>yoke(u,.848),across,.0098,trim,5);
+    if(!low)piping(m,u=>yoke(u,.045),across,.012,dark,5);
   });
   const pen=needle(m,point,trim,dark,main);
   if(!p||!embroidery(p,pen))crest(p?.job||id,pen);

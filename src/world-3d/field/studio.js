@@ -152,8 +152,35 @@ export function latheBench(m,lod){
   });
   for(const d of sides){
     m.rod(.546*d,.536,.252,.546*d,.536,.357,.042,slate,9);
-    if(!lod)for(let j=0;j<5;j++)m.ellipsoid(.108*d+.063*j,.043+.017*j,.386-.049*j,.047,.031,.036,jute,6,3);
+    m.box(0,.396,.358*d,1.086,.059,.031,teak);
+    m.box(0,.448,.371*d,1.188,.033,.027,jute);
+    m.box(.421*d,.276,0,.057,.043,.532,wood);
+    if(!lod)for(let j=0;j<6;j++){
+      const x=(.044+.056*j)*d,z=.18+.23*Math.cos(3.521*j+d);
+      m.group(x,.013+.008*(j%2),z,.723*j,()=>{
+        m.box(0,0,0,.033+.012*(j%3),.024,.119,j%2?cedar:jute);
+      },1,-.027,.126*d);
+    }
   }
+  // A cantilever holds the fixed guard just outside the rotating teeth.
+  // Leave the cutting edge and the log visible from both sides.
+  surface(m,F.zinc,()=>{
+    m.box(0,.663,-.329,.081,.346,.073,slate);
+    m.box(0,.814,-.249,.086,.058,.187,ink);
+    const casing=(t,d,r)=>{
+      const a=-1.018+t*1.718;
+      return [d*.078,.616+r*Math.cos(a),.009+r*Math.sin(a)];
+    };
+    for(const d of sides){
+      sheet(m,(t,v)=>casing(t,d,.213+.111*v),11,3,0xcb501d,d>0);
+      piping(m,t=>casing(t,d,.315),11,.014,gold,5);
+      for(const t of [.16,.81])m.ellipsoid(...casing(t,d,.254),.021,.019,.019,silver,6,4);
+    }
+    sheet(m,(t,v)=>casing(t,v*2-1,.321),11,3,0xff9428);
+    m.box(.316,.419,.381,.238,.093,.069,slate);
+    m.rod(.314,.421,.404,.314,.421,.445,.038,0xd52a21,9);
+    m.rod(.24,.421,.402,.24,.421,.431,.026,jade,9);
+  });
 }
 
 export function flywheel(m,t) {

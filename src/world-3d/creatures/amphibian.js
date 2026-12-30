@@ -3,15 +3,38 @@ import {shade,iris,dark,pearl,sides} from './shapes.js';
 
 // The spine slopes towards the folded hips and the wide head is almost
 // level with the shoulders. Only the throat expands when a frog calls.
-export function toadBack(m,c,pads,rise){
+export function toadBack(m,c,pads,rise,sac=null){
+  // Join the vocal sac to the breast in one profile. Bosses keep their
+  // independently breakable sac, with its own joint and hit response.
+  let throat;
+  if(sac){
+    const {size,puff,height,glide}=sac;
+    const bulge=(size-1)*.061+puff*.262,chin=height-.033;
+    const front=Math.min(.417,.324+bulge*2.303-(glide?.021:0));
+    const waist=glide?.028:0;
+    throat=[
+      [.085,.254+bulge*.39,-.193+waist-bulge*.19,.192+rise,-.038],
+      [.16,.23+bulge*.51,-.178+waist-bulge*.37,height+.015,-.077,pads],
+      [.224,.193+bulge*.653,-.139+waist-bulge*.589,chin+.013,-.134,pads],
+      [.247+.48*(front-.247),.141+bulge*.339,-.091+waist-bulge*.581,chin,-.102,pads],
+      [front-.009,.071+bulge*.113,-.044+waist-bulge*.34,chin-.013,0,pads],
+      [front,0,chin*.373-.011,chin*.373-.011]
+    ];
+  }else throat=[[.104,.234,-.147,.197+rise],[.217,.181,-.089,.185],[.259,0,.055,.055]];
   const back=contour(m,[[-.438,0,-.078,-.078],[-.373,.149,-.139,.059],
     [-.274,.226,-.167,.141],[-.129,.264,-.187,.203+rise],
-    [-.011,.263,-.186,.221+rise],[.104,.234,-.147,.197+rise],
-    [.217,.181,-.089,.185],[.259,0,.055,.055]],c,
+    [-.011,.263,-.186,.221+rise],...throat],c,
     {n:18,belly:pads,bib:-.357,back:shade(c,.883)});
   for(const d of sides){
     marking(m,back,[[-.335,.536*d,.002],[-.275,.722*d,.014],[-.04,.655*d,.019],
       [.069,.773*d,.016],[.183,.847*d,.001]],shade(c,1.238));
+    if(sac&&!m.coarse){
+      const crease=Math.max(.002,.009-.052*sac.puff);
+      marking(m,back,[[.075,d*2.513,.001],[.16,d*2.391,crease],
+        [.224,d*2.163,.787*crease],[.289,d*1.861,.001]],shade(pads,.826));
+      marking(m,back,[[-.196,d*1.862,.001],[-.106,d*1.745,.023],
+        [.013,d*1.867,.018],[.085,d*2.013,.002]],shade(c,.802));
+    }
     for(let i=0;i<(m.coarse?3:6);i++){
       rosette(m,back,-.276+.074*i,d*(1.441-.251*(i%2)),.027,.189,shade(c,.672));
     }
@@ -19,7 +42,7 @@ export function toadBack(m,c,pads,rise){
   return back;
 }
 
-export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,brow=1,gaze=0xffbe35,ridge=0,leaf=0}={}){
+export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,brow=1,gaze=0xffbe35,ridge=0,leaf=0,call=null}={}){
   const skull=contour(m,[[-.247,0,.016,.016],[-.156,.207,-.082,.112],
     [-.021,.273,-.104,.151],[.071,.311,-.118,.116],
     [.147,.278,-.099,.082],[.201,.197,-.086,.073],[.242,.102,-.073,.052],
@@ -65,8 +88,27 @@ export function toadFace(m,c,lip,{boss=false,frown=false,drum=false,stone=false,
       rosette(m,skull,z,d*(1.521+.173*Math.sin(i*9)),.011,.057,shade(c,.623));
     }
     rosette(m,skull,.219,d*.341,.009,.098,dark);
+    if(call!==null){
+      marking(m,skull,[[.102,d*1.861,.001],[.152,d*1.786,.006],
+        [.214,d*1.699,.008],[.243,d*1.657,.004]],0x603641);
+    }
     marking(m,skull,[[.192,1.81*d,.001],[.208,1.976*d,.007],
       [.227,2.179*d,.006],[.249,2.38*d,.003]],shade(c,.481));
+  }
+  if(call!==null){
+    // Lip corners recede along the cheek. The tongue follows the lower
+    // edge of the jaw and extends from the same point through a strike.
+    const open=.042+.042*call;
+    m.group(0,-.022,.248,0,()=>{
+      m.ellipsoid(0,.004,.002,.096,open,.023,dark,14,7);
+      m.ellipsoid(0,-open*.316,.018,.062,.462*open,.012,0xf97378,12,6);
+      m.curve([[-.116,.027,-.023,.002,dark],[-.078,.013,.005,.009,dark],
+        [0,open*.544,.021,.016,dark],[.078,.013,.005,.009,dark],[.116,.027,-.023,.002,dark]],6);
+      m.curve([[-.096,.015,-.009,.003,lip],[-.068,-open*.667,.011,.007,lip],
+        [0,-open,.017,.01,lip],[.068,-open*.667,.011,.007,lip],[.096,.015,-.009,.003,lip]],6);
+      if(call>0)m.sweep([[0,0,.019,.031,0xff8a87],[.061,-.014,.042+.402*call,.03,0xf46b7d],
+        [.038,0,.056+.652*call,.02,0xff9486]],6);
+    });
   }
 }
 

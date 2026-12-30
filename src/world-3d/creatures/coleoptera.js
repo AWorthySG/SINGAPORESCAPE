@@ -2,7 +2,7 @@ import {relief,mandible} from './elytra.js';
 import {eye,shade,sides,dark,pearl} from './shapes.js';
 import {contour,plate,marking,rosette} from './contour.js';
 import {limb} from './detail.js';
-import {vaneTip} from './vanes.js';
+import {vane,vaneTip} from './vanes.js';
 import {leaf} from '../field/details.js';
 
 // Abdomen length, shell width, crown height, pronotum width and
@@ -113,13 +113,20 @@ export function chitin(m,p){
   const old=stage==='ancient';
   const open=hit*.422+(p.windup?.303:roach&&stage?old?.386:.163:habitat?.145:.038);
   m.group(0,y,hinge,0,()=>{
-    const abdomen=contour(m,[[-len,0,0,0],[-len*.872,w*.45,-.046,h*.343],
+    const abdomen=contour(m,ant?[
+      [-len,0,.102,.102],[-.92*len,w*.53,.021,.182],[-.791*len,w*.821,-.044,.222],
+      [-.618*len,w,-.087,.206],[-.46*len,w*.85,-.069,.149],
+      [-.297*len,w*.44,-.031,.074],[-len*.241,.034,-.027,.027],
+      [-.064,.047,-.04,.055],[-.039,.03,-.023,.031],[.017,0,.012,.012]
+    ]:[[-len,0,0,0],[-len*.872,w*.45,-.046,h*.343],
       [-len*.627,w*.781,-.098,h*.648],[-len*.361,w*.843,-.116,h*.691],
-      [-len*.209,ant?.049:w*.687,-.079,h*.408],[-.014,ant?.032:size*.727,-.051,h*.256],
+      [-len*.209,w*.687,-.079,h*.408],[-.014,size*.727,-.051,h*.256],
       [.066,0,0,0]],ant?c:root,{belly:shade(root,.714),n:12});
     for(const d of sides){
       if(ant||!m.coarse)for(let i=0;i<4;i++){
-        const u=-len*(.27+i*.141);
+        const u=-len*((ant?.389:.27)+i*.141);
+        if(ant)marking(m,abdomen,[[u-.018,.04*d,.007],[u-.034,1.312*d,.012],
+          [u-.009,2.224*d,.001]],trim);
         marking(m,abdomen,[[u,d*.011,.006],[u-.014,d*1.28,.009],[u,d*2.8,.003]],ant?root:trim);
       }
       if(ant&&p.form?.sections){
@@ -151,10 +158,10 @@ export function chitin(m,p){
       const sweep=stock==='ironwood_borer'?.147:stock==='blueglass_weevil'?.105:
         stock==='mosaic_shield_bug'?.013:ant?.064:.028;
       const swing=(i?-1:1)*step*d,dx=(i===0?.044:0)+(habitat?.037:0);
-      const hipZ=-.035+i*.139;
-      const knee=[d*(w+.086+dx),y+sweep+(old?.122:.039)+.029*swing,hipZ+i*(.072+sweep)];
-      const toe=[d*(w+.168+dx),.018+.074*Math.max(0,swing),hipZ+i*(.174+sweep)+swing*.081];
-      limb(m,d*.081,y-.014,hipZ,knee,...toe,ant?.022:.029*mane,root);
+      const hipZ=ant?.085+i*.067:-.035+i*.139;
+      const knee=[d*(w+.086+dx),y+sweep+(old?.122:.039)+.029*swing,hipZ+i*(ant?.154+sweep:.072+sweep)];
+      const toe=[d*(w+.168+dx),.018+.074*Math.max(0,swing),hipZ+i*(ant?.265+sweep:.174+sweep)+swing*.081];
+      limb(m,d*(ant?.048:.081),y-.014,hipZ,knee,...toe,ant?.025:.029*mane,ant?0xb44924:root);
       if(!ant&&(!m.coarse||i>0))m.sweep([[...knee,.032,c],
         [knee[0]+d*.068,knee[1]+.013,knee[2]+.047*i,.001,trim]],5,true);
     }
@@ -167,7 +174,7 @@ export function chitin(m,p){
     for(const d of sides){
       m.group(ix*d*.789,.033,.076,d*.629,()=>{
         m.ellipsoid(0,.003,0,.042,.053,.039,root,9,6);
-        eye(m,0,0,.023,.032,false,0x955431);
+        eye(m,0,0,.023,ant?.04:.032,false,0x955431);
       });
       const length=(roach?.472:borer?.696:ant?.251:stock==='sugarcane_chafer'?.371:horn?.103:.181)*reach;
       const end=[d*(ix+(borer?.319:habitat?.263:.164)*fan),.098+.477*length+Math.sin(6.31*t+d)*.038,borer||roach?.156-length:.184];
@@ -197,7 +204,20 @@ export function chitin(m,p){
       [0,.472,.102,.002,c]],8);
     if(ant){
       m.sweep([[.042,-.083,.166,.012,0x628126],[-.141,-.018,.207,.01]],5);
-      leaf(m,-.101,-.034,.191,-1.64,.298*reach,0x8aac15,.214);
+      // Fold the leaf around its midrib, a little off-square to the jaws.
+      const blade=vane(m,[0,.21,.41,.68,.87,1].map(u=>{
+        const x=-.082-.326*u*reach,y=-.054+.096*u+.026*Math.sin(3.14*u);
+        const z=.198+.071*u+.011*step*u;
+        const f=.119*Math.sin(3.14*u+.002);
+        return [[x,y-f*.71,z-f*.45],[x+.037*f,y+f*.51,z+f*.38]];
+      }),0x9ecb34,0x437415,{camber:.027,band:.047});
+      m.sweep(Array.from({length:6},(_,j)=>[...blade(j*.2,.468,.003),.008-.0013*j,0xf0e368]),5);
+      if(!m.coarse)for(const d of sides)for(let j=0;j<3;j++){
+        const u=.117+j*.18;
+        m.sweep([[...blade(u,.47,.006),.004,0xffe279],
+          [...blade(u+.062,.471+.18*d,.006),.002,0xd3e77e],
+          [...blade(u+.214,.498+.433*d,.003),.001,trim]],4,true);
+      }
       if(stage||habitat){
         m.group(-.062,-.058,.192,0,()=>{
           const end=stage==='elder'?.169:.109;

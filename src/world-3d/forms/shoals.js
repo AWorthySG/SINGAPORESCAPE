@@ -126,7 +126,7 @@ export function details(m,p,skin,spec,mode,d){
     }
     if(pred){
       for(let j=0;j<4;j++){
-        const [x,y,z]=skin(.398+j*.017,d*1.406);
+        const [x,y,z]=skin(.393+j*.019,d*(1.653-.139*j),.006);
         m.sweep([[x,y,z,.008,pearl],[x+.002*d,y-.024,z+.011,.001,k]],5,true);
       }
       markingJaw(m,d,skin,back);
@@ -145,7 +145,7 @@ export function details(m,p,skin,spec,mode,d){
 function markingJaw(m,d,skin,c){
   const line=[];
   for(let j=0;j<7;j++){
-    const [x,y,z]=skin(.314+.024*j,d*(1.428+.041*j),.004);
+    const [x,y,z]=skin(.347+.02*j,d*(1.948-.112*j),.005);
     line.push([x,y,z,.009,c]);
   }
   m.sweep(line,6);

@@ -4,6 +4,7 @@ import {finish,surface} from '../../preview-3d/surfaces.js';
 import {contour,marking} from './contour.js';
 import {iris,shade,sides,pearl,rose,dark} from './shapes.js';
 import {ruff} from './detail.js';
+import {tuft} from './tufts.js';
 import {vane} from './vanes.js';
 
 // Each finger bends at the knuckle and the first joint. The thumb is
@@ -36,20 +37,36 @@ export function simianFace(m,p,{ape=false,leaf=false,chief=false,c,fur,skin,paw}
   const tip=white?0xf7dbac:shade(fur,1.176),edge=shade(c,.553);
   const attack=chief?p.drive:p.hit;
   const w=ape?.273:chief?.237:.248;
+  const macaque=!ape&&!leaf&&!chief;
   const skull=contour(m,[[-.241,0,-.016,-.016],[-.201,w*.497,-.103,.116],
     [-.127,w*.881,-.163,.187,.147],[-.056,w,-.193,.226,.08],
     [.048,w*.97,-.207,.211,.029],[.112,w*.861,-.184,.174,.072],
     [.179,w*.596,-.161,.132,-.11,mask],[.219,.079,-.11,.092,0,mask],[.238,0,-.014,-.014]],
   c,{belly:shade(c,.813),back:fur,n:20});
   for(const d of sides){
-    const ear=ape?.068:leaf?.059:chief?.081:.093;
-    m.group(d*(w-.011),.014,.074,d*.617,()=>pinna(m,d,ear*(.639+.361*fan),ear*1.078,c,leaf?paw:0xe8856c));
+    const ear=ape?.068:leaf?.059:chief?.083:.107;
+    m.group(d*(w-.011),.026,.103,d*.464,()=>pinna(m,d,ear*(.639+.361*fan),ear*1.078,c,leaf?paw:0xe8856c));
     for(let i=0;i<(leaf?4:3);i++){
       const [x,y,z]=skull(-.059,d*(.947+i*.405),-.018);
       const v=.089*mane+.017*i;
+      if(macaque){
+        tuft(m,x,y+.016,z,(.067+i*.016)*d,-.039-i*.016,-.212*reach,.062,c,fur,[d,.55,0],.421);
+        continue;
+      }
       m.curve([[x,y,z,.054,edge],[x+.056*d,y-v*.134,z-.031,.049,fur],
         [x+.107*d,y+(ape?-v:leaf?.056:-.046)-.017*i,z-.077,.028,i===2&&leaf?pearl:tip],
         [x+(.124+.021*i)*d,y+(ape?-v*1.781:leaf?.073:-.096),z-.154*reach,.001,tip]],6);
+    }
+    if(!ape&&!leaf){
+      // Soft golden guard hairs fan across the cheek and turn into
+      // the beard. Their roots follow the jaw at every reach.
+      const count=m.coarse?3:6;
+      for(let i=0;i<count;i++){
+        const u=i/(count-1);
+        tuft(m,d*(.158-.076*u*u),.008-.143*u,.169+.032*u,
+          d*(.113+.035*Math.cos(12*u)),-.034-.068*u,-.077,
+          m.coarse?.063:.041,chief?fur:c,tip,[d*.782,-.211,1],.493);
+      }
     }
     if(!m.coarse){
       ruff(m,w*d*.737,-.103,.076,d*1.099,-.12,.079,(ape?.216:.111)*mane,c,tip);
@@ -61,6 +78,11 @@ export function simianFace(m,p,{ape=false,leaf=false,chief=false,c,fur,skin,paw}
   for(let i=0;i<crest;i++){
     const u=i/(crest-1)*2-1,x=u*.125;
     const h=(chief?.005:ape?.018:leaf?.028:.013)*fan+.012*Math.sin(i*3.18+.73);
+    if(macaque){
+      tuft(m,x*.92,.144-.033*u*u,.103,.071+.051*u,
+        .084+.021*(1-u*u)+h,-.277*reach,.064,fur,tip,[0,1,.126],.916);
+      continue;
+    }
     m.curve([[x*.657,.129,.126,.037,c],[x*.847,.171+h,.097,.052,fur],
       [x+.023,.196+h-.044*u*u,.041,.042,c],
       [x+.054,.214+h*1.38-.051*u*u,-.054,.022,tip],
@@ -75,8 +97,8 @@ export function simianFace(m,p,{ape=false,leaf=false,chief=false,c,fur,skin,paw}
   });
   for(const d of sides){
     const x=d*.098;
-    m.group(x,.032,.208,d*.361,()=>{
-      const r=chief?.035:leaf?.058:.046;
+    m.group(x,.028,.215,d*.314,()=>{
+      const r=chief?.039:leaf?.055:.046;
       m.ellipsoid(0,.01,-.009,r*1.547,r*1.417,.027,leaf?pearl:shade(mask,.785),11,6);
       iris(m,0,.003,.012,r,ape?0x733e24:0x8f5428,0xfffdf5,.974);
       m.curve([[-r*.989*d,-.011,.022,.004,edge],[d*.013,-r,.024,.007,shade(skin,.671)],
@@ -86,8 +108,8 @@ export function simianFace(m,p,{ape=false,leaf=false,chief=false,c,fur,skin,paw}
     m.curve([[d*.019,.087-lift,.224,.011,edge],[d*.081,.118,.218,chief?.025:.014,edge],
       [d*.142,(chief?.137:.106)+.008*attack,.198,chief?.021:.01,fur],[d*.203,.083,.126,.006,tip]],8);
     if(!ape&&!leaf){
-      m.group(.151*d,-.047,.182,d*.598,()=>{
-        m.ellipsoid(0,0,.004,.043,.032,.012,rose,9,5);
+      m.group(.141*d,-.047,.223,d*.61,()=>{
+        m.ellipsoid(0,0,.004,.05,.033,.012,rose,9,5);
         for(let i=-1;i<2;i++)m.rod(d*.014*i,-.013,.018,d*(.012+.014*i),.009,.018,.0025,0x9c4433,4);
       });
     }
@@ -98,7 +120,7 @@ export function simianFace(m,p,{ape=false,leaf=false,chief=false,c,fur,skin,paw}
     if(!m.coarse&&!ape)for(let i=0;i<3;i++)m.sweep([[d*(.117+i*.014),-.066-i*.019,.205,.002,fur],
       [d*(.207+.017*i),-.102-i*.01,.222,.001,tip]],4,true);
   }
-  const open=chief?attack:(ape||leaf?.088:.354)+.431*attack;
+  const open=chief?attack:(ape||leaf?.088:.544)+.431*attack;
   const lip=ape?0x985038:leaf?0x77544e:0x643027;
   m.group(0,-.123,.191,0,()=>{
     contour(m,[[-.092,0,0,0],[.007,.108,-.061,.032],[.078,.099,-.054,.038],
@@ -106,13 +128,13 @@ export function simianFace(m,p,{ape=false,leaf=false,chief=false,c,fur,skin,paw}
     if(ape||white)ruff(m,0,-.048,.071,0,.032,.093,.106*mane,ape?fur:tip,white?pearl:tip,6);
   },1,.448*open);
   if(open>.171){
-    m.ellipsoid(0,-.124,.311,.076,.01+open*.051,.024,dark,11,6);
+    m.ellipsoid(0,-.125,.319,.074,.007+open*.047,.022,dark,11,6);
     for(const d of sides)m.sweep([[d*.054,-.101,.322,.013,pearl],[d*.049,-.155,.334,.001]],6);
-    m.ellipsoid(0,-.138-.026*open,.313,.039,.011,.018,rose,9,5);
+    m.ellipsoid(0,-.127-.026*open,.331,.041,.011,.011,rose,9,5);
   }
   const dip=chief?-.034:.032;
   m.curve([[-.099,-.109+dip,.276,.003,lip],[-.069,-.112,.32,.009,lip],
-    [0,-.112-dip*.47,.342,.009,lip],[.069,-.112,.32,.009,lip],[.099,-.109+dip,.276,.003,lip]],6);
+    [0,-.103-dip*.14,.342,.007,lip],[.069,-.112,.32,.009,lip],[.099,-.109+dip,.276,.003,lip]],6);
 }
 
 // Scapula to wrist. Let the elbow flex between the two controls and
@@ -186,19 +208,20 @@ export function monkey(m,p){
   const {stage}=p.form||{};
   const pick=leaf||stage==='elder'||stage==='young'||stage==='wild'||habitat&&stage!=='feral'&&stage!=='dire';
   const rise=leaf?.109:stage==='young'?-.021:stage==='elder'?(ape?.144:.097):stage==='dire'?.054:0;
-  const y=.407+rise+.021*Math.sin(4*t)+.034*Math.abs(step)-hit*.072;
+  const rest=!ape&&!leaf&&!stage&&!habitat?(1-(p.walk||0))*(1-hit):0;
+  const y=.407-.057*rest+rise+.021*Math.sin(4*t)+.034*Math.abs(step)-hit*.072;
   m.group(0,y,-.039,.102*step,()=>simianChest(m,p,c,leaf?pearl:ape?fur:skin,ape),1,.174+.21*hit);
   if(!ape)simianTail(m,p,leaf,y,c,fur);
   for(const d of sides){
-    const foot=[d*(ape?.221:.182),.05+.054*Math.max(0,d*step),-.061-.088*d*step];
-    const knee=[d*(ape?.232:.203),y-.173,.011];
+    const foot=[d*(ape?.221:.182)+.055*d*rest,.05+.054*Math.max(0,d*step),-.061-.088*d*step+.085*rest];
+    const knee=[d*(ape?.232:.203)+.066*d*rest,y-.173,.011+.038*rest];
     m.curve([[d*.113,y-.094,-.179,.103,c],[d*.181,y-.13,-.119,.129,fur],
       [...knee,.104,c],[foot[0],foot[1]+.044,foot[2]-.051,.061,c],[...foot,.036,paw]],10);
     m.group(...foot,d*.203,()=>grasp(m,d,paw),.883);
     const carry=pick&&!ape&&d===(habitat?-1:1);
     const pose=carry?(stage==='young'?.133:stage==='elder'?(habitat?.247:.359):.212)+.027*Math.sin(5*t):ape&&d>0?(stage==='elder'?.367:.191):.064;
     const hand=[d*((ape&&stage==='elder'?.453:ape?.394:carry?.289:leaf?.223:stage==='feral'?.313:.171)+.069*hit),pose+.061*Math.max(0,-d*step)+(carry?.133:.216)*hit,
-        .208+.076*step*d+.32*hit+(carry?.079:0)];
+        .208+.076*step*d+.32*hit+(carry?.079:0)+.057*rest];
     const elbow=[d*(ape?.39:carry?.311:.247),y-.073+.07*hit,.088+.071*hit];
     forearm(m,d,[d*.179,y+.124,.014],elbow,hand,(ape?.109:leaf?.058:.072)*(.839+.161*mane),c,fur);
     if(ape)ruff(m,elbow[0],elbow[1]+.013,elbow[2],d*1.112,.111,.114,.188,c,fur,6);
@@ -214,5 +237,5 @@ export function monkey(m,p){
       ruff(m,.179*d,-.09,.077,d*.973,.109,.132,.239,c,fur,6);
     if(habitat==='russet'||habitat==='local')for(const d of sides)
       ruff(m,d*.173,-.021,.142,d*.67,.161,.064,.152*mane,c,fur,4);
-  },ape?1.087:leaf?.918:1.021,.039+.135*hit,-.051*step);
+  },ape?1.087:leaf?.918:1.084,-.024+.165*hit-.103*rest,-.051*step);
 }

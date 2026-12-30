@@ -1,4 +1,5 @@
 import {wreck} from './fieldCrowns.js';
+import {mix} from '../../preview-3d/carpentry.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {seaArms} from './saltwater.js';
 import {finsOfTheDeep} from './reefcourt.js';
@@ -22,6 +23,13 @@ function headdress(m,p,artist,emperor){
       [.017,.311,.277,gold],[.032,.314,.274,0x522572],[.113,.227,.209,0x613987],[.172,0,0]],16,true);
     m.block(0,.15,-.017,.642,.051,.519,0x542561,.019);
     m.block(0,.172,-.017,.667,.018,.542,gold,.009);
+    m.block(0,.183,-.017,.623,.009,.495,0x39214f,.004);
+    for(const d of sides){
+      m.sweep([[.286*d,.193,.206,.006,gold],[.204*d,.193,.176,.009,brass],
+        [.152*d,.193,.112,.017,gold],[.19*d,.193,.014,.011,gold],[.257*d,.193,.024,.005,gleam]],6);
+      m.sweep([[.296*d,.191,-.231,.005,gold],[.212*d,.191,-.171,.021,brass],
+        [.108*d,.191,-.201,.008,gold],[.031*d,.191,-.144,.007,gleam]],6);
+    }
     for(let i=0;i<8;i++){
       const a=(i+.5)*.7854;
       const x=.328*Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),.588);
@@ -46,31 +54,54 @@ function headdress(m,p,artist,emperor){
 function disc(m,path,i,side,emperor,c,k){
   const a=path[i-1],b=path[i+1],[x,y,z,r]=path[i];
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
-  const nx=side,ny=i<4?-1.32:-.33,nz=i<4?.265:1.61;
+  // Follow the outer face around the entire spiral, even after the
+  // tip turns back towards the ground. Twin rows straddle the seam.
+  const nx=side*.526*Math.hypot(dy,dz),ny=-dz,nz=dy;
   const t=(dx*nx+dy*ny+dz*nz)/(dx*dx+dy*dy+dz*dz||1);
   const u=nx-dx*t,v=ny-dy*t,w=nz-dz*t,len=Math.hypot(u,v,w)||1;
-  const arm=r*.85/len,rim=emperor?0xde95b9:shade(k,1.14);
+  const arm=r*.883/len,rim=emperor?0xffcca6:mix(k,cream,.657);
   const h=shade(c,.56);
   m.group(x+u*arm,y+v*arm,z+w*arm,Math.atan2(u,w),()=>{
-    m.lathe(m.coarse?[[0,.69,.64,k],[.64,1,1,rim],[.71,.6,.61,h],[.68,0,0,h]]:
-      [[0,.64,.61,k],[.39,.84,.8,k],[.66,1,.96,rim],[.76,.87,.85,rim],
-        [.74,.59,.56,shade(k,.81)],[.5,.43,.4,h],[.45,0,0,h]],m.coarse?6:8,true);
-  },r*(i>4?.443:.383),Math.acos(Math.min(1,Math.max(-1,v/len))));
+    if(m.coarse)m.lathe([[0,.69,.64,k],[.64,1,1,rim],[.71,.6,.61,h],[.68,0,0,h]],6,true);
+    else sculpture(m,'sucker/'+Number(emperor)+'/'+c+'/'+k,q=>{
+      q.lathe([[0,.64,.61,k],[.54,1,.96,rim],[.76,.87,.85,rim],
+        [.74,.59,.56,shade(k,.81)],[.5,.43,.4,h],[.45,0,0,h]],7,true);
+    });
+  },r*(i>4?.471:.426),Math.acos(Math.min(1,Math.max(-1,v/len))));
 }
 // Pale skin runs under the rows of suckers. Use the normals in the arm's
 // own frame so it follows the curl, independent of the camera and facing.
 function armSkin(m,path,sides,colour){
+  // A band of light pigment folds around the arm. Keep the band in
+  // local space so it cannot swim when the whole body rolls or attacks.
   const start=m.count;
-  m.curve(path,sides);
-  if(m.coarse)return;
-  const a=m.mat,data=m.data,light=m.paint?.(colour)?.mid??colour;
+  // The spiral already has a knot every 43 degrees. Use those
+  // directly and reserve the extra spline samples for the thick elbow.
+  if(m.coarse||path.length<11)m.curve(path,sides);
+  else{
+    const fine=[path[0]];
+    for(let j=1;j<path.length;j++){
+      if(j<=9){
+        const a=path[j-2]||path[0],b=path[j-1],c=path[j],d=path[j+1];
+        const mid=t=>(9*(b[t]+c[t])-a[t]-d[t])/16;
+        fine.push([mid(0),mid(1),mid(2),mid(3),b[4]]);
+      }
+      fine.push(path[j]);
+    }
+    m.sweep(fine,sides,true);
+  }
+  if(m.coarse===2)return;
+  const a=m.mat,data=m.data;
+  const dye=mix(colour,0xffcea5,.469),light=m.paint?.(dye)?.mid??dye;
   const r=(light>>16)/255,g=(light>>8&255)/255,b=(light&255)/255;
   const inv=1/(a[3]*a[3]+a[4]*a[4]+a[5]*a[5]||1);
-  const x=-a[3]*inv,y=-a[4]*inv,z=-a[5]*inv;
   for(let i=start*9;i<m.count*9;i+=9){
-    const down=data[i+3]*x+data[i+4]*y+data[i+5]*z;
-    if(down<.204)continue;
-    const t=Math.min(.72,(down-.204)*.96);
+    const x=data[i+3],y=data[i+4],z=data[i+5];
+    const down=(-a[3]*x-a[4]*y-a[5]*z)*inv;
+    const out=(a[6]*x+a[7]*y+a[8]*z)*inv;
+    const v=down+.764*out;
+    if(v<.412)continue;
+    const t=Math.min(.843,(v-.412)*1.41);
     data[i+6]+=(r-data[i+6])*t;
     data[i+7]+=(g-data[i+7])*t;
     data[i+8]+=(b-data[i+8])*t;
@@ -110,28 +141,47 @@ function arm(m,p,j,y,artist,emperor){
   const to=(artist?.553:emperor?.49:.521)+(p.form?.lair?.046:0)+.261*pull,base=.166-y+.157,end=base+lift;
   m.group(.134*Math.sin(a),y-.157,.134*Math.cos(a),a,()=>{
     const curl=chip=>{
-      const col=artist?pigment[j]:shade(c,1.154);
+      const col=artist?pigment[j]:emperor?0xc366ad:mix(c,k,.711);
       const liftArm=p.form?.lair?(artist&&!tool&&!lash&&j%3!==0?.298:emperor&&j%2?.138:0):
         lash||tool?0:artist?(j===2||j===5?.164:.487):
         emperor?(j===1||j===6?.407:.07):j===2||j===5?.294:.031;
-      const path=[[0,.061,0,.134,shade(c,.79)],[.012*sign,-.063,.117,.121,shade(c,.934)],[.041*sign,base,.239,.097,c],
-        [.088*sign,base+.019+lift*.519,chip?.26:to-.099,chip?.058:.079,c]];
+      const path=[[0,.061,0,.134,shade(c,.79)],[.012*sign,-.063,.117,.121,shade(c,.934)],
+        [.041*sign,base+.03,.239,.099,c],
+        [.068*sign,base+.002+lift*.34,chip?.26:to-.171,chip?.058:.091,c]];
       if(!chip){
-        path.push([.119*sign,end+.124+liftArm*.47,to,.067,c],[.076*sign,end+.242+liftArm,to-.013,.052,col],
-          [-.017*sign,end+.208+liftArm,to-.073,.035,col],[-.031*sign,end+.135+liftArm,to-.079,.02,col],
-          [.021*sign,end+.128+liftArm,to-.051,.004,col]);
+        // A substantial elbow gives way to a much finer spiral. Rotate
+        // each whorl outwards so those on the two flanks are visible.
+        const outer=j===2||j===5;
+        const coil=(.109+.013*wave+.021*(j%2)+.022*Number(outer))*(lash?1-.33*drive:1);
+        const drift=.03*Math.sin(3.61*t+j*.9);
+        const high=end+.178+liftArm;
+        const side=sign*(outer?.236:j%3?.856:.513),reach=Math.sqrt(1-side*side);
+        const arc=to+.092*Number(outer);
+        const x=(outer?.059:.151)*sign+drift;
+        path.push([.092*sign,end+.013,to-.067,.083,c],
+          [.127*sign,end+.067,to+.032,.076,c],
+          [.132*sign,end+.121+liftArm*.236,to+.051+.028*Number(outer),.07,c],
+          [x-.033*sign*(.244+liftArm),high-.022-liftArm*.28,arc+.033-.093*liftArm,.06,mix(c,col,.298)],
+          [x,high,arc+.018,.052,mix(c,col,.47)]);
+        for(let i=1;i<=8;i++){
+          const f=i/8,theta=f*5.974,R=coil*(1-.668*f);
+          const shift=coil-R*Math.cos(theta);
+          path.push([x-shift*side,high+R*Math.sin(theta),
+            arc+.018-shift*reach,.051*(1-f)+.004,col]);
+        }
         if(liftArm>.381){
           // Long mantle arms narrow into a whorl behind the head. The
           // artist carries the paint into the stroke, the emperor coils in.
           for(let i=4;i<path.length;i++){
-            path[i][0]+=sign*(i-4)*(artist?.019:.039);
+            path[i][0]+=sign*Math.min(i-4,3)*(artist?.019:.039);
             path[i][2]+=artist?.086:-.019;
           }
         }
         if(artist){
-          bead(m,path[5][0],end+.243+liftArm,path[5][2],.048,col);
+          const [px,py,pz]=path[9];
+          bead(m,px,py,pz,.043,col);
           if(liftArm){
-            const [x,h,z]=path[5];
+            const [x,h,z]=path[9];
             m.curve([[x,h,z,.013,col],[x+.051*sign,h+.054,z+.069,.027,col],[x+.086*sign,h+.096,z+.082,.004,col]],7);
             bead(m,x+.111*sign,h+.122,z+.087,.023,col);
           }
@@ -140,9 +190,9 @@ function arm(m,p,j,y,artist,emperor){
       }
       armSkin(m,path,10,k);
       if(chip)return;
-      for(let i=m.coarse===2?3:2;i<(m.coarse?6:7);i++){
+      for(let i=m.coarse===2?5:3;i<(m.coarse?8:10);i++){
         disc(m,path,i,-sign,emperor,c,k);
-        if(!m.coarse&&i<6)disc(m,path,i,sign,emperor,c,k);
+        if(!m.coarse&&i<7)disc(m,path,i,sign,emperor,c,k);
       }
     };
     if(lash)joint(m,p,1,-.059,end+.112,to,.121,curl);
@@ -234,6 +284,19 @@ export function tentacles(m,p) {
       }
       if(!chip)q.group(0,.286,-.019,0,()=>headdress(q,p,artist,emperor));
       if(!q.coarse)mantleSpots(q,mantle,c,k);
+      // Ridged brow and breathing folds sweep into the crown.
+      for(const d of sides){
+        q.curve([[.074*d,.092,.289,.009,k],[.182*d,.131,.256,.026,mix(c,k,.489)],
+          [.269*d,.135,.189,.019,c],[.305*d,.117,.086,.004,c]],7);
+        for(let j=0;j<3;j++){
+          const v=j/2;
+          const A=(1.095+.696*j)*d;
+          q.group(0,0,0,A,()=>{
+            q.curve([[0,-.13,.292,.002,c],[.018*d,-.021,.333+.027*(1-v),.019,c],
+              [.014*d,.073,.345+.012*v,.019,mix(c,k,.364)],[-.026*d,.147,.294+.032*v,.007,c]],7);
+          });
+        }
+      }
       for(const d of sides){
         gaze(q,d*.151,.033,.309,.059,1.25,ink,.421);
         blush(q,d*.214,-.036,.275,.056,.588,emperor?0xd75b9f:0xff917f);
@@ -249,6 +312,21 @@ export function tentacles(m,p) {
   for(let j=0;j<8;j++)arm(m,p,j,y,artist,emperor);
   if(emperor||artist){
     if(emperor){
+      // Two embroidered lapels straddle the well. Keep the seams under
+      // the sash and expose the broken well when its joint is lost.
+      for(const d of sides)m.group(0,0,0,.42*d,()=>{
+        const flare=(s,v)=>[d*s*(.112+.061*v),y-.147-v*(y-.246),.249+.144*v+.024*Math.cos(s*1.71)];
+        for(let j=0;j<4;j++){
+          const a=j/4,b=a+.25;
+          m.quad(flare(a,0),flare(b,0),flare(b,1),flare(a,1),j===3?0x87346c:0x48265d);
+        }
+        m.rod(...flare(.97,0),...flare(.97,1),.014,gold,6);
+        m.rod(...flare(0,1),...flare(1,1),.013,gleam,6);
+        if(!m.coarse)for(let i=0;i<3;i++){
+          const a=.45+.151*i;
+          m.rod(...flare(a,.77),...flare(a+.174,.919),.009,gold,5);
+        }
+      });
       joint(m,p,2,0,.181,.45,.137,chip=>{
       m.lathe([[.033,.115,.115,ink,.399],[.182,.092,.092,0x654284,.399],[.21,.102,.102,gold,.399],
         [.238,.102,.102,ink,.399],[.239,0,0,ink,.399]],11);

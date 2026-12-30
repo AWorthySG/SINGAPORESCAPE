@@ -132,9 +132,10 @@ export function shoulder(m,d,p){
     }
   }
 }
-export function jacketShape(m,p,rack=false){
+export function jacketShape(m,p,rack=false,trim=null){
   const start=m.count;
   piece(m,p,garment(p),()=>garmentShape(m,p,rack));
+  if(trim)trim();
   drape(m,start,rack?(p.family==='plate'?'plate':'gown'):p.family==='plate'?'mail':'hero',rack);
 }
 function garmentShape(m,p,rack){

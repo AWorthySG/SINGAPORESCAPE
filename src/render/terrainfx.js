@@ -601,6 +601,36 @@ export function blendMask(bits, v) {
   return m;
 }
 
+// A spatial path already bends at the vertices. A narrow fringe at
+// the edge keeps the painted shoulder and the 3D path on the same line.
+// Keep the variation at zero on a page boundary. Construct these masks
+// only once per edge pattern, on the same cache as the painted ground.
+function vergeMask(bits, v) {
+  const mask = new Float32Array(TILE * TILE);
+  const ripple = Array.from({ length: TILE }, (_, j) => {
+    const u = (j + .5) / TILE;
+    return .41 * wobble(u * TILE, v, 1) + .73 * Math.sin(u * Math.PI * 7);
+  });
+  const edge = d => {
+    const a = Math.min(1, Math.max(0, 1 - d / (.271 * TILE)));
+    return a * a * (3 - 2 * a);
+  };
+  for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) {
+    const l = i + .5, r = TILE - l, n = j + .5, s = TILE - n;
+    let d = TILE;
+    if (bits & 1) d = Math.min(d, n - ripple[i]);
+    if (bits & 2) d = Math.min(d, r - ripple[j]);
+    if (bits & 4) d = Math.min(d, s - ripple[i]);
+    if (bits & 8) d = Math.min(d, l - ripple[j]);
+    if (bits & 16) d = Math.min(d, Math.sqrt(r*r + n*n));
+    if (bits & 32) d = Math.min(d, Math.sqrt(r*r + s*s));
+    if (bits & 64) d = Math.min(d, Math.sqrt(l*l + s*s));
+    if (bits & 128) d = Math.min(d, Math.sqrt(l*l + n*n));
+    if (d < .33 * TILE) mask[j * TILE + i] = edge(d + (tileHash(i, j, 61 + v) - .5) * 1.735);
+  }
+  return mask;
+}
+
 // Shoreline foam sits along the soft waterline (where the water's coverage is
 // about half), in two frames a little apart that cross-fade, so it laps.
 const FOAM_AT = [0.52, 0.74];
@@ -1203,14 +1233,14 @@ export class TerrainFx {
   /** Changes whenever the bake would come out differently (low graphics, new art). */
   signature(low) { return (low ? 'L' : 'H') + this.artVersion; }
 
-  _mask(bits, v, kind, ink) {
-    const key = kind + bits + '|' + v + (ink || '');
+  _mask(bits, v, kind, ink, spatial = false) {
+    const key = (spatial ? '3' : '') + kind + bits + '|' + v + (ink || '');
     let m = this._masks.get(key);
     if (m !== undefined) return m;
     m = null;
     const cv = makeCanvas(TILE, TILE, this.factory);
     if (cv && cv.g.createImageData) {
-      const a = blendMask(bits, v);
+      const a = spatial ? vergeMask(bits, v) : blendMask(bits, v);
       const img = cv.g.createImageData(TILE, TILE);
       const rgb = ink ? parseInt(ink.slice(1), 16) : 0xffffff;
       const red = rgb >> 16, green = (rgb >> 8) & 255, blue = rgb & 255;
@@ -1386,7 +1416,12 @@ export class TerrainFx {
       for (let y = ty0; y < ty1; y++) {
         const sy = y * TILE - oy;
         const row = [];
-        for (let x = tx0; x < tx1; x++) for (const p of blendPlan(world, x, y)) row.push([x, p]);
+        for (let x = tx0; x < tx1; x++) for (const p of blendPlan(world, x, y)) {
+          // In 3D the wet bank and the water plane already meet at the
+          // shoreline. A second painted water edge runs uphill behind it.
+          if (opts.spatial && p.t === TERRAIN.WATER) continue;
+          row.push([x, p]);
+        }
         const paving = promenade?.tiles.filter((p) => p.y === y);
         if (!row.length && !paving?.length) continue;
         const layers = [...new Set(row.map(([, p]) => p.t))].sort((a, b) => BLEND_RANK[a] - BLEND_RANK[b]);
@@ -1394,6 +1429,7 @@ export class TerrainFx {
           // The pavement sits over the land, with the feathered waterline
           // still above its edge. Keep the normal blends outside the paving.
           if (t === TERRAIN.WATER && paving?.length) paintMarinaPromenade(g, promenade.points, paving, ox, oy);
+          const verge = !!opts.spatial && t !== TERRAIN.WATER;
           // Only the stretch of the row between the first and last tile that takes this ground.
           let a = W, b = 0;
           for (const [x, p] of row) if (p.t === t) { a = Math.min(a, x * TILE - ox); b = Math.max(b, x * TILE - ox + TILE); }
@@ -1401,7 +1437,7 @@ export class TerrainFx {
           mrow.g.clearRect(a, 0, sw, TILE);
           for (const [x, p] of row) {
             if (p.t !== t) continue;
-            const m = this._mask(p.bits, p.v, 'b');
+            const m = this._mask(p.bits, p.v, 'b', null, verge);
             const sx = x * TILE - ox;
             if (m) mrow.g.drawImage(m, sx, 0);
             if (t === TERRAIN.WATER && !opts.spatial) {
@@ -1442,12 +1478,12 @@ export class TerrainFx {
           // The bank relief goes onto the same strip, so it costs no extra copy.
           const sk = BANK_STRENGTH[t];
           if (sk) {
-            sg.globalAlpha = sk;
+            sg.globalAlpha = verge ? sk * .567 : sk;
             for (const [x, p] of row) {
               if (p.t !== t) continue;
               const base = world.terrainAt(x, y);
               if (!SEAM_GRASS.has(base) && !(base === TERRAIN.SAND && t === TERRAIN.WATER)) continue;
-              const relief = this._mask(p.bits, p.v, 'r');
+              const relief = this._mask(p.bits, p.v, 'r', null, verge);
               if (relief) sg.drawImage(relief, x * TILE - ox, 0);
             }
             sg.globalAlpha = 1;

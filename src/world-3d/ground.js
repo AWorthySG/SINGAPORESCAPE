@@ -2,7 +2,7 @@ import { TILE } from '../config.js';
 import { mobileBattleEnabled } from '../render/mobileBattle.js';
 import { TERRAIN } from '../data/terrain.js';
 import { GroundCover } from './groundCover.js';
-import { bank } from './bank.js';
+import { bank, shoreline } from './bank.js';
 import { TerrainFx } from '../render/terrainfx.js';
 import { drawDistrictFloors } from '../render/districtscenery.js';
 import { drawBoardwalkSurface } from '../render/boardwalk.js';
@@ -20,28 +20,48 @@ function geometry(w,x0,z0,mesh,lean) {
   mesh.reset();
   let shore=0,street=0;
   const endX=Math.min(x0+N,w.width),endZ=Math.min(z0+N,w.height),e=.0001;
+  const {stride,tiles,points}=shoreline(w,x0,z0,N,elevation);
+  const corner=[0,1,stride+1,stride],offset=[-stride,1,stride,-1];
   for (let z=z0;z<endZ;z++) for (let x=x0;x<endX;x++) {
     const u=(x-x0)/N,v=(z-z0)/N;
-    const terrain=w.terrainAt(x,z);
-    const isWater=terrain===TERRAIN.WATER && !w.boardwalkAt(x,z);
+    const index=(z-z0+1)*stride+x-x0+1,terrain=tiles[index];
+    const isWater=terrain===TERRAIN.WATER;
     const cell=1<<(((x-x0)>>2)+4*((z-z0)>>2));
     const E=(a,b)=>elevation(w,x+a,z+b)-(isWater?.044:0);
     const p=[[x,E(e,e),z],[x+1,E(1-e,e),z],[x+1,E(1-e,1-e),z+1],[x,E(e,1-e),z+1]];
+    if(points.length)for(let i=0;i<4;i++){
+      const edge=points[index+corner[i]];
+      if(edge){p[i][0]=edge.x;p[i][2]=edge.z;}
+    }
     const slope=p[3][1]-p[1][1];
     const col=slope>.1?0xe4e4f8:0xffffff;
     if(isWater) {
       shore|=cell;
       // Shared corner weights keep the shallow-water colour and foam
       // continuous across patch boundaries. Piers receive a wet edge too.
-      const land=(dx,dz)=>w.terrainAt(x+dx,z+dz)!==TERRAIN.WATER||w.boardwalkAt(x+dx,z+dz);
+      const land=(dx,dz)=>tiles[index+dx+stride*dz]!==TERRAIN.WATER;
       const north=land(0,-1),west=land(-1,0),south=land(0,1),east=land(1,0);
-      const bank=[north||west||land(-1,-1),north||east||land(1,-1),
+      const dry=[north||west||land(-1,-1),north||east||land(1,-1),
         south||east||land(1,1),south||west||land(-1,1)];
-      const point=i=>mesh.vertex(...p[i],u+(i===1||i===2?1/N:0),v+(i>=2?1/N:0),1+Number(bank[i]),col);
-      if(bank.every(Boolean)){
+      const point=i=>mesh.vertex(...p[i],u+(i===1||i===2?1/N:0),v+(i>=2?1/N:0),1+Number(dry[i]),col);
+      const banks=Number(north)+Number(east)+Number(south)+Number(west);
+      const corners=Number(dry[0])+Number(dry[1])+Number(dry[2])+Number(dry[3]);
+      if(banks>1||corners>=3||(!banks&&corners===2)){
+        // Interpolate away from the bank, including in little channels
+        // with land on both sides. A diagonal across three shallow corners
+        // would otherwise fill a whole triangle with shoreline foam.
+        const y=E(.5,.5);
+        const centre=()=>mesh.vertex(x+.5,y,z+.5,u+.5/N,v+.5/N,banks?1.451:1.237,col);
         for(let i=0;i<4;i++){
-          point(i);point((i+1)%4);
-          mesh.vertex(x+.5,E(.5,.5),z+.5,u+.5/N,v+.5/N,1.382,col);
+          const j=(i+1)%4;
+          point(i);
+          if(dry[i]&&dry[j]&&tiles[index+offset[i]]===TERRAIN.WATER){
+            // Both banks see the same midpoint on this wet edge.
+            const mid=()=>mesh.vertex((p[i][0]+p[j][0])*.5,(p[i][1]+p[j][1])*.5,(p[i][2]+p[j][2])*.5,
+              u+(i===1?1:i===3?0:.5)/N,v+(i===0?0:i===2?1:.5)/N,1.53,col);
+            mid();centre();mid();
+          }
+          point(j);centre();
         }
       }else{
         point(0);point(1);point(2);point(0);point(2);point(3);
@@ -59,17 +79,24 @@ function geometry(w,x0,z0,mesh,lean) {
     if(surface)street|=cell;
     else if(terrain===TERRAIN.SAND)surface=-4;
     else if(terrain===TERRAIN.GRASS||terrain===TERRAIN.DARKGRASS)surface=-5;
-    texturedFace(mesh,...p,u,v,u+1/N,v+1/N,col,col,surface);
+    // A one-pixel gutter at a natural water edge keeps the adjacent
+    // water colour out of the dry sand when the page is filtered.
+    if((surface===-4||surface===-5)&&points.length){
+      const gutter=k=>tiles[index+k]===TERRAIN.WATER?1/span:0;
+      texturedFace(mesh,...p,u+gutter(-1),v+gutter(-stride),u+1/N-gutter(1),v+1/N-gutter(stride),col,col,surface);
+    }else texturedFace(mesh,...p,u,v,u+1/N,v+1/N,col,col,surface);
     for (let i=0;i<4;i++) {
-      const a=p[i],b=p[(i+1)%4],dx=b[0]-a[0],dz=b[2]-a[2];
-      const nx=x+dz,nz=z-dx;
-      const water=w.terrainAt(nx,nz)===TERRAIN.WATER && !w.boardwalkAt(nx,nz);
-      const other=(q,s)=>water?-.056:elevation(w,q[0]+e*(dz+s*dx),q[2]+e*(-dx+s*dz));
-      const left=other(a,1),right=other(b,-1);
+      const j=(i+1)%4,a=p[i],b=p[j];
+      const dx=i===0?1:i===2?-1:0,dz=i===1?1:i===3?-1:0;
+      const water=tiles[index+offset[i]]===TERRAIN.WATER;
+      // Read the actual neighbour on the map. The visible corner may
+      // have shifted towards a dry tile or towards the sea.
+      const other=(k,s)=>water?-.056:elevation(w,x+Number(k===1||k===2)+e*(dz+s*dx),z+Number(k>=2)+e*(-dx+s*dz));
+      const left=other(i,1),right=other(j,-1);
       if (a[1]<=left+.001 && b[1]<=right+.001) continue;
       const shade=water?0xd5b581:0xc99972;
       if(water&&(surface===-4||surface===-5)&&a[1]===0&&b[1]===0){
-        bank(mesh,a,b,u,v,N,surface===-4,lean);
+        bank(mesh,a,b,u,v,N,surface===-4,lean,dx,dz,points[index+corner[i]],points[index+corner[j]]);
       }
       texturedFace(mesh,a,b,[b[0],Math.min(b[1],right),b[2]],[a[0],Math.min(a[1],left),a[2]],
         u+.004,v+.004,u+.056,v+.056,shade,0x865a56);

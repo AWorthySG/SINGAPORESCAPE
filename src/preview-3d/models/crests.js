@@ -100,42 +100,57 @@ export function headband(m,id) {
 // satin follows the roll instead of being painted onto the crown.
 export function enchanted(m,witch,main,dark) {
   const d=witch?-1:1;
+  // Roll up one side, keep the front edge clear of the smile, and
+  // carry the same curve around the lining seen from below.
   const brim=(i,j)=>{
-    const a=i*Math.PI/18;
-    const [w,z,y]=[[.308,.297,-.033],[.536,.484,-.021],[.557,.491,-.005],
-      [.549,.486,.009],[.501,.462,.019],[.32,.319,.056]][j];
-    const outside=j&&j<5?1:.15;
-    return [w*Math.sin(a),y+outside*((witch?.102:.074)*Math.max(0,Math.sin(a)*d)**4+
-      .034*Math.sin(a*2+.29)-.031*Math.cos(a)),z*Math.cos(a)];
+    const a=i*Math.PI/18,p=Math.sin(a),q=Math.cos(a),crown=j===0||j===5;
+    const wide=witch?.66:.605;
+    const [w,z,y]=[[.308,.297,-.033],[wide-.021,.526,-.031],[wide,.537,-.011],
+      [wide-.01,.537,.012],[wide-.071,.496,.021],[.32,.319,.056]][j];
+    const raised=Math.max(0,-p*d);
+    const curl=(witch?.147:.08)*raised**4+.045*Math.sin(a*2+.41)-.061*q+.023*p*d;
+    return [w*p,y+(crown?.129:1)*curl,z*q];
   };
+  const facing=witch?0xb94fb0:0x447eed;
   for(let i=-18;i<18;i++)for(let j=0;j<5;j++)
-    m.quad(brim(i,j),brim(i+1,j),brim(i+1,j+1),brim(i,j+1),[dark,brass,gold,dark,main][j]);
-  m.lathe([[.022,.368,.346,dark],[.047,.372,.349,brass],[.058,.369,.344,gold],
-    [.108,.348,.322,gleam],[.12,.343,.319,dark],[.142,.325,.309,main],
-    [.248,.251,.232,main,-.013,0,.021*d],[.349,.176,.165,main,-.018,0,.089*d],
-    [.407,.101,.11,main,-.026,0,.144*d],[.423,.042,.051,main,-.026,0,.207*d],
-    [.427,0,0,main,-.026,0,.209*d]],24,true);
-  m.curve([[.094*d,.291,-.036,.115,main],[.21*d,.345,-.029,.089,main],
-    [.338*d,.292,-.01,.061,main],[.424*d,.18,.038,.031,dark],[.449*d,.131,.077,.012]],12);
-  if(!m.coarse){
-    // Uneven pleats radiate away from the hat band. Separate the rim
-    // from the cone so a tilted hat still has a thin, flexible edge.
-    surface(m,finish.cloth,()=>{
-      const crown=(u,v)=>{
-        const a=u*2*Math.PI;
-        const fold=.017*(Math.cos(7*a-v*1.93)+.35*Math.sin(13*a+v*1.44));
-        const gather=Math.sin((.052+v*.921)*Math.PI);
-        const r=(fold+.014)*gather;
-        return [(.349-.218*v+r)*Math.sin(a)+.122*d*v*v,.12+.261*v+.137*fold,
-          (.323-.193*v+r)*Math.cos(a)-.024*v];
-      };
-      sheet(m,crown,48,7,(u,v)=>tint(main,.905+.099*Math.sin(u*44-v*1.93)));
-      for(const offset of [.06,.418,.635,.884]){
-        const seam=t=>crown(offset+d*t*.037,t);
-        piping(m,seam,10,.0046,dark,5);
-        for(let j=0;j<5;j++)m.rod(...seam(j*.168+.04),...seam(j*.168+.13),.0052,0xb69872,5);
+    m.quad(brim(i,j),brim(i+1,j),brim(i+1,j+1),brim(i,j+1),[dark,brass,gold,dark,facing][j]);
+  m.lathe([[-.017,.368,.346,dark],[.047,.372,.349,brass],[.058,.369,.344,gold],
+    [.108,.348,.322,gleam],[.12,.343,.319,dark]],24,true);
+  // Tailor a crooked crown in sections. The local X axis turns towards
+  // the brim beyond the fold, so the tip actually curls back down.
+  const bend=witch?.064:0;
+  const ring=[
+    // centre, height, depth, radii, inclination
+    [0,.113,0,.352,.327,0],[0,.163,-.006,.336,.312,.043],
+    [.012,.195,-.009,.321,.283,.057],[.03,.245,-.017,.278,.237,.137],
+    [.066,.313,-.021,.212,.198,.302],[.112,.354,-.023,.168,.154,.503],
+    [.183,.386,-.026,.124,.123,.985],[.255,.393,-.024,.093,.097,1.561],
+    [.331,.371+bend*.33,-.02,.076,.074,1.925],[.42,.31+bend,.003,.057,.053,2.431],
+    [.478,.239+bend,.033,.039,.042,2.56],[.528,.193+bend,.071,.022,.026,2.293],
+    [.553,.191+bend,.089,.003,.004,1.53]
+  ];
+  const crown=(u,t,off=0)=>{
+    const a=u*2*Math.PI;
+    const n=t*(ring.length-1),j=Math.min(ring.length-2,Math.floor(n)),s=n-j;
+    const [x,y,z,w,r,angle]=ring[j].map((v,i)=>v+s*(ring[j+1][i]-v));
+    const fold=(.063*Math.cos(7*a-3*t)+.028*Math.sin(13*a+4*t))*Math.sin(3*t);
+    const front=Math.sin(a)*(w*(1+fold)+off);
+    return [(x+Math.cos(angle)*front)*d,y-front*Math.sin(angle),
+      z+Math.cos(a)*(r*(1+fold)+off)];
+  };
+  surface(m,finish.cloth,()=>{
+    sheet(m,crown,m.coarse?24:44,ring.length-1,(u,t)=>tint(main,
+      .908+.119*Math.sin(u*44-3*t)-.124*Math.cos(t*18)),d<0);
+    const stitch=(u,t)=>crown(u+t*.054,t,.006);
+    for(const u of [.091,.39,.61,.901]){
+      piping(m,t=>stitch(u,t),12,t=>.009-.006*t,tint(dark,1.12),5);
+      if(!m.coarse)for(let j=0;j<6;j++){
+        const segment=t=>crown(u+.054*t,t,.014);
+        m.rod(...segment(j*.083+.01),...segment(j*.083+.054),.0055,0xe8be73,4);
       }
-    });
+    }
+  });
+  if(!m.coarse){
     surface(m,finish.metal,()=>{
       for(let j=0;j<12;j++){
         const a=j*2*Math.PI/12;
@@ -154,24 +169,38 @@ export function enchanted(m,witch,main,dark) {
       }
     });
   }
-  // The two shapes use different seams, following the direction of the fold.
-  m.curve([[-.218*d,.132,.236,.004,dark],[-.165*d,.202,.213,.011,dark],
-    [-.076*d,.332,.139,.01,dark],[.013*d,.383,.103,.003,dark]],5);
-  const location=witch?[-.081,.241,.237]:[.459,.153,.115];
-  m.group(...location,0,()=>{
-    badge(m,0,0,0,.134,brass,5);
-    badge(m,0,.006,.012,.116,gold,5);
-    bead(m,0,.005,.055,.027,gleam);
-  },witch?.72:1.026);
-  if(!witch) {
-    m.rod(.42,.174,.036,.458,.15,.114,.016,gold);
-    badge(m,-.123,.162,.28,.04,gold,5);
-    badge(m,.067,.221,.246,.029,gold,4);
-  }else{
-    m.rod(-.446,.144,.074,-.439,.082,.092,.011,gold,6);
-    bead(m,-.439,.079,.092,.029,gleam);
-    badge(m,.106,.182,.287,.03,gold);
-  }
+  // Fit the ornaments on the cone instead of projecting a flat mark
+  // through the brim. Both emblems are visible from above.
+  const patch=(u,t,r,n)=>{
+    m.group(...crown(u,t,.014),u*d*Math.PI*2,()=>{
+      badge(m,0,0,0,r,brass,n);
+      badge(m,0,.002,.006,r*.85,gold,n);
+    },1,-.638);
+  };
+  patch(.926,.252,witch?.081:.05,5);
+  patch(.045,.187,.036,4);
+  patch(.653,.306,.042,4);
+  const [x,y,z]=crown(0,1);
+  surface(m,finish.metal,()=>{
+    m.rod(x,y,z,x,y-.073,z,.011,brass,6);
+    bead(m,x,y,z,.029,gold);
+    m.group(x,y-.117,z,-.211*d,()=>{
+      if(witch){
+        // A beaten crescent with narrow horns and a thick outer arc.
+        const crescent=(u,v)=>{
+          const a=-2.389+u*4.778;
+          const r=.093-.054*Math.sin(Math.PI*u)*v;
+          return [-r*Math.cos(a),r*.914*Math.sin(a),.026*Math.sin(Math.PI*v)];
+        };
+        sheet(m,crescent,18,4,(_,v)=>v===.5?gleam:v===1?brass:gold,true);
+        badge(m,.041,.024,.002,.036,gold);
+      }else{
+        badge(m,0,0,0,.128,brass,5);
+        badge(m,0,.004,.009,.112,gold,5);
+        bead(m,0,.003,.052,.022,gleam);
+      }
+    },1,-.284);
+  });
   for(const s of sides) {
     const line=[];
     for(let i=0;i<12;i++)line.push(brim(s*(i+2),3));

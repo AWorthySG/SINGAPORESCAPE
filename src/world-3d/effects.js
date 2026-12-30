@@ -1,3 +1,4 @@
+import { cut } from './cuts.js';
 import { pickupFx } from '../render/combatfx.js';
 import { casket } from './items/treasure.js';
 import { canDisplayItem, replica } from './replica.js';
@@ -71,26 +72,6 @@ function shot(scene,e,t) {
       skillId:a.id,color:0xbda6ff,hitIndex});
   }
 }
-function cut(scene,e,pt,t,col) {
-  const {mesh:m}=scene;
-  const yaw=Number.isFinite(e.ang)?Math.PI/2-e.ang:scene.heroPos.yaw;
-  const w=e.type==='cleave'?Math.min(4,(e.r||72)/TILE):.616;
-  const f=Math.sin(Math.PI*t);
-  m.group(pt.x,pt.y+.522,pt.z,yaw,()=>{
-    for (let j=0;j<(e.type==='swipe'?3:1);j++) {
-      const a=(t-.547)*2.72;
-      if (e.thrust) {
-        m.frustum(0,0,.036,.109*(1-t),.011,.344*f,0xfff4bb,5);
-        continue;
-      }
-      for (let i=0;i<10;i++) {
-        const b=a-i*.142,c=b-.142,r=(.184-.015*i)*f;
-        const point=(q,y)=>[w*Math.sin(q),y+.117*j,w*Math.cos(q)];
-        m.quad(point(b,0),point(b,r),point(c,.842*r),point(c,0),i<2?0xfff6cd:col);
-      }
-    }
-  },1,.17,e.type==='swipe'?.705:-.329);
-}
 function blast(scene,pt,e,t,col) {
   const {mesh:m}=scene;
   const r=(e.r||24)/TILE;
@@ -155,7 +136,7 @@ export function effectLayer(scene) {
     // Loot spawns from true map pixels. A projectile starts at a lifted actor.
     const pt=e.type==='lootfly'?{x:e.x/TILE,z:e.y/TILE,y:elevation(game.world,e.x/TILE,e.y/TILE)}:
       ent?{...ent,y:elevation(game.world,ent.x,ent.z)}:
-      ground(scene,e.x,e.y,e.type==='classAttack'?9:e.type==='slash'?6:0);
+      ground(scene,e.x,e.y,e.type==='classAttack'?9:(e.type==='slash'||e.type==='cleave')?6:0);
     if (!Number.isFinite(pt.x+pt.z+pt.y)||!view.inFrame(view.project(pt.x,pt.z),6)) continue;
     if(!primary)cost++;
     const colour=pigment(e.color||e.colour,0xff7c32);
@@ -191,7 +172,7 @@ export function effectLayer(scene) {
         break;
       }
       case 'blast': blast(scene,pt,e,t,colour); break;
-      case 'slash': case 'cleave': case 'swipe': cut(scene,e,pt,t,colour); break;
+      case 'slash': case 'cleave': case 'swipe': cut(scene,e,pt,t,colour,ground); break;
       case 'lash': {
         const target=ground(scene,e.ex,e.ey,8);
         m.rod(pt.x,pt.y+.7,pt.z,target.x,target.y+.62,target.z,.058*f,colour,6);

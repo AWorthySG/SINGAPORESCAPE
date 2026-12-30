@@ -1,6 +1,7 @@
 import {crag} from '../creatures/masonry.js';
 import {sides,shade,pearl,dark} from '../creatures/shapes.js';
 import {vaneTip} from '../creatures/vanes.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {blossom} from '../field/details.js';
 
 // River-worn surfaces have broad curved faces with narrow patches of
@@ -70,23 +71,56 @@ export function cairn(m,p,h,c,k,mask){
   }
 }
 
-const moss=0x87a538,growth=0x54702f;
-export function mossCover(m,x,y,z,scale){
-  m.group(x,y,z,0,()=>{
-    for(let i=0;i<7;i++){
-      const a=i*.972,dx=.114*Math.sin(a),dz=.119*Math.cos(a);
-      const r=.073+.024*Math.sin(i*3.636);
-      const h=-.017+.011*Math.cos(i*3.41);
-      m.ellipsoid(dx,h,dz,r,.056,r*.852,i%2?moss:growth,8,4);
-      if(m.coarse)continue;
-      for(const d of sides){
-        const l=.081+.062*Math.cos(i*2.374+d);
-        vaneTip(m,[dx,h,dz],[dx+.049*d,h+l*.618,dz-.03],
-          [dx+.11*d,h+l,dz+.019],[.024,.017,.041],moss,growth);
+const moss=0x5c882f,growth=0x365b37;
+export function mossCover(m,x,y,z,scale,crown=false){
+  m.group(x,y,z,0,()=>surface(m,finish.foliage,()=>{
+    const n=m.coarse===2?9:m.coarse?12:19;
+    const row=i=>{
+      const q=i*2*Math.PI/n,dx=Math.sin(q),dz=Math.cos(q);
+      const r=.184+.026*Math.cos(3*q+.291)+.018*Math.cos(7*q);
+      const over=.065+.073*Math.cos(q*5.1)**4;
+      return [[dx*r*.57,.046+.022*Math.sin(3*q),dz*r*.49],
+        [dx*r*.921,-.005+.039*Math.sin(q*4),dz*r*.84],
+        [dx*r,-over,dz*r*.973]];
+    };
+    let last=row(0);
+    for(let i=1;i<=n;i++){
+      const p=row(i%n),leaf=i%2?moss:0x517827;
+      m.tri([0,.074,0],p[0],last[0],i%3?0x82a835:leaf);
+      m.quad(p[0],last[0],last[1],p[1],leaf);
+      m.quad(p[1],last[1],last[2],p[2],i%2?0x406335:growth);
+      if(!(i%2)){
+        const [dx,h,dz]=p[1],tip=[dx*1.292,h+.007+.061*Math.cos(i)**2,dz*1.312];
+        const crease=[dx*1.038,h+.034,dz*1.067];
+        const left=[dx-dz*.223,h+.018,dz+dx*.223];
+        m.tri(p[0],p[1],crease,0x337345);
+        m.tri(crease,p[1],tip,0x56942a);
+        m.tri(p[0],crease,left,0x6aa735);
+        m.tri(left,crease,tip,0x8ab932);
+      }
+      last=p;
+    }
+    if(!m.coarse)for(let i=0;i<5;i++){
+      const a=.76+1.41*i,dx=.111*Math.sin(a),dz=.097*Math.cos(a);
+      const u=Math.sin(a+.672),v=Math.cos(a+.672);
+      // Leaves hang down past the edge of the shoulder like a fern.
+      const start=[dx,.019,dz],end=[dx+.121*u,-.178-.094*u*u,dz+.123*v];
+      m.sweep([[...start,.008,growth],[dx+.094*u,.047,dz+.072*v,.01,moss],
+        [dx+.114*u,-.082,dz+.116*v,.008,growth],[...end,.003,growth]],4,true);
+      for(let k=0;k<4;k++){
+        const e=k%2?1:-1;
+        const A=[dx+.111*u,-.013-k*.041,dz+.114*v];
+        const B=[A[0]+u*.036,A[1]-.027,A[2]+v*.036];
+        const C=[A[0]+v*.061*e+u*.025,A[1]-.051,A[2]-u*.061*e+v*.034];
+        m.tri(A,B,C,k<2?moss:growth);
+        m.tri(A,C,[A[0]-.011*u,A[1]-.044,A[2]-.011*v],0x387329);
       }
     }
-    blossom(m,.057,.053,.061,.081,0xffca36);
-  },scale);
+    if(crown||m.coarse!==2){
+      if(crown||!m.coarse)blossom(m,-.061,.074,.053,crown?.081:.059,0xffb41e,0xc36016,6);
+      else m.tri([-.121,.039,0],[-.069,.121,.041],[-.011,.061,.083],0xffbb16);
+    }
+  }),scale);
 }
 
 // Width of reach, guard height, advance, knuckle size and step.

@@ -5,11 +5,11 @@ const black=0x102131,satin=0x40566d,bright=0xcce1e9,beam=0xfff5cd;
 
 // A swept reflector, polished outer lip and recessed projector. The lower
 // light guide follows the same outline from the grille around both wings.
-function optic(m,d,bus){
+function optic(m,d){
   const ring=(a,r,depth)=>{
     const u=Math.sin(a)*r,v=Math.cos(a)*r;
     const x=.417+.153*u;
-    const y=.418+(bus?.072:.064)*v*(1-.251*u)+(bus?.012:.042)*u;
+    const y=.418+.064*v*(1-.251*u)+.042*u;
     const z=.051-.051*Math.max(0,u)*u+depth;
     return [x*d,y,z];
   };
@@ -24,7 +24,7 @@ function optic(m,d,bus){
     rim(.713,-.018,.002,-.023,satin,black);
   });
   for(let j=0;j<2;j++){
-    const x=d*(.364+.107*j),y=.418+(j-.5)*(bus?.01:.029);
+    const x=d*(.364+.107*j),y=.418+(j-.5)*.029;
     m.group(x,y,.036,-d*.069,()=>{
       const r=j?.036:.044;
       surface(m,finish.metal,()=>{
@@ -42,10 +42,48 @@ function optic(m,d,bus){
   surface(m,illuminated.strip,()=>piping(m,t=>ring(1.577+2.528*t,.887,.014),11,
     t=>.004+.004*Math.sin(t*Math.PI),0xd4fcff));
 }
+// A bus has a deep upright nose with twin light towers instead of
+// the car's low bonnet. Leave the working indicators on the outside.
+function coachFace(m,end){
+  m.group(0,0,end,0,()=>{
+    surface(m,finish.matte,()=>{
+      m.block(0,.413,.002,.914,.189,.056,black,.026);
+      for(let i=0;i<4;i++){
+        const y=.353+i*.033;
+        m.box(0,y,.034,.558+i*.022,.009,.012,satin);
+      }
+    });
+    for(const d of [-1,1]){
+      m.group(d*.416,.407,.013,d*.18,()=>{
+        m.block(0,0,0,.187,.243,.061,black,.027);
+        for(const i of [-1,1]){
+          const y=i*.049;
+          surface(m,finish.metal,()=>m.rod(.011*d,y,.031,.011*d,y,.044,.046,bright,10));
+          surface(m,illuminated.lamp,()=>m.rod(.011*d,y,.044,.011*d,y,.052,.033,
+            i>0?beam:0x9cccdb,9));
+        }
+        surface(m,illuminated.strip,()=>{
+          m.sweep([[.068*d,.084,.033,.011,beam],[-.037*d,.091,.034,.011,bright],
+            [-.058*d,.069,.041,.012,beam],[-.062*d,-.066,.041,.01,beam]],5);
+        });
+      });
+      m.sweep([[0,.524,.013,.012,bright],[d*.437,.554,-.001,.012,bright],
+        [d*.581,.587,-.136,.004,satin]],5);
+      m.block(.347*d,.247,.021,.127,.041,.031,bright,.011);
+    }
+    surface(m,finish.metal,()=>{
+      m.rod(0,.437,.035,0,.437,.047,.051,bright,12);
+      m.rod(0,.437,.047,0,.437,.054,.041,0x227950,12);
+      for(const d of [-1,1])m.rod(0,.461,.058,.022*d,.417,.058,.007,beam,4);
+    });
+  });
+}
+
 export function fascia(m,bus,z){
+  if(bus)return coachFace(m,z);
   m.group(0,0,z,0,()=>{
     for(const d of [-1,1]){
-      optic(m,d,bus);
+      optic(m,d);
       m.sweep([[d*.028,.49,.004,.01,satin],[d*.187,.475,.011,.012,bright],
         [d*.323,.472,.021,.011,bright],[d*.461,.501,.008,.004,satin]],6,true);
       surface(m,finish.matte,()=>{

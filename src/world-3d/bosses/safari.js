@@ -1,3 +1,4 @@
+import {tuft} from '../creatures/tufts.js';
 import {whiskers} from './maneForms.js';
 import {contour,marking} from '../creatures/contour.js';
 import {predatorFace} from '../creatures/masks.js';
@@ -124,6 +125,14 @@ function tiger(m,p){
   m.group(sway,high+.252-.043*p.prep,.182+lean,.096*p.step+.044*p.beat+.097*p.drive+.212*(1-p.drive),()=>{
     whiskers(m,p);
     predatorFace(m,p,p.c,stripe,p.k,{boss:true,stripes:true});
+    for(const d of sides){
+      for(let j=0;j<(m.coarse===2?2:4);j++){
+        tuft(m,.143*d,.024-.039*j,.068,.063*d,-.057,-.041+j*.009,.036,
+          j===2?stripe:shadow,j===1?stripe:velvet,[d,0,.684],.573);
+        if(!m.coarse)tuft(m,.092*d,-.017-.033*j,-.068,.059*d,-.084,
+          -.061,.049,j%2?stripe:p.c,j%2?stripe:velvet,[d,0,-.714],.679);
+      }
+    }
   },1.546,.127*p.prep-.061*p.drive-.098,.041*p.step-.067*(1-p.drive));
 }
 

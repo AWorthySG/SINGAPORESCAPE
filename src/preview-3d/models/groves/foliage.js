@@ -4,6 +4,7 @@ import { blade, whorl, leaflet } from '../../botany.js';
 import { mix } from '../../carpentry.js';
 import { finish as F,surface } from '../../surfaces.js';
 import {spray} from './newGrowth.js';
+import {boughTips} from './boughTips.js';
 
 export const tau=2*Math.PI;
 export const polar=(a,r,y)=>[Math.sin(a)*r,y,Math.cos(a)*r];
@@ -144,15 +145,15 @@ export function crown(m,p,r,h,seed,lod=false){
 }
 
 const sun=[0x29532b,0x68931a,0xbacf19,0xf8dc24,0xfff57c];
-function flush(m,t,r,h,seed,top,lod){
+function flush(m,t,r,h,seed,top){
   const {p,id,shape}=t,small=id==='tree',mangrove=shape==='stilts';
-  const n=lod?top?6:3:top?14:small||mangrove?11:9;
+  const n=top?12:small||mangrove?9:7;
   surface(m,F.foliage,()=>{
     for(let j=0;j<n;j++){
       const a=top?j*tau/n:((j-(n-1)*.5)*3.748/n)+.234*Math.cos(seed+3*j);
       const u=.5+.5*Math.sin(seed*1.991+2.385*j);
       const q=.5+.5*Math.cos(j*4.169+seed);
-      const v=(lod?j%2:j%3===0?0:j%3===1?.56:.94);
+      const v=j%3===0?0:j%3===1?.56:.94;
       const where=polar(a,r*(.843-.319*v*v+.07*q),h*(-.176+v*.966+.119*(q-.5)));
       const elevated=small&&(v>.4||top)&&u>.338;
       const c=elevated?sun:v>.7?[p[1],p[2],p[3],p[3],p[4]]:v>.4?p:[p[0],p[0],p[1],p[2],p[3]];
@@ -161,10 +162,10 @@ function flush(m,t,r,h,seed,top,lod){
       m.tri([0,.158*h,0],[x+edge[0],y,z+edge[2]],[x-edge[0],y,z-edge[2]],c[1]);
       m.group(...where,a+.419*u-.196,()=>{
         const len=r*(.359+.163*u);
-        if(!lod&&(j%2===0||v>.7)){
+        if(j%2===0||v>.7){
           spray(m,c,len*(mangrove?.967:1.091),seed+j);
-        }else if(small||mangrove||lod){
-          whorl(m,c,len*(lod?1.066:1.118),lod?4:small?7:5,-.178,seed+j,lod?2:3);
+        }else if(small||mangrove){
+          whorl(m,c,len*1.118,small?7:5,-.178,seed+j,3);
         }else{
           for(let k=-1;k<=1;k++){
             m.group(0,0,-.042,k*.729,()=>{
@@ -173,7 +174,7 @@ function flush(m,t,r,h,seed,top,lod){
             });
           }
         }
-      },1,(lod?1.421:1.118)-.841*v+.233*Math.sin(a*3),.619*(u-.5));
+      },1,1.118-.841*v+.233*Math.sin(a*3),.619*(u-.5));
     }
   });
 }
@@ -181,22 +182,26 @@ function flush(m,t,r,h,seed,top,lod){
 export function foliage(m,t,i,r,h,lod,top=false){
   const {p,spin,shape}=t,seed=i*1.78+spin;
   const broad=shape==='rosette'||shape==='paper'||t.id==='port_mangrove';
+  // The interior stays in cool shade. Individual shoots make the outside
+  // silhouette, even on the smallest cached version.
+  boughTips(m,t,r,h,seed,top,lod,broad);
   if(broad){
-    crown(m,p,r*.786,h*.773,seed,lod);
+    crown(m,p,r*.616,h*.637,seed,lod);
     m.group(0,h*.219,0,seed,()=>frill(m,p,r*1.16,lod?7:12,-.524,spin,!lod));
     if(!lod)m.group(0,h*.564,0,seed+.217,()=>frill(m,[p[0],p[2],p[3],p[3],p[4]],r*.928,8,-.16,spin,true));
   }else{
-    crown(m,p,r*(lod?.921:.704),h*(lod?.949:.737),seed,lod);
-    if(!lod)for(let j=0;j<(top?7:5);j++){
-      const a=top?j*tau/7:((j-2)*.769)+.238*Math.sin(seed*3+j);
-      const high=Math.sin(j*2.587+seed*3.14);
-      const where=polar(a,r*(.54-.076*high),h*(.136+.359*high));
-      const lr=r*(.292+.088*Math.cos(seed+j));
-      m.group(...where,a,()=>crown(m,p,lr,h*(.376+.095*high),seed*.74+j,true));
+    const shade=[p[0],p[0],mix(p[1],p[2],.416),p[2],p[3]];
+    crown(m,shade,r*(lod?.683:.65),h*(lod?.634:.61),seed,lod);
+    if(!lod)flush(m,t,r,h,seed,top);
+    else if(!top){
+      // Thin splays across the face of each fork cover gaps between
+      // the underside shoots and the crown at the normal camera angle.
+      for(let j=-1;j<=1;j++)m.group(...polar(j*.923,r*.552,h*.231),j*.964+.12*Math.sin(seed),()=>{
+        whorl(m,p,r*.471,3,-.504,seed+j,2);
+      });
     }
-    flush(m,t,r,h,seed,top,lod);
     const tint=t.id==='tree'?sun:p;
-    m.group(.07*r,h*(lod?.911:.769),0,seed,()=>whorl(m,tint,r*.696,lod?6:8,-.279,seed,lod?2:4));
+    m.group(.07*r,h*(lod?.736:.713),0,seed,()=>whorl(m,tint,r*.697,lod?6:8,-.236,seed,lod?2:4));
     if(top&&!lod)for(let j=0;j<5;j++){
       const angle=seed+j*tau/5;
       m.group(...polar(angle,r*.32,h*.713),angle,()=>

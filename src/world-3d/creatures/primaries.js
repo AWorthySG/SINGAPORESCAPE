@@ -4,25 +4,26 @@ import {finish,surface} from '../../preview-3d/surfaces.js';
 import {shade,sides} from './shapes.js';
 export function primary(m,d,phase,length,tip,c,panel,u,spot){
   const flex=Math.sin(phase-.82)-Math.sin(phase);
-  const x=d*length*(1-u*.586),y=.072+.09*(1-u)*Math.cos(phase-.451)+flex*.147*(1-u*.55);
-  const z=.12-.489*u-.054*Math.sin(phase-.43)*u;
+  const x=d*length*(1.071-u*.476-.217*u*u),y=.074+.117*(1-u)*Math.cos(phase-.451)+flex*.133*(1-u*.51);
+  const z=.143-.596*u-.049*Math.sin(phase-.43)*u;
   const stroke=shade(panel,1.192);
-  const leading=.082-.032*u;
+  const leading=.084-.026*u;
   const path=(s,offset=0)=>{
     const bow=Math.sin(s*2.842);
-    return [x*s+.011*d+offset*d*.56*u,y*s+.068*bow-.028*s*s,
-      z*s+(.045-u*.084)*(1-s)-.033*bow+offset*(1-.14*u)];
+    return [x*s+.011*d+offset*d*.56*u,y*s+.081*bow-.037*s*s+.012*s*s*Math.sin(u*27),
+      z*s+(.045-u*.084)*(1-s)+.017*bow-.056*s*s*s+offset*(1-.181*u)];
   };
   const shadeC=m.paint?.(c)?.mid??c,shadeP=m.paint?.(panel)?.mid??panel,shadeT=m.paint?.(tip)?.mid??tip;
   const low=shade(shadeC,.717),rim=shade(shadeP,.875);
-  const rows=[[.04,.11,low],[.32,.87,shadeC],[.584,1,shadeP],[.736,.921,shadeP],
-    [.859,.662,shadeT],[.955,.317,shadeT],[1,.018,shadeT]];
+  const rows=m.coarse?[[.06,.23,low],[.43,1.27,shadeC],[.704,1.09,shadeP],[.924,.847,shadeT],[1,.18,shadeT]]:
+    [[.04,.137,low],[.314,1.047,shadeC],[.538,1.18,shadeP],[.662,1.056,shadeP],[.741,.992,shadeT],
+      [.838,.872,shadeT],[.914,.739,shadeT],[.964,.529,shadeT],[1,.037,shadeT]];
   let prev;
   for(const [s,w,tone] of rows){
     const side=i=>{
-      const fold=.38*i;
-      const [px,py,pz]=path(s,i*w*leading*(i>0?.742:1.022));
-      return [px,py-.024*w*i*i,pz,d*(s-.45)*.47,1,fold,i==0?tone:i>0?tone:s>.73?shade(shadeT,.857):rim];
+      const fold=.476*i;
+      const [px,py,pz]=path(s,i*w*leading*(i>0?.769:1.112));
+      return [px,py-.022*w*i*i,pz,d*(s-.45)*.612,1,fold,i===0?tone:i>0?shade(tone,.906):s>.73?shade(shadeT,.678):rim];
     };
     const cur=[side(-1),side(0),side(1)];
     if(prev)for(let j=0;j<2;j++){
@@ -32,8 +33,9 @@ export function primary(m,d,phase,length,tip,c,panel,u,spot){
     }
     prev=cur;
   }
-  m.curve([[...path(.193),.018,low],[...path(.421),.015,panel],
-    [...path(.704),.009,stroke],[...path(.88),.004,tip],[...path(.97),0,tip]],6);
+  if(m.coarse)return;
+  m.sweep([[...path(.193),.016,low],[...path(.421),.013,panel],
+    [...path(.701),.008,stroke],[...path(.872),.004,tip],[...path(.971),0,tip]],5,true);
   if(spot&&u<.9){
     // A pale ocellus on both faces of the primary. Anchor it on the
     // ridge, just ahead of the narrowing tip.

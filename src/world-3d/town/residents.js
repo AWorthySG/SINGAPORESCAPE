@@ -1,6 +1,7 @@
 import {bicycle} from './bicycle.js';
 import {dressTown} from './occasion.js';
 import {tailoringOf,streetStyle} from './textiles.js';
+import {harvestBag} from '../../preview-3d/models/fieldCase.js';
 import {fletcherCase} from '../../preview-3d/models/fieldGear.js';
 import {luggage,tanks} from './luggage.js';
 import { mascot,slipper } from '../../preview-3d/models/mascot.js';
@@ -136,6 +137,7 @@ function body(m,s,p) {
         outfit(b,s,guard,street);
       }
       if(!s.port){meetingDress(b,s);luggage(b,s);}
+      if(s.id==='farmer')harvestBag(b);
       drape(b,0,!s.port?'hero':guard?'plate':s.extra==='apron'||s.extra==='brocade'?'gown':'tunic');
       if(!s.port)fitJacket(b);
       // Tuck the trousers under the jacket. The fabric must follow the

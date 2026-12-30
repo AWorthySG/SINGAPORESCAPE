@@ -1,9 +1,11 @@
+import {vapour} from '../hearthLight.js';
 import { base, sides, tau, gold, brass, cream, wood, teak, jade, sea, red, white, glass, plank,
   sand, navy, brick, clay, steel, stone, slate, shade, roof, bead, badge, lantern, loop, crate } from '../ports/masonry.js';
 import { awning, basket, hull, cask } from '../ports/trade.js';
 import { courses } from '../../preview-3d/carpentry.js';
 import { surface,finish as F } from '../../preview-3d/surfaces.js';
 import { chest } from './home.js';
+import {kioskTrim,stockpot} from './stallFittings.js';
 import { letters } from './letters.js';
 import { shutterAt } from '../../game/townlife.js';
 import { cup } from './shops.js';
@@ -17,20 +19,39 @@ const counters={
 
 export function fish(m,x,y,z,c,scale) {
   m.group(x,y,z,0,()=>{
-    m.ellipsoid(0,0,0,.241,.064,.107,c,9,5);
-    m.tri([.123,.016,0],[.329,0,.131],[.329,0,-.131],shade(c,.744));
-    bead(m,-.151,.048,.018,.024,navy);
-    m.rod(-.079,.039,-.075,-.079,.044,.078,.013,white,5);
+    surface(m,F.wet,()=>{
+      // A silvery belly, paired lobes of the tail, gill slit and eye.
+      m.group(0,0,0,0,()=>m.lathe([[-.249,0,0,white],[-.203,.053,.087,c],
+        [-.111,.068,.114,c],[.034,.062,.098,shade(c,1.24)],
+        [.132,.035,.054,c],[.195,.015,.032,shade(c,.692)]],9,true,true),1,0,-Math.PI/2);
+      for(const d of sides){
+        m.tri([.145,.019,.02*d],[.303,.008,.103*d],[.267,.022,0],shade(c,.771));
+        m.tri([.145,.019,.02*d],[.267,.022,0],[.226,.017,-.013*d],c);
+      }
+      m.tri([-.086,.058,.043],[.047,.079,.105],[.008,.074,.012],shade(c,.643));
+      m.ellipsoid(-.177,.068,.011,.023,.016,.024,navy,7,4);
+      m.rod(-.117,.067,-.067,-.124,.07,.081,.009,white,4);
+    });
   },scale);
 }
 export function noodles(m,x,y,z,r=1) {
   m.group(x,y,z,0,()=>{
-    m.frustum(0,.051,0,.096,.205,.135,white,10);
-    m.frustum(0,.095,0,.187,.211,.047,blue,10);
-    m.frustum(0,.126,0,.183,.187,.018,orange,10);
-    for(let j=-1;j<=1;j++) {
-      m.ellipsoid(j*.103,.157,.019,.04,.047,.103,j===0?red:j===1?jade:cream,7,4);
-      if(j)m.rod(.064+.046*j,.134,-.047,.141+.064*j,.472,-.128,.013,teak,6);
+    surface(m,F.glaze,()=>m.lathe([[0,.093,.093,blue],[.026,.097,.097,cream],
+      [.069,.166,.166,white],[.102,.196,.196,blue],[.13,.202,.202,white],
+      [.162,.209,.209,white],[.161,.192,.192,0xbb4520],[.139,.183,.183,orange],
+      [.14,0,0,orange]],m.coarse===2?8:14,true));
+    if(m.coarse!==2)for(let i=0;i<3;i++){
+      const row=Array.from({length:11},(_,j)=>{
+        const a=i*1.87+j*.613;
+        return [.031*i+.113*Math.sin(a),.147+.017*Math.cos(a*2.1),.013*i+.094*Math.cos(a),.012,0xffdb88];
+      });
+      m.sweep(row,5,true);
+    }
+    m.ellipsoid(-.077,.166,.039,.079,.031,.063,cream,8,4);
+    m.ellipsoid(-.073,.191,.037,.041,.021,.038,gold,7,4);
+    for(const d of sides){
+      m.ellipsoid(.067*d,.154,-.086,.051,.032,.044,d===1?jade:red,7,4);
+      m.rod(.058+.041*d,.143,-.047,.123+.067*d,.47,-.128,.012,teak,6);
     }
   },r);
 }
@@ -100,9 +121,7 @@ function food(m,kind,lod) {
       }
       break;
     default:
-      m.frustum(-.414,.972,.103,.243,.267,.308,kind==='hawker'?navy:steel,12);
-      m.frustum(-.414,1.117,.103,.279,.283,.051,cream,12);
-      m.frustum(-.414,1.145,.103,.231,.234,.022,orange,12);
+      stockpot(m,-.414,.103,kind==='hawker'?navy:steel,lod);
       noodles(m,.171,.816,.297,.951);noodles(m,.529,.817,.028,.879);
       if(kind==='meal')cup(m,.009,.819,-.113,red,true);
   }
@@ -127,6 +146,7 @@ function kiosk(m,kind,c,lod,empty,stars,active,slats) {
     m.box(0,.427,.369*d,1.481,.502,.052,empty?stone:hawk?jade:shade(c,.793));
     for(let j=-3;j<=3;j++)m.box(j*.197,.429,.396*d,.026,.491,.034,body);
   }
+  kioskTrim(m,kind,c,lod,empty);
   if(!empty){
     food(m,kind,lod);
     if(!lod)for(const d of sides){
@@ -169,11 +189,12 @@ function kiosk(m,kind,c,lod,empty,stars,active,slats) {
   if(empty)for(let j=0;j<3;j++)m.box(0,.854+j*.071,.081,1.134,.063,.411,j%2?teak:wood);
 }
 function steam(m,t) {
-  for(let j=0;j<4;j++){
-    const k=(t*.864+j/4)%1;
-    const x=-.409+.082*Math.sin(t*3+j);
-    m.ellipsoid(x,1.19+k*.628,.241+k*.346,.068*(1-k),.085*(1-k),.063*(1-k),white,6,4);
-  }
+  vapour(m,-.437,1.145,.147,.302,.114,t);
+  vapour(m,.203,.964,.274,.246,.067,t+.791);
+}
+function grill(m,t){
+  vapour(m,-.338,1.045,.12,.369,.117,t,true);
+  vapour(m,.227,1.03,.036,.383,.129,t+2.437,true);
 }
 
 function safe(m,id,lod,empty) {
@@ -226,7 +247,7 @@ export function marketplace(o,lod,game){
     const smoke=!lod&&!empty&&(kind==='noodles'||kind==='satay'||active);
     const slats=o.def.type==='stall'&&game?.gameHour?Math.round(5*shutterAt(game.gameHour())):0;
     return [m=>kiosk(m,kind,c,lod,empty,stars,active,slats),1.914*scale,(hawk?2.073:1.885)*scale,scale,
-      [id,Number(lod),Number(empty),stars,Number(active),slats].join('/'),smoke?steam:null];
+      [id,Number(lod),Number(empty),stars,Number(active),slats].join('/'),smoke?kind==='satay'?grill:steam:null];
   }
   if(o.def.type==='stall')return [m=>safe(m,id,lod,empty),1.379,1.1,1,[id,Number(lod),Number(empty)].join('/')];
   return null;

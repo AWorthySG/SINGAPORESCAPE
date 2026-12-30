@@ -62,12 +62,7 @@ export function drakeFlight(m,p,c,k,plan){
     ribs.push(tip);
     for(let j=0;j<count;j++){
       const a=ribs[j],b=ribs[j+1];
-      if(!m.coarse)web(m,d,wrist,a,b,sail,bone,sweep);
-      else{
-        const edge=a.map((x,i)=>(x+b[i])*.5+(i===1?.043:i===2?.049:0));
-        m.tri(wrist,a,edge,sail);m.tri(wrist,edge,b,shade(sail,.818));
-        m.rod(...wrist,...a,.012,bone,5);
-      }
+      web(m,d,wrist,a,b,sail,bone,sweep,k,j);
       if(squall||frost){
         const x=a[0]+d*(squall?.131:.116),y=a[1]-(squall?.226:.086);
         vaneTip(m,wrist,a,[x,y,a[2]-.151],[.043*d,.052,-.021],

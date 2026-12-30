@@ -48,7 +48,7 @@ function entrance(key,passing,lod,local) {
   const up=kind==='viaduct'||kind==='cutting'||!!passing;
   const motion=up&&!lod&&!preview?(m,t)=>train(m,p,t):null;
   const crest=(up?kind==='cutting'?1.65:2.102:kind==='building'?1.59:1.47)+(rise[roof]||.117);
-  const h=Math.max(crest,id==='raffles_place'||id==='changi_airport'?2.265:id==='ang_mo_kio'?2.737:0,has('towers')?2.991:id==='ang_mo_kio'?2.59:
+  const h=Math.max(crest,id==='raffles_place'||id==='changi_airport'?2.265:id==='ang_mo_kio'?2.76:id==='mayflower'?2.016:0,has('towers')?2.991:id==='ang_mo_kio'?2.59:
     kind==='integrated'||has('mall')||has('shops')?2.168:has('lift')||id==='stadium'?2:1.33);
   const build=m=>landscape(m,'rail',()=>{
     if(!passing)annex(m,p);

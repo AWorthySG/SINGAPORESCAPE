@@ -1,4 +1,5 @@
 import {shroud,hellPlate} from './wraiths.js';
+import {collar,sailorTrim,navalTails,seals,spiritCurls,gauntlet} from './courtTrim.js';
 import {lairAspect,hunger} from './apparitions.js';
 import {relics} from './oldTales.js';
 import {sheet as fabric,piping} from '../../preview-3d/modelling.js';
@@ -38,7 +39,9 @@ function uniform(m,chip){
     m.rod(0,.063,.314,.234*d,.139,.174,.015,cream,7);
     m.rod(0,.082,.31,.211*d,.156,.191,.019,navy,7);
   }
+  collar(m,chip);
   if(!chip)m.group(-.019,.508,0,0,()=>{
+    sailorTrim(m);
     m.lathe([[-.048,.199,.199,navy],[-.011,.222,.221,pearl],[.039,.252,.25,cream],[.069,.251,.251,pearl],
       [.092,.194,.192,cream],[.101,0,0]],17,true);
     m.ellipsoid(0,-.031,.173,.157,.027,.106,navy,13,6);
@@ -52,6 +55,7 @@ function sheet(m,p,s,chip){
       scroll(m,.264*d,-.069,.082,d,.593,0x8cce69,0xc3e695,.42*d);
       m.curve([[.018*d,.246,.264,.007,gold],[.107*d,.268,.231,.013,0xffeb8a],[.15*d,.296,.186,.003,gleam]],6);
     }
+    if(!chip)seals(m);
     if(!chip)m.group(.029,.438,0,0,()=>coronet(m,.164,red),1,.14,-.197);
     m.group(0,-.013,0,0,()=>{
       m.lathe([[-.049,.292,.275,brass],[-.036,.293,.291,gold],
@@ -101,6 +105,23 @@ function royalMantle(m,s){
       piping(m,chain,12,.009,gold,6);
       if(!m.coarse)for(let i=1;i<8;i++)bead(m,...chain(i/8),.013,i%2?gleam:brass);
     }
+    // Follow the back fold with a sunburst or a pair of swept
+    // wings. A single line of the motif survives the ordinary LOD.
+    const motif=(X,Y,r,colour)=>{
+      fabric(m,(t,u)=>at(X(t),Y(t)+r*(u-.5),.014),m.coarse?5:9,1,colour,true);
+    };
+    for(const d of sides){
+      if(s.shade){
+        for(let i=0;i<(m.coarse?1:3);i++)
+          motif(t=>.5+d*t*(.146-i*.029),t=>.472+.05*i-.196*t*t+.028*Math.sin(t*5),.027,i===1?cream:edge);
+      }else{
+        for(let i=0;i<(m.coarse?1:4);i++){
+          const a=i*.86+.335;
+          motif(t=>.5+d*(.013+.058*t)*Math.sin(a),t=>.438+(.054+.196*t)*Math.cos(a),.026,i%2?gold:0xed852e);
+        }
+      }
+    }
+    fabric(m,(t,u)=>at(.5+.037*(t-u),.413+.123*(t+u-1),.02),4,3,gleam,true);
     if(!m.coarse)for(let i=0;i<9;i++){
       const u=(i+.5)/9;
       // Embroider a scalloped edge on the Sovereign and tongues of flame
@@ -128,11 +149,11 @@ function ramHorns(m){
       const path=[];
       for(let j=0;j<=n;j++){
         const t=j/n,a=-1.686+2.63*t;
-        const x=.195+.161*Math.cos(a)+.008*Math.sin(5*t);
+        const x=.195+.183*Math.cos(a)+.008*Math.sin(5*t);
         const y=.426+.147*Math.sin(a);
         const band=Math.cos(13*Math.PI*t);
         const r=(.096+.024*Math.sin(4.119*t))*(1-t**1.91)*(.972+.06*band);
-        const tone=t>.87?cream:t>.724?0xef955e:shade(0x7e1f3e,.851+.148*band+.136*t);
+        const tone=t>.87?cream:t>.724?0xef955e:shade(0x87263d,.875+.331*band+.211*t);
         path.push([d*x,y,-.023+.074*t*t,Math.max(.001,r),tone]);
       }
       m.sweep(path,m.coarse?7:12,true);
@@ -157,6 +178,21 @@ function visage(m,p,s,chip){
   else faceShape(m,p,s);
   const z=s.shroud?.166:s.toy?.222:.226, open=s.shade||s.sailor;
   if(s.demon)m.group(0,.402,-.006,0,()=>coronet(m,.159,red));
+  if(s.shade||s.demon){
+    // Raised temples taper to the ears. Echo the central stone below
+    // the diadem, keeping the existing eye and mouth animations clear.
+    for(const d of sides){
+      m.curve([[.093*d,.342,.163,.004,p.k],[.161*d,.308,.164,.018,shade(c,1.183)],
+        [.209*d,.26,.139,.021,c],[.267*d,.263,.051,.009,p.k]],6);
+      m.curve([[.197*d,.168,.136,.003,p.k],[.229*d,.149,.113,.021,c],
+        [.286*d,.176,.078,.024,shade(c,1.164)],[.333*d,.239,.002,.001,p.k]],7);
+    }
+    if(s.shade){
+      m.curve([[-.077,.353,.142,.003,pearl],[0,.327,.188,.011,gleam],
+        [.077,.353,.142,.003,pearl]],6);
+      gem(m,0,.318,.197,.036,lilac);
+    }
+  }
   if(s.earth) {
     grin(m,0,.067,.222,.102,.474,true);
     m.ellipsoid(0,.117,.197,.153,.077,.081,0xe06338,12,7);
@@ -198,9 +234,7 @@ function impHand(m,d,c,demon,chip){
         [x,end+.019,z+.038,.017,0xe59752],[x,end+.002,z+.043,.022,0xffdb7a],
         [x,end-.026,z+.036,.013,cream],[.95*x,end-.043,z+.008,.001,cream]],7));
     }
-    if(!demon&&!chip)surface(m,finish.metal,()=>m.lathe([
-      [.052,.091,.086,brass,-.01],[.058,.093,.087,gold,-.01],
-      [.078,.085,.078,gleam,-.018],[.083,.083,.073,gold,-.019]],14,true,true));
+    if(!chip)gauntlet(m,d,!demon);
   });
 }
 
@@ -230,7 +264,11 @@ export function phantom(m,p) {
   }
   m.group(0,h-.059*prep,.174*drive,.211*step,()=>{
     joint(m,p,0,-.237,s.shroud?-.087:.022,0,.137,chip=>{
-      if(float)veil(m,p,s,chip);
+      if(float){
+        veil(m,p,s,chip);
+        if(!chip&&s.sailor)navalTails(m,p);
+        if(!chip&&(s.sailor||s.hungry))spiritCurls(m,p,s);
+      }
       sculpture(m,key+'/drape/'+c+'/'+chip,q=>{
         if(float)sheet(q,p,s,chip);
         else if(s.shade||s.demon){
@@ -268,7 +306,15 @@ export function phantom(m,p) {
           if(!chip)for(let i=-1;i<=1;i++)bead(m,x+.039*i,y+.187,z,.028,gold);
         }
         if(chip)return;
-        if(s.shade)m.group(0,.447,0,0,()=>coronet(m,.164,pink));
+        if(s.shade)m.group(0,.447,0,0,()=>{
+          coronet(m,.164,pink,0xf9d77a,0xaa414e,5);
+          for(const d of sides){
+            m.curve([[d*.112,.043,.037,.024,brass],[d*.182,.087,.002,.022,gold],
+              [d*.24,.168,-.037,.013,gleam],[d*.206,.234,-.078,.003,gold]],6);
+            m.curve([[d*.136,.008,.027,.033,0x8a294c],[d*.204,.042,-.034,.039,0x953785],
+              [d*.271,.093,-.06,.016,lilac],[d*.304,.149,-.093,.002,pink]],8);
+          }
+        });
         if(s.sailor)m.group(-.017,.466,.248,0,()=>anchor(m),1.296);
         if(s.earth)gem(m,0,-.034,.264,.079,red);
         if(s.demon)gem(m,0,.046,.326,.079,gold);
@@ -304,6 +350,11 @@ export function phantom(m,p) {
             m.curve(curve.slice(2).map(([a,b,v,r],i)=>[a,b,v+r*.942,i===6?.001:.011,i<4?0xd8c7f2:0xb19aca]),6);
             return;
           }
+        }else if(s.hungry||s.sailor){
+          const c0=s.sailor?navy:shade(c,.83),c1=s.sailor?0x435590:c;
+          m.curve([[d*.166,.009,-.072,.051,c0],[d*.26,.033,-.034,.097,c1],
+            [d*(.359+.029*prep),-.044+.037*prep,.017+.132*reach,.079,c0],
+            [x,y-.019,z-.076,.08,c1],[x,y,z,.056,c]],8);
         }else arm();
         const radius=s.earth?.145:.09;
         if(s.sailor){

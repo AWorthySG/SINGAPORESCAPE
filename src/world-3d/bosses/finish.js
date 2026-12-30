@@ -53,21 +53,42 @@ export function coronet(m,r,jewel,top=gold,band=brass,n=5){
       [.042,.164,.164,top],[.048,.165,.165,band],[.051,.171,.171,top],
       [.059,.173,.173,gleam],[.067,.168,.168,band],[.068,.157,.157,band],
       [.012,.136,.136,band],[.009,0,0]],m.coarse?12:26,true);
+    // Fold a continuous sheet of metal into points. Give the underside
+    // a copper colour and roll a bright rim over the cut edge.
+    const steps=m.coarse?4:8,back=shade(band,.738);
+    surface(m,finish.cloth,()=>m.lathe([[.047,.151,.151,0x6b1927],
+      [.074,.141,.141,0x991622],[.093,.096,.096,0xbc2f30],[.099,0,0,0xcd3631]],m.coarse?10:18,true,true));
     for(let i=0;i<n;i++){
-      const a=tau*i/n;
+      const a=tau*i/n,h=(i===0?.191:i%2?.148:.158)+(5-n)*.008;
       m.group(0,0,0,a,()=>{
-        const h=i===0?.153:.129;
-        m.curve([[0,.033,.133,.056,band],[0,.064,.141,.054,top],
-          [0,.106,.164,.027,top],[0,h,.188,.012,gleam]],8);
-        m.ellipsoid(0,h,.189,.023,.024,.022,top,9,6);
-        if(!m.coarse){
-          m.ellipsoid(-.008,h+.012,.205,.007,.007,.006,cream,6,4);
-          m.ellipsoid(0,.019,.16,.012,.012,.009,gleam,7,4);
-          m.group(0,0,0,tau/(2*n),()=>m.ellipsoid(0,.074,.161,.011,.013,.013,top,7,4));
+        let prev;
+        for(let j=0;j<=steps;j++){
+          const u=j/steps-.5,b=u*tau/n,q=1-2*Math.abs(u);
+          const rise=q*q*(.684+.316*q);
+          const y=.068+(h-.068)*rise,r=.167+.037*rise;
+          const pos=(radius,height)=>[radius*Math.sin(b),height,radius*Math.cos(b)];
+          const lip=pos(r+.003,y),face=pos(r,y-.011);
+          const base=pos(.164,.049),inner=pos(r-.013,y-.002),foot=pos(.151,.038);
+          if(prev){
+            m.quad(prev.base,base,face,prev.face,j>steps*.5?top:shade(top,.918));
+            m.quad(prev.face,face,lip,prev.lip,gleam);
+            m.quad(prev.lip,lip,inner,prev.inner,top);
+            m.quad(foot,prev.foot,prev.inner,inner,back);
+          }
+          prev={lip,face,base,inner,foot};
         }
+        const tip=i===0?.025:.019;
+        m.ellipsoid(0,h,.203,tip,tip,tip,top,7,4);
+        if(!m.coarse){
+          m.ellipsoid(-.006,h+.008,.216,.007,.006,.006,cream,5,3);
+          m.ellipsoid(0,.019,.161,.012,.012,.009,gleam,7,4);
+          m.sweep([[0,.055,.164,.008,band],[0,.088,.18,.011,gleam],
+            [0,h-.009,.207,.002,top]],5);
+        }
+        if(i===0)gem(m,0,.069,.179,.068,jewel);
+        else if(!m.coarse) m.ellipsoid(0,.056,.166,.016,.024,.011,jewel,7,4);
       });
     }
-    gem(m,0,.046,.201,.061,jewel);
   }),r/.171);
 }
 export function pad(m,x,y,z,r,c,tip,cut=false){

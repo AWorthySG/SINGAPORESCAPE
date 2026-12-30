@@ -3,6 +3,7 @@ import { mix } from '../../../preview-3d/carpentry.js';
 import {polar,pair,tau} from '../../../preview-3d/models/groves/foliage.js';
 import {crack,glint,light,stone,stoneAt} from './matrix.js';
 import {tone} from './palette.js';
+import {jewel} from './inclusions.js';
 
 // A prism retains a different value on each plane. The narrow bright
 // bevel travels with the ridge around its tip when the camera rotates.
@@ -23,8 +24,13 @@ function prism(m,p,r,h,turn,finish,lod) {
     const a=at(i,.076,.813),b=at(i+1,.076,.813);
     const c=at(i+1,lip),d=at(i,lip);
     const e=at(i,.388,.932),f=at(i+1,.388,.932);
-    m.quad(a,b,f,e,p[1]);
-    m.quad(e,f,c,d,col);
+    // The core is saturated at its foot. Light exits in a wedge on the
+    // opposite face just below the terminal cap, including in the far mesh.
+    const glow=mix(p[3],p[4],.299+.207*Math.cos(turn*7+i));
+    m.tri(a,b,f,p[0]);m.tri(a,f,e,p[1]);
+    const mid=e.map((v,j)=>.28*v+.22*f[j]+.143*c[j]+.357*d[j]);
+    m.tri(e,f,mid,p[1]);m.tri(f,c,mid,col);
+    m.tri(c,d,mid,index%2?col:glow);m.tri(d,e,mid,index%2?hl:col);
     if(!lod){
       // Long flakes of colour stay on their own plane as it turns.
       const point=(u,v)=>{
@@ -70,7 +76,8 @@ export function prisms(m,t,lod){
   for(let i=0;i<n;i++){
     const a=i*tau/n+turn,u=Math.sin(3.146*i+turn*18.32);
     const r=finish==='midnight'?.298:i%2?.246:.191;
-    const length=height*(small?.874+.131*u:thin?.613+.211*u:.685+.113*u);
+    const variation=Math.sin(i*4.64+turn*7.81);
+    const length=height*(small?.874+.131*u:thin?.613+.211*u:.629+.113*u+.132*variation);
     const colour=finish==='mixed'?tone(['garnet','jade','glass','pink'][i]):p;
     const y=small?.155:.073;
     const tilt=finish==='melon'||tower?.216:rose?.407:finish==='amber'?.39+.347*(i%2):.262+.266*(i%2);
@@ -78,7 +85,14 @@ export function prisms(m,t,lod){
       point(m,colour,width*(.694+.091*u),length,turn+.127*i,finish,lod);
       if(!lod&&i%2===0)glint(m,.029,length*.689,width*.663,.049);
     },1,tilt,.086*u);
-    if(lod||i%2===0)continue;
+    if(i%2===0)continue;
+    // Short secondary points sit inside the same matrix, breaking up
+    // the otherwise uniform fence of long crystals.
+    if(!lod||i%4===1)m.group(...polar(a+.207,.342,.082),a,()=>{
+      jewel(m,colour,width*.419,length*.51,turn+i,true);
+      if(!lod)jewel(m,p,width*.308,length*.319,.713+i,false);
+    },1,.427+.197*variation,.311*u);
+    if(lod)continue;
     m.group(...polar(a+.272,.391,.109),a,()=>{
       stone(m,.119,.159,.122,thin?tone('mint'):base,turn+i);
       if(thin){

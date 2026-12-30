@@ -14,7 +14,7 @@ import {grin} from './phantoms.js';
 
 const fire=0xff9126,oil=0x191b30;
 export function lantern(m,lit=true){
-  const n=m.coarse?8:16;
+  const n=m.coarse?8:12;
   surface(m,lit?illuminated.lamp:finish.glazing,()=>{
     m.lathe([[-.099,.052,.052,lit?red:slate],[-.078,.077,.077,lit?fire:wood],
       [-.042,.091,.091,lit?0xffbd39:slate],[-.009,.093,.093,lit?0xfff3b3:wood],
@@ -29,27 +29,65 @@ export function lantern(m,lit=true){
     loop(m,0,.146,0,.033,.039,.007,brass,10);
     const ribs=m.coarse===2?4:6;
     for(let i=0;i<ribs;i++)m.group(0,0,0,tau*(i+.5)/ribs,()=>{
+      if(!m.coarse){
+        m.sweep([[-.026,-.083,.074,.004,brass],[0,-.041,.093,.003,gold],
+          [.026,-.081,.074,.004,brass]],4,true);
+        m.sweep([[-.027,.073,.079,.004,brass],[0,.031,.096,.004,gold],
+          [.027,.073,.079,.004,brass]],4,true);
+      }
       m.sweep([[0,-.085,.076,.007,brass],[0,-.043,.093,.006,gold],
         [0,.011,.097,.005,brass],[0,.078,.083,.007,brass]],4);
     });
   });
   if(lit&&!m.coarse)m.ellipsoid(-.019,.014,.091,.011,.028,.006,cream,7,4);
-  m.lathe([[-.209,.026,.026,0xa61522],[-.188,.022,.022,red],[-.147,.011,.011,red],
-    [-.137,.015,.015,gold],[-.122,.01,.01,red]],7,true);
+  surface(m,finish.cloth,()=>{
+    m.lathe([[-.226,0,0,0x641629],[-.217,.029,.028,0x9c1728],[-.186,.022,.023,red],
+      [-.147,.011,.011,red],[-.137,.016,.016,gold],[-.122,.01,.01,red]],7,true);
+    if(!m.coarse)for(const d of sides)m.sweep([[d*.008,-.148,0,.004,gold],
+      [d*.024,-.192,0,.006,red],[d*.021,-.232,.009,.001,gold]],4,true);
+  });
   bead(m,0,-.116,0,.017,gold);
+}
+
+// The free edge hangs between the elbow and wrist. As the hand
+// comes forward the pleats stretch, the gilt border stays sewn on.
+export function goldenSleeve(m,p,d,elbow,x,y,z){
+  const wrist=x-d*.039,sway=.033*Math.sin(3.62*p.t+.273*d)-.068*p.drive;
+  surface(m,finish.cloth,()=>{
+    const rows=[
+      [[d*.13,.017,.082],[d*.157,-.071,.079]],
+      [[d*.217,-.013,.139],[d*.201,-.192,.11]],
+      [[elbow,-.013,.15],[elbow+sway,-.27,.109+sway]],
+      [[(elbow+wrist)*.5,(y+.049)*.5,(z+.227)*.5],[wrist-.072*d+sway,-.343+y*.434,z-.117]],
+      [[wrist,y+.053,z+.016],[wrist-.021*d+sway,-.289+y*.614,z-.072]],
+      [[x,y+.038,z-.031],[x-.014*d,y-.083,z-.011]]
+    ];
+    const drape=vane(m,rows,0xa1281c,gold,{camber:.036,vein:0xe57120});
+    m.sweep(rows.map(([,a])=>[...a,.009,gold]),5);
+    if(!m.coarse)for(const v of [.351,.784]){
+      const edge=Array.from({length:11},(_,i)=>[...drape(.1+.08*i,v,.003),i%2?.004:.002,gleam]);
+      m.sweep(edge,4);
+    }
+  });
+  surface(m,finish.metal,()=>{
+    m.sweep([[wrist-.022*d,y-.015,z-.069,.073,brass],[wrist,y,z-.05,.078,gold],
+      [wrist+.017*d,y+.006,z-.032,.063,gleam],[x,y,z-.017,.038,0xb53621]],9,true);
+    m.sweep([[d*.123,.027,.022,.039,brass],[d*.175,.026,.066,.067,gold],
+      [d*.217,-.002,.091,.047,0xf79524],[d*.243,-.024,.093,.003,gold]],8,true);
+  });
 }
 
 // The portable yoke moves with the wrist. Suspend each lamp from its
 // own hook so the glass swings behind a thrust without leaving the chain.
 export function procession(m,p,d,reach){
-  m.group(0,0,.005,.21*d,()=>{
-    m.curve([[-.136,-.044,0,.014,brass],[-.094,-.014,0,.016,wood],
-      [0,.008,0,.015,brass],[.094,-.014,0,.016,wood],[.136,-.044,0,.014,brass]],7);
+  m.group(0,0,.005,.113*d,()=>{
+    m.curve([[-.148,-.044,0,.014,gold],[-.094,-.014,0,.018,wood],
+      [0,.008,0,.014,brass],[.094,-.014,0,.018,wood],[.148,-.044,0,.014,gold]],7);
     for(let i=-1;i<=1;i++){
-      const chain=i?.064:.161;
+      const chain=i?.063:.181;
       const sway=Math.sin(p.t*3.5+.61*i+.52*d);
-      const size=i?.605:.665;
-      m.group(.134*i,i?-.043:0,0,.093*i,()=>{
+      const size=i?.63:.737;
+      m.group(.147*i,i?-.043:0,0,.093*i,()=>{
         m.rod(0,0,0,0,-chain,0,.007,brass,5);
         if(!m.coarse)bead(m,0,-chain*.56,0,.013,gold);
         m.group(0,-chain-.184*size,0,0,()=>{

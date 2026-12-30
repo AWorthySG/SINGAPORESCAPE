@@ -1,6 +1,7 @@
 import {shade,gold,pearl,sides,dark} from '../creatures/shapes.js';
 import {bead,badge,loop} from '../../preview-3d/models/figure.js';
 import {vaneTip} from '../creatures/vanes.js';
+import {sheet} from '../../preview-3d/modelling.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 
 const brass=0xd3813b,ink=0x3f2c38,sea=0x1db5a6;
@@ -10,6 +11,30 @@ const faces=[
   ['leaf','sail','tower','bud','fang','axe'],
   ['tower','sail','thorn','fang','kite','axe']
 ];
+
+function boards(m,w){
+  // Arch each stave over the frame. The outer edges tuck behind the
+  // brass rim while the inner ends disappear under the centre rivet.
+  const r=.862*w,edges=[-1,-.637,-.213,.213,.637,1];
+  const wave=a=>.045+.049*Math.max(0,1-a);
+  const timber=[0x903e21,0xae5422,0x923717,0xbc642e,0x99401e];
+  surface(m,finish.wood,()=>{
+    for(let i=0;i<5;i++){
+      const start=Math.asin(edges[i]),end=Math.asin(edges[i+1]);
+      const stave=(u,v,lift=0)=>{
+        const a=start+u*(end-start),x=Math.sin(a),y=Math.cos(a)*(2*v-1);
+        return [r*x,r*y,wave(x*x+y*y)+.003*Math.sin(3.14*u)+lift];
+      };
+      sheet(m,stave,m.coarse?3:6,m.coarse?6:12,
+        (u,v)=>u===0?0x522619:u===1?brass:shade(timber[i],.96+.096*Math.sin(37*u+5*v+i)));
+      if(m.coarse)continue;
+      for(let j=0;j<2;j++){
+        const x=.269+.349*j,y=(i+j)%2?.147:.676;
+        m.tri(stave(x-.029,y,.002),stave(x+.048,y,.002),stave(x+.099,y+.156,.002),j?0x713215:0xdc8448);
+      }
+    }
+  });
+}
 
 // Rim, inlay, boss and lining share a domed section, including on
 // the pointed and fluted outlines. The grip mounts to the shield arm.
@@ -40,7 +65,9 @@ export function buckler(m,p,skeleton){
     m.rod(-.082,-.012,-.018,.086,.012,-.018,.02,ink,6);
     for(const d of sides)m.rod(.079*d,.013*d,-.02,.083*d,.014*d,.031,.018,brass,6);
     const rings=[[0,.021],[1,.006],[1,.039],[.896,.063],[.836,.046],[.41,.078],[0,.093]];
-    for(let j=1;j<rings.length;j++){
+    const wood=!skeleton&&shape==='round';
+    if(wood)boards(m,w);
+    for(let j=1;j<(wood?5:rings.length);j++){
       const previous=rings[j-1],next=rings[j];
       for(let i=0;i<n;i++){
         const a=pointAt(i,...previous),b=pointAt(i+1,...previous);
@@ -51,14 +78,25 @@ export function buckler(m,p,skeleton){
         if(j<rings.length-1)m.tri(b,f,e,colour);
       }
     }
-    if(!m.coarse)for(let i=0;i<n;i+=n===20?4:n/8){
-      const a=pointAt(i,.801,.054),b=pointAt(i,.288,.081);
-      bead(m,...a,.014,gold);
-      if(skeleton||rank===4)m.rod(...a,...b,.008,gold,5);
+    if(!m.coarse||skeleton)for(let i=0;i<n;i+=n===20?4:n/8){
+      const a=pointAt(i,.801,.054),b=pointAt(i,.288,.091);
+      if(m.coarse){
+        const [u,v]=rim[i];
+        m.tri([a[0]-.015*v,a[1]+.015*u,a[2]],[a[0]+.015*v,a[1]-.015*u,a[2]],b,gold);
+      }else{
+        bead(m,...a,.014,gold);
+        if(skeleton||rank===4)m.rod(...a,...b,.008,gold,5);
+      }
     }
     if(point||flare||rank>=4)for(const d of sides)
       vaneTip(m,[0,0,.092],[0,d*.082,.088],pointAt(d<0?n/2:0,.812,.062),
         [.031,.023,.009],brass,gold);
+    if(!m.coarse)for(let i=0;i<n;i+=2){
+      const d=i&2?1:-1;
+      const a=pointAt(i,.921,.065),b=pointAt(i,.794,.06),c=pointAt(i+n+d,.908,.064);
+      m.tri(a,b,[a[0]*.774+c[0]*.226,a[1]*.774+c[1]*.226,.066],brass);
+      if(wood)bead(m,...pointAt(i,.902,.064),.008,pearl);
+    }
     m.ellipsoid(0,0,.082,.082,.082,.042,brass,12,6);
     loop(m,0,0,.114,.067,.067,.012,gold,12);
     if(rank===3||rank===5)surface(m,finish.horn,()=>{

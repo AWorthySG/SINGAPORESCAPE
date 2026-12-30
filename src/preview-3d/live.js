@@ -1,5 +1,5 @@
 import {falling,regrow} from './models/groves/harvest.js';
-import {treeSpecies,treeScale} from './garden.js';
+import {treeSpecies,treeScale,fountainSpray} from './garden.js';
 import { awaken } from './awakening/sequence.js';
 import { hero, guide, chicken, boar } from './actors.js';
 import { dummy } from './dummy.js';
@@ -86,24 +86,9 @@ function burst(m, { x, z, t, kind }) {
   }
 }
 
-function spray(m, time) {
-  // Match the permanent streams on the octagonal fountain in garden.js.
-  for (let i = 0; i < 8; i++) {
-    const a = (i + .5) * tau / 8, dx = Math.sin(a), dz = Math.cos(a);
-    const phase = (time * 1.84 + i * .382) % 1;
-    const r = .48 + phase * .593;
-    fleck(m, 2 + dx * r, 1.131 + .76 * phase - 1.405 * phase * phase, -3 + dz * r, .046, .068, 0xf2ffff);
-    const spread = 1.066 + phase * .172;
-    fleck(m, 2 + dx * spread, .488 + phase * (1 - phase) * .58, -3 + dz * spread, .024, .036, 0xa6ffff);
-    const lift = (time * 1.57 + i * .618) % 1;
-    fleck(m, 2 + dx * .27 * lift, 1.63 + lift * (.92 - lift), -3 + dz * .27 * lift,
-      .026, .047, 0xd5ffff);
-  }
-}
-
 export function drawLiving(m, game, camera) {
   const { time, player, entities, target, destination } = game;
-  spray(m, time);
+  m.group(2,0,-3,0,()=>fountainSpray(m,time));
   if (destination) {
     m.group(destination.x, 0, destination.z, -time * .97, () => {
       ring(m, .022, .27 + Math.sin(6 * time) * .036, .056, 0x7affe4, true);

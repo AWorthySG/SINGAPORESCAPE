@@ -22,8 +22,8 @@ function face(m,river){
     }else{
       const [x,y,z]=skull(.157,d*1.16);
       m.group(x,y,z,d*.637,()=>{
-        m.ellipsoid(0,0,-.008,.042,.034,.013,seal,9,5);
-        iris(m,0,0,.003,.029,0x783828,0xfffaf1,.946);
+        m.ellipsoid(0,0,-.008,.046,.041,.016,seal,9,5);
+        iris(m,0,0,.008,.036,0x783828,0xfffaf1,.946);
         m.curve([[-.024*d,.022,.007,.001,dark],[0,.036,.002,.006,dark],
           [.044*d,.043,-.015,.002,dark]],6);
       });
@@ -65,7 +65,8 @@ export function otters(m,p){
   const {stage,habitat}=p.form||{};
   const stalk=!river&&stage==='wild'&&habitat?.126:stage==='feral'?-.059:stage==='young'?.044:stage==='dire'?.117:stage==='elder'?.066:0;
   const interest=(1-(p.walk||0))*(1-hit);
-  const up=h+(river?.244:.128)+.058*float-.035*hit+stalk*interest;
+  const alert=river||stage||habitat?0:.873*interest;
+  const up=h+(river?.244:.128)+.121*alert+.058*float-.035*hit+stalk*interest;
   const rows=river?
     [[-.367,0,h-.077,h-.077],[-.305,.12,h-.164,h+.028],
       [-.244,.181,h-.199,h+.124],[-.134,.209,h-.231,h+.228],
@@ -74,11 +75,17 @@ export function otters(m,p){
       [.267,0,h+.03,h+.03]]:
     [[-.594,0,h-.013,h-.013],[-.512,.122,h-.099,h+.084],
       [-.381,.174,h-.127,h+.136],[-.209,.169,h-.111,h+.123],
-      [-.029,.156,h-.109,h+.126],[.096,.154,h-.139,h+.147],
-      [.209,.162,h-.128,h+.155],[.291,.128,h-.071,h+.149],[.364,0,h+.044,h+.044]];
+      [-.029,.156,h-.109,h+.126],[.096,.154,h-.139,h+.147+alert*.048],
+      [.209,.166,h-.128,h+.155+alert*.127],[.291,.142,h-.071,h+.149+alert*.078],[.364,0,h+.044,h+.044]];
   const backFur=contour(m,rows,chestnut,{n:18,back:honey,belly:pearl,bib:river?-.11:-.647});
-  m.curve([[0,h-.036,anchor-.07,.117,honey],[0,up-.08,anchor-.041,.152,chestnut],
+  m.curve([[0,h-.036,anchor-.07,.117,honey],[0,up-.08,anchor-.041,.159,chestnut],
     [0,up+.036,anchor+.051+nod,.129,chestnut]],12);
+  if(!river){
+    const bib=0xffdbb7;
+    m.sweep([[0,h-.098,.166,.069,honey],[0,h-.043,.236,.102,bib],
+      [0,h+.061,.293,.091,bib],[0,up-.043,.334+nod,.094,bib],
+      [0,up+.064,.303+nod,.104,pearl],[0,up+.089,.306+nod,.033,pearl]],11,true);
+  }
   const sway=.049*Math.sin(t*3);
   if(stage||habitat)oar(m,p,h,chestnut,honey,seal);
   else if(river){
@@ -87,10 +94,10 @@ export function otters(m,p){
       [.326,h*.478,-.139,.096,chestnut],[.356,h*.309,.086,.076,honey],
       [.391+.094*sway,.117,.238,.069,chestnut],[.423,.199+wrap*.038,.25,.058,honey],
       [.398,.222+wrap*.114,.251,.038,chestnut],[.351,.25+wrap*.117,.23,.002,seal]],9);
-  }else m.curve([[0,h-.014,-.381,.131,chestnut],[.038,h-.089,-.523,.106,chestnut],
-    [.149,.101,-.724,.087,chestnut],[.297,.111,-.84,.066,honey],
-    [.437+sway,.137,-.823,.049,chestnut],[.518+sway,.222,-.719,.027,honey],
-    [.51+sway,.277,-.624,.002,seal]],11);
+  }else m.curve([[0,h-.014,-.381,.133,chestnut],[.038,h-.089,-.523,.106,chestnut],
+    [.149,.123,-.712,.103,chestnut],[.297,.136+.074*alert,-.812,.092,honey],
+    [.437+sway,.164+.181*alert,-.781,.073,chestnut],[.477+sway,.254+.247*alert,-.696,.037,honey],
+    [.446+sway,.289+.264*alert,-.622,.002,seal]],11);
   for(const d of sides){
     const stride=.101*d*step;
     const tuck=(p.form?.mane??1);
@@ -122,5 +129,5 @@ export function otters(m,p){
     if(!river)holdCatch(m,p);
     winterCoat(m,p,chestnut,pearl);
     if(m.coarse)face(m,river);else rigid(m,'otter/face/'+river,q=>face(q,river));
-  },river?1.072:.97,-.087+nod,river?.136:.034*step);
+  },river?1.072:1.049+.119*alert,-.059+nod-.083*alert,river?.136:.034*step);
 }

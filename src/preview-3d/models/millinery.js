@@ -163,14 +163,35 @@ export function hood(m,id,dark,cloth,edge) {
       return [x*(1-.22*v),y-.053*v,z-.051*v];
     },13,2,dark,d<0);
   }
-  if(zealot)m.group(...band(.634,5.7),.385,()=>{
+  // A bias-cut gusset sweeps back from each temple. Both edges follow
+  // the hood exactly at its opening, then taper to a point at the nape.
+  if(zealot||ranger||id==='archer')for(const d of sides){
+    const lining=zealot?0xe3481a:ranger?0x258977:0x94bb34;
+    const n=m.coarse?8:14;
+    const gusset=(t,w,bias=0)=>{
+      const value=.299-.17*t+.029*Math.sin(5*t);
+      const u=.5+d*(value+(w-.46)*(.088+.062*t)*(1-t));
+      const v=(ranger?.748:zealot?.804:.637)*t+.027;
+      const [x,y,z]=rear(u,v);
+      const off=.008+.014*Math.sin(w*Math.PI)+bias;
+      return [x+d*off*(1-v),y+.006*(1-v),z-off*v];
+    };
+    sheet(m,gusset,n,4,(u,v)=>v===0||v===1?dark:tint(lining,.93+.272*(1-u)),d>0);
+    piping(m,t=>gusset(t,.833,.004),n,t=>.008*(1.19-t),welt,4);
+    if(!m.coarse)for(let j=1;j<4;j++){
+      const t=j*.159;
+      sheet(m,(u,v)=>gusset(t+.079*u+.094*v,.181+.511*v,.006),3,3,
+        (u,v)=>v===0?dark:welt,d>0);
+    }
+  }
+  if(zealot)m.group(...skive(.634,5.7,.023),.385,()=>{
     m.ellipsoid(0,-.011,0,.066,.072,.041,brass,13,7);
     m.curve([[0,-.062,.012,.009,0xe6390c],[0,-.012,.031,.061,0xff600c],
       [-.014,.027,.031,.046,0xffac16],[.003,.088,.029,.019,gold],
       [.026,.126,.028,0,gleam]],10);
     m.curve([[0,-.055,.067,0,gold],[0,-.022,.079,.024,gleam],
       [-.007,.001,.081,.017,gleam],[.004,.046,.07,0,gold]],7);
-  },1,-.12,-.364);
+  },1.47,-.12,-.364);
 }
 function lining(m,id,shade,cloth,edge) {
   const rogue=id==='rogue';

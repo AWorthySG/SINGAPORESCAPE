@@ -69,11 +69,16 @@ export const finishFragment=`
     float warm=max(0.,.33-key*key*2.);
     vec3 sun=mix(vec3(1.,.928,.802),vec3(.59,.758,1.),smoothstep(.42,.82,climate.y));
     vec3 blue=vec3(.68,.842,1.);
-    vec3 open=vec3(.507,.54,.613)+blue*(.16*lift+.03)+vec3(.17,.106,.058)*bounce;
-    vec3 diffuse=mix(vec3(.212,.217,.238)+.103*lift,
-      sun*(.455*front+.137*max(0.,key)),direct);
+    // Keep a rich blue fill on the return side and a narrow warm
+    // half-tone where the surface turns towards the sun. At game size
+    // the break between these two large planes survives a missing bump map.
+    vec3 open=vec3(.437,.461,.56)+blue*(.166*lift+.035)+vec3(.149,.084,.052)*bounce;
+    float turnLight=smoothstep(-.2,.235,key);
+    vec3 diffuse=mix(vec3(.276,.283,.291)+.113*lift,
+      sun*(.323*front+.236*turnLight+.122*max(0.,key)),direct);
+    open+=vec3(.035,.023,.008)*warm+blue*.032*lift;
     vec3 base=paint*(open+diffuse);
-    base+=blue*kick*(.072+.174*velvet)*skyLight+sun*.039*rim;
+    base+=blue*kick*(.047+.192*velvet)*skyLight+sun*.026*rim;
     // Fade fine patterning beyond arm's length. Orthographic galleries
     // have a unit view vector. Distant crowds only need the broad shading.
     float distanceToEye=length(view);
@@ -88,7 +93,7 @@ export const finishFragment=`
       // Fur and keratin scatter the key light. Tint the edge with the
       // coat, so a dark animal stays dark when it turns towards the sky.
       // Keep low-frequency colour breaks longer than individual hairs.
-      float nearCoat=max(legible,1.-smoothstep(6.,16.,distanceToEye));
+      float nearCoat=max(legible,1.-smoothstep(8.,20.,distanceToEye));
       float ripple=sin(17.3*p.x+9.7*p.y)*sin(23.4*p.y-11.8*p.x);
       float fibre=sin(61.*p.x+4.75*ripple-29.*p.y);
       float roll=kick*skyLight*velvet;
@@ -109,17 +114,17 @@ export const finishFragment=`
           float comb=dot(axis,p)+2.86*nap+1.73*ripple;
           guard=sin(comb)*cos(.57*comb+61.*p.y+fibre);
         }
-        coat*=.967+nearCoat*(.047*ripple+.039*nap*max(legible,closeup))+fine*.106*guard;
-        coat+=edge*(.039*soft+.086*roll+feather*.036*hard);
+        coat*=.945+nearCoat*(.066*ripple+.034*nap*max(legible,closeup))+fine*.081*guard;
+        coat+=edge*(.026*soft+.132*roll+feather*.038*hard);
         coat+=mix(paint,sun,.32)*(.083*velvet+.044*warm)*direct;
       }else if(kind<8.5){
         // Place the dark edge and the polished lip on the actual ridges
-        // of the scale swatch (four scales by six rows at 3.82 repeats).
-        vec2 row=p*vec2(15.28,22.92);
+        // of the scale swatch (four scales by six rows at 2.16 repeats).
+        vec2 row=p*vec2(8.64,12.96);
         float lip=fract(row.y+.173*cos(6.283185*row.x+3.141593*floor(row.y)));
         float seam=smoothstep(.743,.964,lip)-smoothstep(.964,1.,lip);
         float ridge=smoothstep(.31,.78,lip)-smoothstep(.78,.945,lip);
-        coat*=.987+.045*ripple*nearCoat+(.019+.065*ridge-.19*seam)*fine;
+        coat*=.987+.045*ripple*nearCoat+(.009+.083*ridge-.287*seam)*fine;
         coat+=mix(paint,sun,.29)*(.057*soft+.059*hard+.032*strip)*(.85+fine*ridge*.68);
         coat+=edge*(.076*velvet+.018*kick);
       }else if(kind<9.5){
@@ -130,10 +135,17 @@ export const finishFragment=`
       }else if(kind<10.5){
         // Translucent colour return in the meniscus. Keep the interior
         // saturated and catch small reflections along the turning edge.
-        float scatter=smoothstep(.15,.86,1.-facing);
-        coat=coat*(.84+.21*front+.029*ripple*nearCoat)+paint*(.168*bounce+.084*warm);
-        coat+=mix(blue,paint,.48)*(.19*scatter+.103*roll+.041*lift);
-        coat+=sun*(.07*soft+.229*hard+.211*hard*hard)+blue*.104*gleam;
+        float scatter=smoothstep(.16,.89,1.-facing);
+        // A returned band just inside the surface reads as the far
+        // wall of the gel. Separate the sky above it from the warmer
+        // ground bounce. No scene copy, blending pass or depth sort.
+        float edgeWave=facing+.024*ripple*nearCoat;
+        float beam=1.-smoothstep(.019,.141,abs(edgeWave-.382));
+        vec3 translucent=mix(blue,paint,.51);
+        coat=coat*(.785+.148*front+.065*ripple*nearCoat)+paint*(.254*bounce+.079*warm);
+        coat+=translucent*(.282*scatter+.113*roll+.04*lift+.084*sky);
+        coat+=mix(sun,paint,.38)*(.23*beam+.113*bounce)*skyLight;
+        coat+=sun*(.064*soft+.27*hard+.293*hard*hard)+blue*(.079*gleam+.105*strip);
       }else{
         float fluting=sin(dot(p,vec2(35.,143.))+1.93*ripple);
         coat*=1.+.035*ripple*nearCoat+.055*fluting*fine;
@@ -164,7 +176,7 @@ export const finishFragment=`
         base+=back*(.05+.119*velvet)+vec3(.104,.039,.007)*lip*skyLight;
         // A wide, soft reflection with a small brush of light on the
         // turned edge. Keep a warm, diffuse centre on the blush.
-        float glaze=(.081*soft+.041*hard+.024*gleam)*(.96-.64*peach);
+        float glaze=(.061*soft+.029*hard+.019*gleam)*(.93-.64*peach);
         base+=sun*glaze+blue*.025*kick*skyLight;
         base+=sun*paint*(.043*front+.067*velvet*direct)*(1.-.653*peach);
       }else if(kind<2.5){
@@ -173,7 +185,7 @@ export const finishFragment=`
         float bias=sin(20.*p.x+13.*p.y)*sin(32.*p.y-15.*p.x);
         float pile=(.28+.72*velvet)*(.54+.46*rough);
         vec3 thread=mix(paint,blue,.41);
-        base=dye*(.877+.106*front+.043*bias*sculpt)*woven(p,fine,bias);
+        base=dye*(.849+.145*front+.055*bias*sculpt)*woven(p,fine,bias);
         base+=paint*sun*(.064*bounce+.052*warm+.034*soft);
         base+=back*(.057+.252*pile)+thread*(.094*velvet+.039*kick)*skyLight;
       }else if(kind<3.5){
@@ -272,14 +284,17 @@ export const finishFragment=`
         base*=1.+.054*wash+detail*(.073+.039*bark)*grainLine;
         base+=sun*(.071-.047*bark)*soft;
       }else if(kind<24.5){
-        base*=1.+.055*wash+.047*detail*sin(p.x*74.+wash)*sin(86.*p.y);
+        // Skylight tints the exposed leaves chartreuse while a cooler
+        // coloured underside keeps separated sprays legible in shade.
+        base*=vec3(.891,.934,.927)+vec3(.148,.052,.014)*lift+
+          .078*wash+.038*detail*sin(p.x*74.+wash)*sin(86.*p.y);
         float through=max(0.,-dot(V,keyLight.xyz));
-        base+=paint*(.137*bounce+.082*warm+.044*velvet)+sun*(.057*soft+.033*hard);
+        base+=paint*(.106*bounce+.067*warm+.061*velvet)+sun*(.036*soft+.014*hard);
         base+=paint*vec3(.36,.422,.137)*through*through*direct*(.35+.65*abs(key));
       }else if(kind<25.5){
         float fault=sin(44.*p.y+13.*p.x+1.65*wash);
-        base*=1.+.058*wash+detail*(.049*fault+.048*sin(118.*p.x)*sin(87.*p.y));
-        base+=blue*(.053*soft+.079*hard);
+        base*=.983+.084*wash+detail*(.084*fault+.062*sin(118.*p.x)*sin(87.*p.y));
+        base+=blue*(.041*soft+.053*hard);
       }else if(kind<26.5){
         base*=.849+.13*sky+.057*wash;
         base+=mix(paint,sun,.58)*(.197*strip+.212*soft+.484*hard)+blue*.081*velvet;
@@ -335,7 +350,13 @@ export const finishFragment=`
         float edge=abs(fract(cell.y)-.856+1.6*pow(abs(fract(cell.x)-.5),2.));
         base+=paint*.111*closeup*(1.-smoothstep(.024,.151,edge));
       }
-      if(kind>9.5)base+=paint*(.32*bounce+.098*gleam-.18*sky)+blue*.069*strip;
+      if(kind>9.5){
+        // A jewel has a bright exit face on the opposite side of the
+        // key light and a band of colour at the change of facet.
+        float cut=smoothstep(.12,.58,-key)*(.56+.44*lift);
+        base+=paint*(.316*bounce+.103*gleam-.158*sky+.184*cut)+blue*.117*strip;
+        base+=mix(paint,sun,.48)*(.063*rim+.14*cut*direct);
+      }
       base+=blue*((.066+.095*water)*strip+.085*velvet)+sun*(.081*soft+.391*hard+.449*hard*hard*hard);
     }else if(kind<11.5){
       base+=sun*(.067*soft+.157*hard)+blue*.044*strip;

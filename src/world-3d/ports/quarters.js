@@ -1,3 +1,5 @@
+import {verandah} from './verandah.js';
+import {fiveFootWay,wares} from './fiveFootWay.js';
 import { sides, corners, base, stairs, plank, roof, templeRoof, pillar, archWindow, panes, lantern,
   cream, white, sand, clay, brick, red, teak, wood, gold, brass, sea, jade, steel, glass, navy, ochre,
   stone, ink, cedar, badge, loop, crate, bead, rosette, blossom, plantPot, leaf } from './masonry.js';
@@ -40,6 +42,7 @@ function shopRow(m,p) {
   for(const d of sides)m.group(.899*d,0,-.203,0,()=>{
     const wall=colors[d<0?0:1],paint=i===0?d>0?gold:0x316fab:i===2?sea:i===3?glass:teak;
     const decks=modern?2:1;
+    fiveFootWay(m,p,d,wall);
     m.box(0,.646+.59*decks,0,1.756,1.062+1.134*decks,1.816,wall);
     m.box(0,.648,.937,1.42,.944,.104,teak);
     if(!lod)for(let j=-2;j<=2;j++) m.box(j*.231,.623,.999,.161,.799,.039,j%2?teak:wood);
@@ -48,11 +51,8 @@ function shopRow(m,p) {
       const cloth=i===0||modern?d>0?gold:navy:village?d<0?red:jade:brick;
       if(village) awning(m,0,1.226,.846,1.691,.495,cloth,lod);
       else m.group(0,0,1.018,0,()=>roof(m,1.204,1.758,.717,.196,cloth,cloth,.021,lod));
-      if(!lod||village) {
-        m.box(0,.389,1.174,1.164,.271,.331,wood);
-        for(let j=-2;j<=2;j++)m.ellipsoid(.199*j,.593,1.193,.104,.091,.143,i===4?cream:j%2?gold:0xdc8137,7,4);
-      }
     }
+    wares(m,p,d);
     if(jonker||i===4)for(const a of sides)lantern(m,a*.551,.922,1.383,.109);
     for(let j=0;j<decks;j++) {
       const y=1.256+j*1.089;
@@ -114,6 +114,7 @@ function kampung(m,p) {
   m.box(0,h+.571,.694,.687,1.121,.114,teak);
   m.box(0,h+.563,.767,.031,1.117,.028,trim);
   rail(m,0,h+.081,1.114,3.122,body,trim,true,lod);
+  verandah(m,p,h,body,trim,jetty);
   if(jetty) {
     for(let j=0;j<4;j++)m.box(-.397,h+.081,1.159+.172*j,.957,.103,.161,cedar);
     lantern(m,-.658,h+1.2,.859);

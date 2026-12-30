@@ -1,5 +1,6 @@
 // Carapace and chelae. Keep the palm and fixed finger on one continuous
 // ridge. Only the opposing finger pivots, including on a broken boss claw.
+import {shieldLobes} from './scutum.js';
 import {contour,marking,rosette} from './contour.js';
 import {shade,sides} from './shapes.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
@@ -12,8 +13,8 @@ export function palm(m,d,base,edge,chip=false){
       [.037,.138,.099,base,.011,0,.033*d],[.071,.108,.082,base,.013,0,.056*d],
       [.102,.076,.069,lip,.016,0,.083*d],[.148,.056,.051,base,.021,0,.107*d]];
     if(chip)rows.push([.155,.046,.047,cut,.021,0,.093*d],[.164,0,0,cut,.018,0,.083*d]);
-    else rows.push([.19,.047,.042,base,.029,0,.108*d],[.234,.039,.031,edge,.039,0,.092*d],
-      [.269,.027,.021,edge,.052,0,.063*d],[.292,.013,.012,cut,.063,0,.027*d],
+    else rows.push([.19,.047,.042,edge,.029,0,.108*d],[.234,.039,.031,shade(edge,1.187),.039,0,.092*d],
+      [.269,.027,.021,cut,.052,0,.063*d],[.292,.013,.012,cut,.063,0,.027*d],
       [.302,0,0,cut,.068,0,.004*d]);
     m.lathe(rows,m.coarse?9:14,true,true);
     if(m.coarse)return;
@@ -42,7 +43,7 @@ export function finger(m,d,c,edge,chip=false){
       [.004,.062,.056,c,0,0,-.012*d],[.041,.051,.041,c,.003,0,-.033*d],
       [.091,.039,.034,c,.009,0,-.048*d]];
     if(chip)rows.push([.101,.035,.031,cut,.012,0,-.046*d],[.109,0,0,cut,.012,0,-.042*d]);
-    else rows.push([.149,.033,.027,edge,.009,0,-.041*d],[.199,.021,.018,edge,.011,0,-.014*d],
+    else rows.push([.149,.033,.027,shade(edge,1.184),.009,0,-.041*d],[.199,.021,.018,cut,.011,0,-.014*d],
       [.233,.011,.008,cut,.015,0,.016*d],[.249,0,0,cut,.019,0,.042*d]);
     m.lathe(rows,m.coarse?8:12,true,true);
     if(!chip&&!m.coarse)for(let j=0;j<3;j++){
@@ -61,23 +62,22 @@ export function chela(m,d,c,edge,hit,aperture=.53){
 export function carapace(m,top,face,belly,{broken=false,spots=false,tall=false,fleck=0}={}){
   const high=tall?.307:.265,shadeC=shade(top,.724),base=broken?shade(top,.747):top;
   const shell=contour(m,[[-.354,0,.047,.047],[-.304,.212,-.062,.163],
-    [-.214,.361,-.117,high*.86,.174],[-.101,.411,-.166,high,.161],
-    [.036,.422,-.191,high,.137],[.139,.39,-.186,high*.925,.187],
+    [-.214,.359,-.117,high*.768,.263],[-.101,.428,-.166,high*.969,.219],
+    [.036,.422,-.191,high,.193],[.139,.393,-.186,high*.926,.188],
     [.224,.334,-.163,.206,.132,face],[.287,.247,-.144,.167,-.081,face],
     [.344,.162,-.118,.123,-.114,face],[.375,.082,-.089,.078,0,face],
     [.393,0,-.018,-.018]],base,{n:22,belly,bib:-.443,back:shade(base,1.076)});
-  // Paired gastric grooves and swept lateral crests give the top plane
-  // individual lobes. They lie on the surface of each detail level.
+  shieldLobes(m,shell,base,broken);
   for(const d of sides){
-    marking(m,shell,[[-.289,.334*d,.004],[-.168,.408*d,.01],[-.021,.386*d,.012],
-      [.019,.571*d,.009],[.162,.715*d,.006],[.236,.982*d,.002]],shadeC);
+    if(spots&&m.coarse!==2)for(let i=0;i<3;i++){
+      const z=-.196+.091*i,a=d*(i===2?.581:.762);
+      rosette(m,(u,t,h)=>shell(u,t,h+.02),z,a,.032+(i%2)*.007,.118,
+        fleck||shade(base,1.424),shade(fleck||base,1.793));
+    }
     if(m.coarse)continue;
     marking(m,shell,[[-.282,.781*d,.001],[-.183,.854*d,.006],[-.133,.971*d,.012],
       [.047,1.164*d,.006],[.139,1.292*d,.001]],shadeC);
-    if(spots)for(let i=0;i<5;i++){
-      const a=(.689+.248*(i%2))*d;
-      rosette(m,shell,-.181+.085*i,a,(fleck?.032:.019)+.007*Math.cos(i),fleck?.132:.084,fleck||shade(top,1.342));
-    }
+
     for(let j=0;j<3;j++){
       const z=.075+.085*j;
       const [x,y,u]=shell(z,d*(.182+.041*j),-.003);

@@ -1,5 +1,6 @@
 import { sides, white, cream, plaster, glass, shade, steel, slate, navy, red, brick,
   base, pillar, stairs, gold, plank, bead } from '../ports/masonry.js';
+import {annexFronts} from './rear.js';
 import { canopy } from './roof.js';
 import { courses, facing, windowLight, mix } from '../../preview-3d/carpentry.js';
 import { letters } from '../city/letters.js';
@@ -157,10 +158,11 @@ export function annex(m,p) {
         m.box(0,h,0,w+.058,.071,.607,top);
         m.box(.088,h+.067,0,w*.307,.126,.319,hdb?cream:steel);
         const count=hdb?4:towers?2:7;
-        for(let j=0;j<(hdb?2:4);j++)for(const d of sides){
+        annexFronts(m,p,w,h,count,towers,hdb);
+        for(let j=0;j<(hdb?2:4);j++){
           for(let k=0;k<count;k++){
             const x=w*((k+.5)/count-.5);
-            m.box(x,h-.154-j*(hdb?.149:.267),.301*d,w*.81/count,hdb?.076:.194,.046,(k+j)%3?glass:navy);
+            windowLight(m,x,h-.154-j*(hdb?.149:.267),.301,w*.81/count,hdb?.076:.194,(k+j)%3?glass:navy,false);
           }
         }
       });

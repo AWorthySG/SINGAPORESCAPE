@@ -1,3 +1,4 @@
+import {hearthLight,vapour} from '../hearthLight.js';
 import {wood,teak,cedar,slate,ink,silver,gold,terracotta,red,sides,loop} from './details.js';
 
 import { surface,finish as F } from '../../preview-3d/surfaces.js';
@@ -35,19 +36,9 @@ function oven(m,lod,clay){
   }
 }
 function heat(m,t,clay){
-  const z=clay?.461:.413;
-  for(let j=-1;j<=1;j++){
-    const h=(j?.244:.329)+.054*Math.sin(t*8+j);
-    const q=Math.sin(5.47*t+j);
-    m.sweep([[j*.111,.132,z,.066,0xff921a],[j*.113,.172,z,.089,0xffb623],
-      [j*.109+.031*q,.226,z+.011,.064,0xff7322],[j*.096-.039*q,.099+.82*h,z,.039,0xee5316],
-      [j*.102+.037*Math.cos(t*7+j),.116+h,z,.002,0xf43718]],8,true);
-    m.ellipsoid(j*.09,.167,z+.072,.051,.084,.029,0xffcd38,7,4);
-  }
-  if(clay)for(let j=0;j<3;j++){
-    const u=(t*.56+j/3)%1;
-    m.ellipsoid(.077*Math.sin(3*u),1.038+.303*u,-.034,.067-.03*u,.059,.053,0xf3dfc7,6,4);
-  }
+  const far=m.coarse===2;
+  hearthLight(m,0,.127,clay?.46:.403,.189,.302,t,far);
+  if(clay&&!far)vapour(m,0,.979,-.031,.362,.112,t,true);
 }
 export function smithy(o,lod){
   const clay=o.def.type==='kiln';

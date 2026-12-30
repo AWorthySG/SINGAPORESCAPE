@@ -174,4 +174,5 @@ export function coif(m,p){
       for(const d of sides)m.group(...arc(.5+d*.472,.097,.014),d*1.05,()=>inlay(m,0,0,0,.041,p));
     }
   }
+  return arc;
 }

@@ -106,7 +106,9 @@ const fragment=(sun,detail)=>`
     // clipping rules, but no texture gradients, relief or lighting.
     if (ink>0.5) {
       ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
-      gl_FragColor=vec4(.105,.091,.168,1.);
+      vec3 pen=vec3(.105,.091,.168);
+      ${sun?'pen=throughAir(pen,mist,haze);':''}
+      gl_FragColor=vec4(pen,1.);
       return;
     }
     vec3 N=n*inversesqrt(max(dot(n,n),.00001)), V=normalize(view);
@@ -155,9 +157,9 @@ const fragment=(sun,detail)=>`
     vec3 peak=max(colour-.891,vec3(0.));
     vec3 span=vec3(.162,.151,.139);
     colour=min(colour,vec3(.891))+span*peak/(peak+span);
-    float contour=grain.z>.5?.132*rim+.121*(1.-smoothstep(.02,.21,facing)):
+    float contour=grain.z>.5?.186*rim+.164*(1.-smoothstep(.02,.243,facing)):
       .44*rim+.34*(1.-smoothstep(.067,.39,facing));
-    if(grain.z>95.5)contour+=.072*(1.-smoothstep(.04,.22,facing));
+    if(grain.z>95.5)contour+=.121*(1.-smoothstep(.04,.253,facing));
     else if(grain.z>63.5){
       float shell=step(abs(grain.z-65.),.5)+step(abs(grain.z-79.),.5);
       contour+=mix(.117,.32,shell)*(1.-smoothstep(.012,.237,facing));
@@ -172,7 +174,7 @@ const fragment=(sun,detail)=>`
       // Luminous parts are behind the glass or mounted on the sign. Lift
       // those surfaces after the daylight shadows but before the haze, so
       // the same windows and headlights appear in the water reflection.
-      if(grain.z>31.5&&grain.z<63.5){
+      if(grain.z>31.5&&grain.z<63.5&&abs(grain.z-60.)>=.5){
         float power=smoothstep(.078,.53,climate.y+.143*climate.x);
         float tag=floor(grain.z+.5);
         if(tag==50.){
@@ -181,14 +183,19 @@ const fragment=(sun,detail)=>`
           float post=smoothstep(.023,.068,abs(fract(room.x*3.19)-.5));
           vec3 interior=vec3(1.,.646,.284)*(.801+.124*blind)*(.826+.174*post);
           lit=mix(lit,interior+.178*lit,power*(.378+.397*facing));
+        }else if(tag==34.){
+          float centre=smoothstep(.05,.89,facing);
+          vec3 silk=paint*vec3(1.17,1.04,.851)+centre*vec3(.253,.179,.042);
+          lit=mix(lit,max(lit,silk),power);
         }else{
           vec3 source=tag==47.?paint*1.089:tag==42.?vec3(1.,.953,.819):vec3(.751,.936,1.);
           lit=mix(lit,max(lit,source),power*.946);
         }
       }
-      float fog=smoothstep(haze+.5,haze+25.,length(view));
-      lit=mix(lit,mist,fog*.93);
     `:''}
+    // Flames keep their own temperature in shadow and in the gallery.
+    if(abs(grain.z-60.)<.5)lit=mix(lit,paint,.91);
+    ${sun?'lit=throughAir(lit,mist,haze);':''}
     gl_FragColor=vec4(lit,1.);
   }`;
 

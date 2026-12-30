@@ -32,6 +32,51 @@ function sparkArc(m,s,c,t,r) {
   }
 }
 
+// Shapes live in the impact mesh. A tapered hot tip uses eight faces
+// in place of a capped cylinder and still reads as the spark slows.
+function streak(m,x,y,z,view,s,k,colour) {
+  const vx=s.vx*.81,vy=-s.vy*.81;
+  const r=k*.576,inv=r/(Math.hypot(vx,vy)||1);
+  const dx=view.right[0],dz=view.right[2];
+  const side=vy*inv,up=vx*inv;
+  const tip=[x+dx*.178*vx,y+.178*vy,z+dz*.178*vx];
+  const tail=[x-dx*vx,y-vy,z-dz*vx];
+  const a=[x+side*dx,y-up,z+side*dz],b=[x-r*dz,y,z+r*dx];
+  const c=[x-side*dx,y+up,z-side*dz],d=[x+r*dz,y,z-r*dx];
+  m.tri(a,b,tip,0xfff7d5);m.tri(b,c,tip,0xfff7d5);
+  m.tri(c,d,tip,colour);m.tri(d,a,tip,colour);
+  m.tri(a,b,tail,colour);m.tri(b,c,tail,colour);
+  m.tri(c,d,tail,colour);m.tri(d,a,tail,colour);
+}
+
+function fragment(m,k,c,paper) {
+  if(paper){
+    // A folded strip catches light on alternate sides as it tumbles.
+    const a=[-k,-k*.392,0],b=[-k,k*.457,0],e=[0,-k*.438,k*.416],f=[0,k*.422,k*.346];
+    m.quad(a,b,f,e,c);
+    m.quad(e,f,[k,k*.339,-k*.346],[k,-k*.452,-k*.239],c);
+    return;
+  }
+  const a=[-.618*k,.39*k,0],b=[.219*k,.536*k,-.318*k],d=[.534*k,-.354*k,0],e=[-.693*k,-.57*k,.069*k];
+  for(const v of [[.138*k,.07*k,.445*k],[-.311*k,-.148*k,-.348*k]]){
+    m.tri(a,b,v,c);m.tri(b,d,v,c);m.tri(d,e,v,c);m.tri(e,a,v,c);
+  }
+}
+
+function dust(m,x,y,z,r,s,t,c) {
+  // Low broken curls. Carry the wind from the original particle and
+  // lift only its free end so dust never turns into solid round beads.
+  const rows=[];
+  const dx=s.vx*.935,dz=s.vy*.708;
+  for(let i=0;i<5;i++){
+    const f=i*.25,a=s.rot+f*4.672+t*2.36;
+    const len=(.341+.736*f)*r;
+    rows.push([x+len*Math.sin(a)+dx*f,y+r*(1.23*f-.5),
+      z+len*Math.cos(a)+dz*f,r*(.027+.528*Math.sin(f*Math.PI)),c]);
+  }
+  m.sweep(rows,4);
+}
+
 export function impacts(scene) {
   const {game,view,mesh:m,marks,calm}=scene;
   const pool=game.cfx;
@@ -98,11 +143,7 @@ export function impacts(scene) {
     if(count++>=limit)continue;
     const k=width*Math.min(1,life*2.51);
     switch(kind) {
-      case K.SPARK: {
-        const a=s.vx*.807,b=s.vy*.807;
-        m.rod(x,y,z,x-a*view.right[0],y+b,z-a*view.right[2],k*.557,c,4);
-        break;
-      }
+      case K.SPARK: streak(m,x,y,z,view,s,k,c);break;
       case K.TWINKLE: case K.STAR: {
         const r=kind===K.TWINKLE?width*1.75*Math.sin(t*Math.PI):k;
         m.group(x,y,z,view.angle,()=>badge(m,0,0,0,r,c,kind===K.STAR?5:4),1,-view.tilt,s.rot);
@@ -127,10 +168,10 @@ export function impacts(scene) {
         break;
       }
       case K.CHIP: case K.CONFETTI:
-        m.group(x,y,z,view.angle+s.rot*1.62,()=>m.box(0,0,0,k*1.65,k,.024,c),1,.743*s.rot,s.rot);
+        m.group(x,y,z,view.angle+s.rot*1.62,()=>fragment(m,k,c,kind===K.CONFETTI),1,.743*s.rot,s.rot);
         break;
-      case K.DOT: case K.CLOUD:
-        m.ellipsoid(x,y,z,k,k*.944,k,c,6,4); break;
+      case K.CLOUD: dust(m,x,y,z,k,s,t,c);break;
+      case K.DOT: m.ellipsoid(x,y,z,k,k*.944,k,c,6,4);break;
     }
   }
 }

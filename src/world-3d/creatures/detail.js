@@ -2,22 +2,22 @@
 // Local +z is the outward normal. Overlap roots so individual locks don't
 // turn into a row of floating triangles when the animal turns away.
 import {finish,surface} from '../../preview-3d/surfaces.js';
+import {tuft} from './tufts.js';
 import {shade} from './shapes.js';
 
 export function ruff(m,x,y,z,yaw,fall,w,h,c,light,number=5){
-  if(m.coarse)return;
-  const root=shade(c,.72),low=shade(c,.88),high=light??shade(c,1.16);
+  if(m.coarse===2&&number<6)return;
+  const count=m.coarse===2?2:m.coarse?Math.min(number,3):number;
+  const low=shade(c,.811),high=light??shade(c,1.167);
   m.group(x,y,z,yaw,()=>{
-    for(let i=0;i<number;i++){
-      const u=(i+.5)/number*2-1,j=u*w;
-      const t=.873+.147*Math.sin(2.73*i+fall)+.118*Math.cos(4.79*i+yaw);
-      const L=h*t*(1-.37*u*u),r=w/number*(1.66-.39*u*u);
-      const lead=j*.293+L*(.274*Math.sign(yaw)+.154*Math.sin(i*1.42));
-      m.curve([[j*.73,.45*L,-1.29*r,.54*r,root],[j,.079*L,-.561*r,r,c],
-        [j+lead*.59,-.494*L,-.02*r,.71*r,i%2?c:low],
-        [j+lead,-.908*L,.37*r,.21*r,high],[j+lead*1.21,-L,.52*r,.001,high]],6);
-      if(i%2)m.sweep([[j-.27*r,.04*L,.314*r,.001,c],[j+lead*.55,-.435*L,.688*r,.08*r,high],
-        [j+lead,-.87*L,.514*r,.001,high]],4,true);
+    for(let i=0;i<count;i++){
+      const u=(i+.5)/count*2-1,j=u*w;
+      const t=.913+.167*Math.sin(2.73*i+fall)+.151*Math.cos(4.79*i+yaw);
+      const L=h*t*(1-.37*u*u),r=w/count*(1.76-.416*u*u);
+      const lead=j*.421+L*(.328*Math.sign(yaw)+.154*Math.sin(i*1.42));
+      tuft(m,j*.82,.411*L,-.81*r,lead,-1.44*L,1.67*r,r,i%2?c:low,high,[0,0,1],.562);
+      if(!m.coarse&&i%2===0)tuft(m,j*.708,.378*L,-.302*r,
+        lead-.251*r,-1.03*L,1.618*r,r*.604,c,high,[0,0,1],.46);
     }
   },1,-.096,fall);
 }

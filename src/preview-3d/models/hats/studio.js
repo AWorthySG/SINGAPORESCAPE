@@ -3,6 +3,7 @@
 import { piping, sheet, tint } from '../../modelling.js';
 import { finish, surface } from '../../surfaces.js';
 import { bead, gold, gleam, ink, pearl, silver, sides, tau } from '../figure.js';
+import {hairline} from './hairline.js';
 import { lock } from '../tresses.js';
 
 const colours={
@@ -130,6 +131,7 @@ function chignon(m){
 
 export function workStyle(m,hat){
   if(Object.hasOwn(colours,hat))surface(m,finish.hair,()=>crop(m,hat));
+  hairline(m,hat);
   switch(hat){
     case 'pins':chignon(m);break;
     case 'bow':bows(m);break;

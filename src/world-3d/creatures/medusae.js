@@ -88,6 +88,19 @@ function bell(m,n,at,k,wide,drop,field){
         m.ellipsoid(...p,r,r,r,h===2?pearl:ice,6,3);
       }
     }
+    // A scalloped arc and dewdrops give the scale and depth of the
+    // bell even when the small ripples disappear on a narrow screen.
+    const pearls=[];
+    for(let i=0;i<=6;i++){
+      const u=i/6;
+      const p=at(.541+.232*Math.sin(Math.PI*u),a+u*tau/n,.007);
+      pearls.push([...p,i===3?.008:.004,i%2?ice:0xfa98e3]);
+      if(i===3||(!m.coarse&&i%3===1)){
+        const r=i===3?.014:.009;
+        m.ellipsoid(...p,r,r,r,ice,6,3);
+      }
+    }
+    m.sweep(pearls,4,true);
     // Each canal forks over the coronal groove.
     m.sweep(stations.slice(1).map((v,i)=>[...at(v,a,.004),i===5?.005:.008,i<3?k:ice]),5,true);
   }
@@ -161,12 +174,12 @@ export function boxMedusa(m,p,skirt,c,k,f,altitude){
       const z0=r*.648*Math.cos(a),x0=r*.642*sign;
       const l=(.381+.179*(j%3)*.5+.042*Math.sin(j*1.166))*train*
         (field?(j%2?.757:1.139):.984);
-      const rows=[],steps=m.coarse?8:21;
+      const rows=[],steps=m.coarse===2?8:m.coarse?13:21;
       for(let b=0;b<=steps;b++){
         const v=b/steps,q=4.1*t+1.18*a-v*(field?5.562:8.364)+offset;
-        const trail=v*Math.cos(q)*.112;
+        const trail=v*Math.cos(q)*.119+.061*v*v*Math.sin(a+1.87);
         const x=x0+v*(x0*fan*(field?.548:.219)+drift)+trail+sign*.086*curl*Math.sin(v*3);
-        const z=z0+.118*v*Math.sin(q+.59)+.426*hit*v;
+        const z=z0+.118*v*Math.sin(q+.59)+.426*hit*v+.053*v*v*Math.cos(a+1.87);
         const fall=.063+v*l*(.89+.11*reach)-curl*.08*v*v*Math.sin(q-.61);
         const clearance=(altitude-.079+horizontal*x-along*z)/vertical;
         const tip=Math.max(0,fall-clearance+.098);

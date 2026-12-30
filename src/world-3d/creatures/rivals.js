@@ -1,3 +1,4 @@
+import {blade,cowl,flintlock,sling} from '../forms/trailKit.js';
 import {mantle,hat,hoodSeam,swag,grip} from '../forms/highway.js';
 import {buckler,crest,visor} from '../forms/shieldwork.js';
 import {toyol} from '../forms/toyols.js';
@@ -15,19 +16,14 @@ import {closedHand} from '../../preview-3d/models/hands.js';
 import {cheek,shade,smile,lock,dark,rose,pearl,gold,sides} from './shapes.js';
 import {pinions,coals,ember} from '../forms/imps.js';
 import {bead,badge} from '../../preview-3d/models/figure.js';
-import {leaf,rosette} from '../field/details.js';
+import {leaf} from '../field/details.js';
 
 const wine=0x982734,red=0xdd3941,brass=0xc4782d,leather=0x73402d,cloth=0xa9602d;
-const ink=0x2b2038,bone=0xffe4b6,silver=0xb8cfe4,steel=0x5c7291;
+const ink=0x2b2038,bone=0xecd0a4;
 function weapon(m,key,hit,scale){
   if(key==='outlaw'){
-    m.rod(0,-.096,-.037,0,.11,.032,.039,leather,8);
-    m.rod(0,.069,-.117,0,.078,.34,.048,ink,8);
-    m.rod(0,.082,.036,0,.083,.268,.052,brass,9);
-    m.rod(0,.078,.296,0,.078,.346,.063,gold,9);
-    m.rod(0,.078,.347,0,.078,.356,.037,ink,9);
+    flintlock(m);
     if(hit>.746)m.rod(0,.078,.357,0,.078,.426,.013,0xffce62,6);
-    bead(m,0,.132,-.039,.037,gold);
     if(hit>.746)badge(m,0,.079,.426,.103*(hit-.746)*4,0xffec8e,5);
     return;
   }
@@ -48,12 +44,7 @@ function weapon(m,key,hit,scale){
     const h=spear?.298:.115;
     if(!spear)m.rod(-.097,h,.005,.097,h,.005,.029,brass,7);
     m.frustum(0,h,0,.053,.035,.083,gold,8);
-    const point=key==='bandit'?-.088:0;
-    m.group(0,h+.029,0,0,()=>{
-      m.lathe([[0,.048,.018,steel],[.041,spear?.097:.063,.027,silver],[length*.68,.055,.023],
-        [length,.002,.002,pearl,0,0,point]],4);
-      m.rod(-.019,.02,.016,point*.386,length*.753,.019,.01,pearl,5);
-    },spear?.827:1);
+    blade(m,h,length,key==='bandit',spear);
   }
 }
 function head(m,p,c){
@@ -79,6 +70,7 @@ function head(m,p,c){
       [.193,.246,.201,cloth,-.059,0,-.031],[.274,.161,.169,leather,-.079,0,-.094],
       [.317,.073,.098,cloth,-.11,0,-.18],[.33,0,0,cloth,-.131,0,-.238]],16,true,true);
     hoodSeam(m,p);
+    cowl(m);
     m.ellipsoid(0,-.012,.169,.246,.228,.117,0xf8ad57,14,7);
     m.ellipsoid(0,-.012,.189,.221,.208,.124,0xffefca,14,8);
     for(const d of sides){
@@ -98,7 +90,12 @@ function head(m,p,c){
     for(const d of sides){
       const x=.106*d;
       m.curve([[x-.046,0,.236,.013,dark],[x,.043,.251,.017],[x+.046,0,.237,.012]],6);
-      for(let i=0;i<3;i++)lock(m,d*.191,.061,.073-i*.084,.078*d,-.192-.039*i,-.06,.076,ink,0x51324b);
+      for(let i=0;i<3;i++){
+        m.curve([[d*.143,.106,.105-.066*i,.059,ink],[d*.223,.067,.116-.077*i,.076,0x412036],
+          [d*(.266+.012*i),-.044,.071-.083*i,.065,0x36213a],
+          [d*.258,-.104-.037*i,.045-.136*i,.033,0x4b2943],
+          [d*(.283+.026*i),-.137-.021*i,-.034-.166*i,.002,ink]],7);
+      }
     }
     for(let i=-3;i<=3;i++){
       const z=-.183+.01*i*i;
@@ -120,7 +117,7 @@ function head(m,p,c){
 
 function mossStone(m,p){
   const {hit,t,step}=p;
-  const granite=0x676272,growth=0x779e38,clay=0x99846d;
+  const granite=0x625b6c,clay=0xa48a70;
   const {stage}=p.form||{};
   const height=stage==='young'?.306:stage==='elder'?.341:stage==='celestial'?.518:stage==='dire'?.489:.41;
   const y=height+.028*Math.abs(step)-hit*.061;
@@ -138,8 +135,7 @@ function mossStone(m,p){
     crag(m,d*.353,y+.201,.039,.203,.179,.197,clay,.476*d);
     if(!m.coarse)for(let j=0;j<3;j++)crag(m,d*(.249+.076*j),y+.247,.176-.014*j,
       .056,.067,.053,granite,.302*j);
-    m.ellipsoid(d*.342,y+.324,.052,.167,.069,.157,growth,9,5);
-    if(!m.coarse)mossCover(m,.357*d,y+.353,.053,d===1?.82:.657);
+    mossCover(m,.359*d,y+.349,.056,d===1?.973:.836);
   }
   m.lathe([[y-.216,.17,.111,granite],[y-.138,.244,.192],[y+.109,.347,.249,clay],[y+.216,.211,.163],[y+.24,0,0]],8);
   for(const d of sides){
@@ -151,14 +147,21 @@ function mossStone(m,p){
     crag(m,0,-.131,.109,.224,.104,.151,clay,-.069);
     m.curve([[-.132,-.119,.204,.008,dark],[-.051,-.092,.252,.016,dark],[.081,-.093,.252,.017,dark],[.148,-.121,.19,.006,dark]],6);
     for(const d of sides) {
-      m.ellipsoid(d*.108,.014,.204,.071,.04,.037,0xffa833,8,5);
+      m.group(d*.108,.018,.204,d*.394,()=>{
+        m.ellipsoid(0,0,0,.098,.062,.042,0x351f29,9,5);
+        m.ellipsoid(0,.005,.029,.076,.039,.032,0xff8c1b,8,5);
+        m.ellipsoid(-.008*d,.001,.053,.019,.032,.013,0xffed84,7,4);
+      },1,0,.302*d);
       m.group(d*.124,.086,.197,-d*.231,()=>crag(m,0,0,0,.127,.051,.073,clay,.167*d),1,0,d*.403);
     }
-    m.ellipsoid(-.051,.19,0,.226,.073,.164,growth,9,5);
-    rosette(m,.021,.214,0,.142,0x469347,5,.66);
-    rosette(m,-.079,.272,.039,.109,gold,6,.345);
-    bead(m,-.079,.297,.039,.031,brass);
-  },1,.144*hit);
+    crag(m,0,-.034,.208,.076,.073,.082,granite,-.281);
+    crag(m,-.066,-.169,.202,.084,.053,.061,granite,.309);
+    mossCover(m,-.046,.183,-.054,.986,true);
+    if(!m.coarse){
+      crag(m,.144,.176,.039,.067,.056,.071,clay,.274);
+      crag(m,.128,.112,.108,.053,.047,.07,granite,.034);
+    }
+  },1,-.176+.318*hit);
 }
 
 export function brute(m,p){
@@ -173,21 +176,36 @@ export function brute(m,p){
   for(const d of sides){
     const z=d*step*.14+.048+d*(.038+(gripPose?.step??0));
     const h=.079+Math.max(0,d*step*.105);
-    m.sweep([[.089*d,y-.033,0,.081,skin],[(guard?.179:.144)*d,.234+.026*d*step,z+(guard?.084:.039),skel?.04:.061],
-      [.151*d,h,z,skel?.034:.056]],7);
-    if(skel){
+    if(!skel)m.sweep([[.089*d,y-.033,0,.081,skin],[(guard?.179:.144)*d,.234+.026*d*step,z+(guard?.084:.039),.061],
+      [.151*d,h,z,.056]],7);
+    else{
+      const knee=.234+.026*d*step,end=shade(bone,.774);
+      m.sweep([[.086*d,y-.055,.016,.051,end],[.122*d,y-.118,.024,.044,bone],
+        [.134*d,y-.184,z*.779,.027,bone],[.147*d,knee+.036,z+.026,.039,end],
+        [.144*d,knee,z+.039,.04,bone],[.138*d,knee-.047,z+.02,.026,end],[.151*d,h,z,.032,bone]],7,true);
       m.sweep([[.144*d,.234+.026*d*step,z+.039,.037,bone],[.186*d,.182,z+.044,.019,bone],
         [.157*d,h,z+.022,.028,bone]],6);
       bead(m,.144*d,.234+.026*d*step,z+.04,.049,bone);
     }
-    const barefoot=skel||imp;
+    const barefoot=skel||imp||guard;
     m.group(.15*d,h,z,.246*d,()=>{
       if(skel)bead(m,0,.016,.018,.041,bone);
       const boot=barefoot?skin:leather;
       contour(m,[[-.093,0,0,0],[-.062,.057,-.052,.061],
         [.013,.082,-.064,.093],[.081,.096,-.064,.042],[.147,.077,-.049,.027],
         [.191,0,-.028,-.028]],boot,{n:10,belly:barefoot?shade(boot,.841):ink});
-      if(barefoot)for(let i=-1;i<=1;i++)m.sweep([[i*.041,-.007,.079,.027,skin],
+      if(guard){
+        for(let i=-1;i<=1;i++){
+          const x=i*d,l=.246-.023*(i+1);
+          m.sweep([[x*.038,-.006,.058,.032,skin],[x*.047,-.014,.116,.036,skin],
+            [x*.053,-.033,l-.04,.031,shade(skin,1.279)],
+            [x*.056,-.048,l,.011,shade(skin,.639)]],6,true);
+          if(!m.coarse)m.sweep([[x*.053,-.019,l-.051,.017,0xbc9e55],
+            [x*.056,-.024,l-.014,.011,0xfedca4],[x*.056,-.033,l+.003,.002,pearl]],6,true);
+        }
+        m.frustum(0,.083,.01,.07,.079,.049,leather,8);
+        m.frustum(0,.103,.011,.081,.08,.017,brass,8);
+      }else if(barefoot)for(let i=-1;i<=1;i++)m.sweep([[i*.041,-.007,.079,.027,skin],
         [i*.053,-.026,.146,.026,skin],[i*.061,-.031,.201-i*i*.027,.021,imp?bone:skin],
         [i*.064,-.059,.222-i*i*.025,imp?.001:.011,bone]],6,true);
       else m.lathe([[.006,.069,.074,dark],[.078,.087,.068,leather],
@@ -219,7 +237,20 @@ export function brute(m,p){
         m.curve([[0,.092*j+.077,-.047,.023,bone],[.096*d,.099*j+.085,-.074,.022,bone],
           [.161*d,.093*j+.072,.029,.027,bone]],6);
       }
-      m.ellipsoid(0,-.12,0,.168,.063,.106,bone,11,6);
+      const joint=shade(bone,.681);
+      m.lathe([[-.049,0,0,joint,.158],[-.007,.021,.017,bone,.154],
+        [.097,.033,.021,bone,.158],[.146,.026,.018,joint,.123],[.164,0,0,bone,.104]],7,true);
+      for(const d of sides){
+        // A tilted pelvic arch leaves daylight on both sides of the
+        // sacrum and a socket for each upper leg.
+        m.sweep([[0,-.079,-.013,.05,joint],[d*.084,-.064,-.044,.042,bone],
+          [d*.154,-.044,-.021,.05,bone],[d*.148,-.089,.016,.031,bone],
+          [d*.102,-.124,.021,.039,joint],[d*.077,-.093,.086,.021,bone],
+          [0,-.096,.096,.025,bone]],7,true);
+        if(!m.coarse)m.sweep([[d*.034,.139,-.063,.012,joint],
+          [d*.126,.147,-.071,.037,bone],[d*.126,.072,-.091,.025,bone],
+          [d*.068,.036,-.088,.004,joint]],6,true);
+      }
     }else{
       const waist=guard?.186:imp?.139:.203;
       m.lathe([[-.191,0,0,leather],[-.134,waist*.93,.151,dress,.02],
@@ -227,7 +258,7 @@ export function brute(m,p){
         [.098,waist+.044,.163,dress],[.161,waist+.021,.123,dress,.017],
         [.226,.089,.079,skin,.031],[.261,0,0,skin,.031]],14,true,true);
       if(!imp) {
-        if(guard||outlaw||bandit)m.rod(-.131,.177,.123,.145,-.053,.162,.041,brass,8);
+        if(guard||outlaw||bandit)sling(m,outlaw,guard);
         m.lathe([[-.129,waist+.012,.171,brass,.018],[-.119,waist+.019,.173,leather,.018],
           [-.068,waist+.022,.172,leather,.018],[-.058,waist+.011,.169,brass,.018]],14,true);
         m.block(0,-.094,.193,.093,.068,.027,gold,.011);
@@ -271,8 +302,11 @@ export function brute(m,p){
         elbow[1]+=.539*lift;
         if(guard&&leading)hand[0]-=.066*ready;
       }
-      m.curve([[d*.148,.128,0,skel?.034:.083,dress],[...elbow,skel?.031:.068,skin],
-        [...hand,skel?.026:.049]],8);
+      if(skel) {
+        m.sweep([[d*.149,.128,0,.053,bone],[d*.206,.118,-.019,.032,bone],
+          [d*.264,.106,-.006,.021,bone],[...elbow,.032,shade(bone,.721)],
+          [...hand,.024,bone]],7,true);
+      }else m.curve([[d*.148,.128,0,.083,dress],[...elbow,.068,skin],[...hand,.049]],8);
       if(bandit||outlaw){
         const forearm=a=>elbow.map((v,i)=>v+a*(hand[i]-v));
         m.sweep([[...forearm(.13),.076,dress],[...forearm(.22),.079,brass],
@@ -293,6 +327,6 @@ export function brute(m,p){
           (outlaw?0:gripPose?.roll??(guard?.137:.27))*(1-draw));
       }
     }
-    m.group(0,(skel?.453:imp?.347:guard?.371:.383)-.057*hit,(imp?.147:.049)+.083*hit,0,()=>head(m,p,skin),guard?.936:bandit?.913:1,.146*hit,.045*step);
+    m.group(0,(skel?.453:imp?.347:guard?.371:.383)-.057*hit,(imp?.147:.049)+.083*hit,0,()=>head(m,p,skin),guard?.936:bandit?.913:1,skel?-.156+.302*hit:.146*hit,.045*step);
   },1,.125*hit);
 }

@@ -5,7 +5,7 @@ import {ready,snakeCoat,superciliary} from './coloursnake.js';
 import {sail,frill,pads} from './frills.js';
 import {vane} from './vanes.js';
 import {carapaceDome} from './domes.js';
-import {toadBack,toadFace,throatSac,toes,foldedLeg} from './amphibian.js';
+import {toadBack,toadFace,toes,foldedLeg} from './amphibian.js';
 import {coilSkin} from '../bosses/scutes.js';
 import {throat} from '../bosses/belly.js';
 import {scaledHead} from './saurian.js';
@@ -33,7 +33,10 @@ export function frog(m,p) {
     const throatColour=ember||drain?0xffb326:lemon||dew||amber?0xffed89:pearl;
     const puff=(drain?.048:croak?.039:.019)*(.84+Math.cos(t*5))+
       (drain?.039:croak?.057:grand?.028:.008)+(p.windup?.043:0);
-    const back=toadBack(m,c,throatColour,(pine?.051:lemon?-.022:.022)*mane);
+    const headH=leaf?.167:drain?.244:lemon?.152:amber?.129:dew?.168:croak&&habitat?.232:stage==='elder'?.196:grand?(habitat?.108:.165):.128;
+    const sacSize=drain?1.341:croak?(habitat?1.047:1.213):grand&&!habitat?1.103:1;
+    const back=toadBack(m,c,throatColour,(pine?.051:lemon?-.022:.022)*mane,
+      {size:sacSize,puff,height:headH,glide:glide||lemon||dew});
     if(flying&&(amber||plum||p.form?.habitat))for(const d of sides){
       const count=amber?4:2;
       for(let j=0;j<count;j++){
@@ -49,15 +52,11 @@ export function frog(m,p) {
       const [x,b,y]=back(z,d*v,.001);
       m.ellipsoid(x,b,y,.023,.02,.033,i%2?light:shade(c,.791),7,4);
     }
-    const headH=leaf?.167:drain?.244:lemon?.152:amber?.129:dew?.168:croak&&habitat?.232:stage==='elder'?.196:grand?(habitat?.108:.165):.128;
-    m.group(0,headH,.119,0,()=>toadFace(m,c,throatColour,{leaf:leaf?1+.146*Math.cos(t*5)+.23*hit:0,frown:ember||pine||grand&&habitat,
+    m.group(0,headH,.119,0,()=>toadFace(m,c,throatColour,{call:hit,leaf:leaf?1+.146*Math.cos(t*5)+.23*hit:0,frown:ember||pine||grand&&habitat,
       brow:amber?1.198:drain?.881:lemon?1.117:dew?1.238:pine?1.027:grand&&!habitat?1.276:croak?.941:1,ridge:crest?.019:.008,
       gaze:amber?0xf97014:flying?0x8bc23a:lemon?0x725412:0xffbe35}),
     lemon?.878:drain?.929:dew?.972:stage==='ancient'?1.103:1,lemon?-.209:drain?-.17:leaf?.091:-.045);
     frogCloak(m,p,c,back);
-    const sacSize=drain?1.341:croak?(habitat?1.047:1.213):grand&&!habitat?1.103:1;
-    m.group(0,drain?.017:croak?.028:grand&&!habitat?-.023:-.052,drain?.022:0,0,
-      ()=>throatSac(m,throatColour,puff),sacSize,drain?-.047:croak?.022:0);
     for (const d of sides) {
       const stretch=(lemon?.856:amber?.851:flying?.412:drain?.343:leaf?.326:grand?(habitat?.241:.648):croak?.167:0)+.485*hit;
       const lift=dew&&d>0||habitat&&(glide&&d<0||grand&&d>0);
@@ -78,15 +77,11 @@ export function frog(m,p) {
             [...at(.955,.236*i+.231,.005),.002,light]],4);
         }
       }
-      m.curve([[.181*d,.051,.037,.057,c],[d*(.276+(amber?.089:0)),-.052+beat*.309,.015,.058,c],
+      m.curve([[.167*d,.051,.012,.062,c],[d*(.235+(amber?.054:0)),.017+beat*.186,.056,.075,c],
+        [d*(.277+(amber?.089:0)),-.052+beat*.309,.015,.053,c],
         [x*.968,(v-.087)*.5+beat*.126,z-.097,.044,light],[x,v,z,.028,c]],8);
       m.group(x,v,z,d*(glide?.419:.109),()=>toes(m,0,0,0,d,pads,glide||dew||lemon),(.757+.243*reach)*(amber?1.408:lemon||dew?1.256:1),lift?-1.226:lemon?-.671:0);
     }
-    const lip=headH-.019+(lemon||drain?.043:0);
-    const mouth=lemon?.333:drain?.344:stage==='ancient'?.397:.366;
-    m.ellipsoid(0,lip,mouth,.104,.034+.036*hit,.023,dark,10,6);
-    m.ellipsoid(0,lip-.021,mouth+.015,.073,.026,.014,0xef6761,9,5);
-    if (hit>0) m.sweep([[0,lip,mouth,.031,0xff8a87],[.061,lip-.014,.391+.402*hit,.03,0xf46b7d],[.038,lip,.412+.652*hit,.02,0xff9486]],6);
   },1,(amber?.114:lemon?-.251:dew?-.091:drain?-.127:.047)+.08*hit,
   glide&&habitat?.144:lemon?.16:0);
 }

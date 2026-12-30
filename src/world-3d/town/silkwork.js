@@ -131,6 +131,31 @@ function workVest(m,g,id,c,t){
   if(!half)pouch(m,g,0,.375,t,.042,id==='town_transit_daniel',.622);
 }
 
+// A capelet of overlapping lames covers the back and shoulders. Short
+// half plates on each side clear the spear and the moving shield arm.
+function spaulders(m,g,padded) {
+  const n=m.coarse?14:24, dark=padded?0x552134:0x1e3456;
+  const base=padded?0xa53729:steel, high=padded?0xff9f31:silver;
+  surface(m,padded?finish.leather:finish.metal,()=>{
+    for(let j=2;j>=0;j--){
+      const shape=(u,v)=>{
+        const a=(u-.5)*(padded?4.66:4.48);
+        const span=.985-.168*j-.219*v+.066*Math.abs(Math.sin(.863*a));
+        const r=.014+.048*v+.035*Math.sin(Math.PI*v)-.004*j;
+        return g(Math.PI+a,span,r);
+      };
+      sheet(m,shape,n,4,(u,v)=>v===0?dark:v===1?high:tint(base,1.245-.319*v+.12*Math.cos(u*18)),true);
+      piping(m,t=>shape(t,.923),n,.0087,padded?brass:gold,4);
+      if(!m.coarse)for(const k of [.054,.299,.701,.946])bead(m,...shape(k,.61),.016,gold);
+    }
+  });
+  m.group(...g(Math.PI,.736,.091),Math.PI,()=>{
+    m.ellipsoid(0,0,0,.12,.131,.039,dark,10,5);
+    m.ellipsoid(0,0,.024,.101,.111,.024,padded?brass:navy,10,5);
+    badge(m,0,0,.043,.094,gold,padded?4:5);
+  });
+}
+
 function cargo(m,g,k,s,c,t) {
   const {id}=s;
   const suit=k==='crew',watch=k==='guard',dive=k==='dive';
@@ -148,6 +173,7 @@ function cargo(m,g,k,s,c,t) {
       if(!rescue)pouch(m,g,1.917*d,.18,watch?leather:ink,.06);
     }
     if(watch){
+      spaulders(m,g,false);
       m.group(...g(0,.744,.03),0,()=>{
         m.rod(0,0,-.01,0,0,.015,.078,steel,14);
         badge(m,0,0,.024,.066,s.id==='town_guard'?gold:silver,5);
@@ -248,6 +274,7 @@ export function trimmings(m,s,style){
     return;
   }
   if(k==='padded'){
+    spaulders(m,g,true);
     trim(m,g,.947,.072,tint(c,.663),.056);
     for(let j=0;j<3;j++){
       const coat=(u,v)=>g(tau*u,(j+v)/3,.018+.057*Math.sin(Math.PI*v));

@@ -1,4 +1,5 @@
 import {mantle} from './guardians.js';
+import {ruffEdge,muzzleHair} from './tresses.js';
 import {sunLocks} from './mantles.js';
 import {whiskers} from './maneForms.js';
 import {royalMane,dawnMane} from './crest.js';
@@ -70,6 +71,7 @@ function redLock(m,a,d,i,hurt){
 }
 function mane(m,sun,star,chip){
   m.ellipsoid(0,0,-.046,star?.351:.333,.315,.229,sun?dawn:star?lapis:plum,15,9);
+  ruffEdge(m,sun,star,chip);
   const n=sun?12:star?15:11;
   for(let i=0;i<n;i++){
     const a=(i+.5)*tau/n;
@@ -184,6 +186,7 @@ function cheeks(m,sun,star){
         .391-.01*j+.026*t-.129*t*t],8,t=>.0027*(1-.934*t),0x965744,5);
     }
   }
+  muzzleHair(m,c,ivory,star);
   const lip=star?dark:0x5a2f33;
   surface(m,finish.wet,()=>{
     m.lathe([[-.059,0,0,lip,.442],[-.044,.034,.018,lip,.44],

@@ -18,9 +18,13 @@ import {wornPendant} from './jewels.js';
 import {fishingPack} from './offhand.js';
 import {drape} from './drape.js';
 import {surface,finish,tailoring as trimPalette} from '../surfaces.js';
+import {overcoat} from './colours.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
 import {battleHelmet} from './hats/battle.js';
+import {trailingSilk} from './hats/trailing.js';
+import {shiftGear} from './hats/shift.js';
+import {hatFittings} from './hats/pinions.js';
 import {classHeadwear} from '../../data/classRoster.js';
 import { tailoring } from './tailoring.js';
 import { backQuiver, fieldGear } from './fieldGear.js';
@@ -166,7 +170,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
   const hidePack=!!(covered||pack);
   rigid(m,'suit/'+id+'/'+look+'/'+hidePack+'/'+(!look&&kit?.mail?.id),part=>{
     if(kit?.mail&&!look){
-      jacketShape(part,kit.mail);
+      jacketShape(part,kit.mail,false,()=>overcoat(part,kit.mail,id,palette));
       if(!hidePack)fieldGear(part,id,palette);
     }else{
       const plate=cut==='cuirass'||cut==='plates';
@@ -207,17 +211,24 @@ export function costume(m,id,time,walk,kit,motion={}) {
     /helm(?:et)?$/.test(fitted.base)?1.262:1.348;
   m.group(0,.024,0,(motion.look||0)-(motion.turn||0),()=>{
     const first=m.count;
-    rigid(m,fitted?'hat/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0),part=>{
+    rigid(m,fitted?'hat/'+id+'/'+fitted.id+(wreath?'/hair':''):'cap/'+id+'/'+look+'/'+(dye||0),part=>{
       if(wreath)surface(part,finish.hair,()=>hair(part));
-      if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted));
+      if(fitted)return part.group(0,level,0,0,()=>headpiece(part,fitted,id));
       if(look===7)stockingCap(part,dark,cloth);
       else if(!melee||!battleHelmet(part,id)){
         headwear(part,id,palette);
         hatTrim(part,id,palette);
       }
+      if(!look){
+        if(work)shiftGear(part,id,palette);
+        else hatFittings(part,id);
+      }
       metal(part,0,dye);
     },clothLevel);
-    if(!look&&!fitted&&id==='merchant')tassel(m,time,walk,motion);
+    if(!look&&!fitted){
+      if(id==='merchant')tassel(m,time,walk,motion);
+      else trailingSilk(m,id,time,walk,motion,clothLevel);
+    }
     if(wreath||!fitted&&(!look||look===1)&&(id==='dancer'||id==='tuition_teacher'||id==='florist'))
       settle(m,first,time,walk,motion,id!=='dancer');
   });
