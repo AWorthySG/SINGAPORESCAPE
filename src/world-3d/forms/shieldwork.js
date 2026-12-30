@@ -51,10 +51,15 @@ export function buckler(m,p,skeleton){
         if(j<rings.length-1)m.tri(b,f,e,colour);
       }
     }
-    if(!m.coarse)for(let i=0;i<n;i+=n===20?4:n/8){
-      const a=pointAt(i,.801,.054),b=pointAt(i,.288,.081);
-      bead(m,...a,.014,gold);
-      if(skeleton||rank===4)m.rod(...a,...b,.008,gold,5);
+    if(!m.coarse||skeleton)for(let i=0;i<n;i+=n===20?4:n/8){
+      const a=pointAt(i,.801,.054),b=pointAt(i,.288,.087);
+      if(m.coarse){
+        const [u,v]=rim[i];
+        m.tri([a[0]-.015*v,a[1]+.015*u,a[2]],[a[0]+.015*v,a[1]-.015*u,a[2]],b,gold);
+      }else{
+        bead(m,...a,.014,gold);
+        if(skeleton||rank===4)m.rod(...a,...b,.008,gold,5);
+      }
     }
     if(point||flare||rank>=4)for(const d of sides)
       vaneTip(m,[0,0,.092],[0,d*.082,.088],pointAt(d<0?n/2:0,.812,.062),
