@@ -150,7 +150,9 @@ const fragment=fine=>`
         float cavity=(grain.b-.5)*(meadow?.273:.394);
         if(meadow){
           float blade=grain.a-.5;
-          float lawn=smoothstep(.012,.168,tex.g-tex.b);
+          // Dunes and path colours can feather into a grass tile. Fade
+          // the upright blades on the painted edge instead of the grid.
+          float lawn=smoothstep(.012,.168,tex.g-tex.b)*smoothstep(-.158,.072,tex.g-tex.r);
           float nearField=1.-smoothstep(11.,21.,depth);
           vec3 dye=vec3(1.15,.792,.296)*blade;
           dye+=vec3(-.061,-.017,.042)*(1.-smoothstep(.37,.791,tex.g));

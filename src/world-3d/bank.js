@@ -2,27 +2,36 @@ import {TERRAIN as T} from '../data/terrain.js';
 
 // Sample a one-tile apron once, including the other side of a patch seam.
 // A pier is a fixed edge even when the map underneath it is open water.
-const natural=t=>t===T.WATER||t===T.GRASS||t===T.SAND||t===T.DARKGRASS;
+const ground=t=>t===T.GRASS||t===T.SAND||t===T.DARKGRASS;
+const natural=t=>t===T.WATER||ground(t);
+const soft=t=>t===T.PATH||ground(t);
 export function shoreline(w,x0,z0,n,height) {
   const stride=n+2,tiles=new Int8Array(stride*stride),points=[];
-  let water=0,sandTiles=0;
+  let water=0,cover=0;
   for(let z=-1;z<=n;z++)for(let x=-1;x<=n;x++){
     const a=x+x0,b=z+z0,t=w.terrainAt(a,b);
     const tile=t===T.WATER&&w.boardwalkAt(a,b)?T.WOOD:t;
     tiles[(z+1)*stride+x+1]=tile;
     if(tile===T.WATER)water++;
-    else if(tile===T.SAND)sandTiles++;
+    else if(soft(tile))cover|=1<<tile;
   }
-  if((!water&&!sandTiles)||water===tiles.length||sandTiles===tiles.length)return {stride,tiles,points};
+  // Skip single-surface land patches and open sea. Leave any corner
+  // shared with a kerb, platform or pier completely square.
+  if((!water&&!(cover&(cover-1)))||water===tiles.length)return {stride,tiles,points};
   for(let k=0;k<=n;k++)for(let j=0;j<=n;j++){
     const x=x0+j,z=z0+k,i=(k+1)*stride+j+1;
     if(x<=0||z<=0||x>=w.width||z>=w.height)continue;
     const a=tiles[i-stride-1],b=tiles[i-stride],c=tiles[i-1],d=tiles[i];
-    // Soften the inland dune edge as well, without shifting any paving.
-    const t=a===T.WATER||b===T.WATER||c===T.WATER||d===T.WATER?T.WATER:T.SAND;
+    if(a===b&&a===c&&a===d)continue;
+    const wet=a===T.WATER||b===T.WATER||c===T.WATER||d===T.WATER;
+    const move=wet?natural:soft;
+    if(!move(a)||!move(b)||!move(c)||!move(d))continue;
+    // Only a single edge owns this vertex. Match the order used to
+    // paint the ground. Opposite tiles keep a full strip between them.
+    const t=wet?T.WATER:a===T.PATH||b===T.PATH||c===T.PATH||d===T.PATH?T.PATH:
+      a===T.SAND||b===T.SAND||c===T.SAND||d===T.SAND?T.SAND:T.DARKGRASS;
     const A=+(a===t),B=+(b===t),C=+(c===t),D=+(d===t);
     const count=A+B+C+D;
-    if(!count||count===4||!natural(a)||!natural(b)||!natural(c)||!natural(d))continue;
     // Preserve vertical cliffs, elevated pools and the foot of stairs.
     if(w.relief&&(height(w,x-.001,z-.001)||height(w,x+.001,z-.001)||
       height(w,x-.001,z+.001)||height(w,x+.001,z+.001)))continue;
@@ -34,7 +43,15 @@ export function shoreline(w,x0,z0,n,height) {
     // out. Account for the width of the sloping wet strip below. The tile
     // centres, stepping rules and interaction boundary stay unchanged.
     const wave=.044*Math.sin(1.419*x+2.116*z)+.033*Math.sin(3.83*x-1.967*z);
-    const drift=(t===T.SAND?(2-count)*.25:count===1?.198:count===3?-.416:-.064)+wave;
+    if(!wet){
+      // Both faces follow the same eased corner, including the landing
+      // across a patch boundary. Never offset a walkable tile centre.
+      const turn=t===T.PATH?.294:t===T.SAND?.348:.304;
+      const drift=turn*(2-count)+wave;
+      points[i]={x:x+drift*nx/length,z:z+drift*nz/length};
+      continue;
+    }
+    const drift=(count===1?.198:count===3?-.416:-.064)+wave;
     const run=(sand?.163:.121)+.039*Math.cos(4.645*x+2.73*z);
     points[i]={x:x+drift*nx/length,z:z+drift*nz/length,dx:run*nx/length,dz:run*nz/length,bend:count-2};
   }
