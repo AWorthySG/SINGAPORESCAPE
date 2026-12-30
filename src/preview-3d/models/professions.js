@@ -1,3 +1,4 @@
+import {aim} from './aim.js';
 import {angler} from './angler.js';
 import {merchant} from './merchant.js';
 import {toolSpace} from './toolSpace.js';
@@ -9,7 +10,7 @@ import { produce, pullCoffee } from './market.js';
 import { socket } from './contact.js';
 import {spellPages} from './offhand.js';
 import {carryGuard} from './shields.js';
-import { gold, stroke, bead, pearl } from './figure.js';
+import { gold, bead, pearl } from './figure.js';
 import { arm, ease } from './joints.js';
 import { implementInHand, otherTool } from './tools.js';
 
@@ -70,58 +71,6 @@ export const outlets={
   carpark_attendant:[-.151,.984,.628],event_photographer:[-.155,1.095,.781],
   bubble_tea_barista:[-.273,.937,.747],karaoke_host:[-.252,.968,.697],
 };
-
-function aim(m,p,motion) {
-  const {id,t,active:a,ready:r,release:k,trim,hit,total,stride}=p;
-  const camera=id==='event_photographer', hose=id==='firefighter';
-  const pulse=motion==='pulse', rapid=motion==='burst', brace=motion==='brace'||motion==='patch';
-  const lift=(hit?1:ease(t,0,motion==='focus'||motion==='steady'?.399:.296))-
-    (hit===total-1?ease(t,.721,1):0);
-  const sweep=motion==='sweepJet'||motion==='flood'||motion==='wide';
-  const checking=!!p.recovery,quick=brace||motion==='charge';
-  const prepare=ease(t,.011,.318)-ease(t,.701,.998);
-  const firm=p.counter?ease(t,.257,.471)-ease(t,.631,.808):0;
-  const draw=brace?.539:.298;
-  const raised=checking?(camera?.219:hose?.558:.884)*prepare:
-    quick?draw*prepare+(1-draw)*firm:lift;
-  const sweepAngle=sweep?(motion==='wide'?.59:motion==='flood'?.904:.72):0;
-  const pan=ease(t,.53,.77)-ease(t,.77,1);
-  const yaw=(camera?.362:.951)*(1-raised)+sweepAngle*(-r+pan)+(checking?(hose?-1.068:camera?.22:.014)*prepare:0);
-  const kick=p.support?0:(ease(t,.53,.598)-ease(t,.598,.817))*(camera?.021:hose?.038:rapid?.083:.062);
-  const pitch=.266*(1-raised)-kick*(pulse?1.28:1)+.309*(motion==='lower'&&!p.counter?k:0)
-    +(checking?(camera?-.546:hose?.434:.071)*prepare:0);
-  const roll=checking&&camera?.217*Math.sin(13*t)*prepare:motion==='charge'?-.58*(a-firm):0;
-  const x=(camera?-.293:-.422)*(1-raised)-.157*raised;
-  const y=.546+(camera?.543:hose?.249:.348)*raised+.032*stride*(1-(p.flow?.open??a))+(camera&&checking?.107*prepare:0);
-  const z=.376+.148*raised-kick;
-  const grip=(across,up,v)=>{
-    const d=across*Math.cos(roll)-up*Math.sin(roll),u=up*Math.cos(roll)+across*Math.sin(roll);
-    return [x+Math.cos(yaw)*d+Math.sin(yaw)*(v*Math.cos(pitch)+u*Math.sin(pitch)),
-      y+u*Math.cos(pitch)-v*Math.sin(pitch),z-Math.sin(yaw)*d+Math.cos(yaw)*(v*Math.cos(pitch)+u*Math.sin(pitch))];
-  };
-  if (hose) {
-    // The hose follows the coupling on the nozzle. Its other end stays
-    // attached to the left cylinder even when the firefighter sweeps the jet.
-    const path=[grip(0,0,-.201)];
-    const b=grip(0,-.459,-.476);
-    const turn=m.stance?.turn||0;
-    const c=[-.855,.184,-.211],d=[-.127*Math.cos(turn)-.441*Math.sin(turn),.57,-.441*Math.cos(turn)+.127*Math.sin(turn)],start=path[0];
-    for (let i=1;i<=13;i++) {
-      const u=i/13,v=1-u;
-      path.push(start.map((v0,k)=>v*v*v*v0+3*u*v*v*b[k]+3*u*u*v*c[k]+u*u*u*d[k]));
-    }
-    stroke(m,path,.048,0x932737,7);
-    for (const i of [0,5,10]) m.rod(...path[i],...path[i+1],.054,0xde9561,8);
-  }
-  arm(m,-1,camera?grip(-.177,-.044,0):grip(0,-.048,.01),trim);
-  arm(m,1,camera?grip(.158-(checking?.073*prepare:0),-.063,.046+(checking?.136*prepare:0)):grip(.03,-.016,hose?.377:.431),trim);
-  m.group(x,y,z,yaw,()=>{
-    implementInHand(m,id,p);
-    if(hose)socket(m,id,0,0,.623);
-    else if(camera)socket(m,id,0,0,.294+.046*k);
-    else socket(m,id,0,.097,.814);
-  },1,pitch,roll);
-}
 
 // Put the spatula tip on the moving food, with the hand above the rim.
 // The pan and its contents are drawn in Y-X-Z order. Transform the

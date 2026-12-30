@@ -93,7 +93,7 @@ function laptop(m,p,k,r){
     bead(m,.18,.267,.068,.014+.01*k,gleam);
   },1,-.156-.219*r+.116*k);
 }
-function camera(m,p,k){
+function camera(m,p,k,{focusRing=0,shutter=0,swap=0}={}){
   rigid(m,'camera:'+p.id,m=>{
     m.block(0,0,0,.406,.229,.149,slate,.022);
     m.block(0,.082,0,.409,.068,.16,p.c,.018);
@@ -101,7 +101,6 @@ function camera(m,p,k){
     for(let i=0;i<5;i++)m.box(-.163,-.064+i*.027,.115,.065,.007,.009,p.c);
     m.block(0,.133,0,.146,.093,.092,ink,.012);
     m.block(0,.141,.051,.121,.066,.019,pearl,.006);
-    m.frustum(-.147,.127,.036,.033,.033,.027,p.edge,11);
     m.frustum(.151,.126,0,.042,.043,.037,p.c,17);
     for(let j=0;j<12;j++){
       const a=j*Math.PI/6;
@@ -127,6 +126,14 @@ function camera(m,p,k){
     for(let i=0;i<4;i++)m.rod(0,0,.087+i*.027,0,0,.097+i*.027,.108,i===1?p.edge:p.c,14);
     inlay(m,.154,.055,.083,.023,p);
   });
+  m.frustum(-.147,.127-shutter*.017,.036,.033,.033,.027,p.edge,11);
+  // The cartridge slides into the searching support palm while the
+  // firing hand stays on the grip. Everything else stays on the body.
+  m.block(.011,-.095-.128*swap,.014,.114,.082,.088,ink,.012);
+  if(swap>.048){
+    m.block(.011,-.085-.107*swap,.061,.084,.027,.007,mint,.003);
+    m.group(-.058,-.12,.004,0,()=>m.block(.061,0,0,.129,.012,.091,slate,.006),1,0,-swap*1.84);
+  }
   m.group(0,0,.046*k,0,()=>{
     rigid(m,'objective:'+p.id,b=>surface(b,finish.metal,()=>{
       b.rod(0,0,.152,0,0,.288,.116,ink,24);
@@ -137,7 +144,7 @@ function camera(m,p,k){
       b.rod(0,0,.282,0,0,.297,.099,slate,24);
       glass(b,0,.299,.086);
     }),m.coarse);
-  });
+  },1,0,focusRing);
 }
 
 export function phone(m,p) {
@@ -200,11 +207,11 @@ function keys(m,p,remote,k){
   }
   m.group(0,.108,-.037,Math.PI,()=>crest(m,0,0,0,.063,p));
 }
-export function instrument(m,id,p,k,r){
+export function instrument(m,id,p,k,r,action){
   switch(id){
     case 'tuition_teacher':return workbook(m,p,k,r);
     case 'startup_founder':return laptop(m,p,k,r);
-    case 'event_photographer':return camera(m,p,k);
+    case 'event_photographer':return camera(m,p,k,action);
     case 'financial_advisor':case 'karaoke_host':return keys(m,p,id==='karaoke_host',k);
     case 'social_influencer':
       m.frustum(0,.176,0,.022,.019,.609,p.c,9);
