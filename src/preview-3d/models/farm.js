@@ -1,6 +1,7 @@
 import {sides,gold,leather,pearl,ink,skin,bead,rigid} from './figure.js';
 import {finish,surface} from '../surfaces.js';
 import {lock,shade} from '../../world-3d/creatures/shapes.js';
+import {tuft} from '../../world-3d/creatures/tufts.js';
 import {sheet,piping} from '../modelling.js';
 
 const summer=0xffedc4,tan=0xf6c993;
@@ -61,22 +62,24 @@ export function beak(m){
 }
 export function bristles(m,c,mane,flank,form){
   const young=form?.stage==='young',heft=young?.423:form?.mane??1;
-  const warm=shade(mane,1.124);
+  const warm=shade(c,1.163),root=shade(mane,.797);
   for(let j=0;j<8;j++){
-    const z=.291-j*.102;
+    const z=.299-j*.102;
     const [x,y]=flank(z,0);
-    const length=(.191-.007*j)*(.457+.543*heft);
-    lock(m,x,y-.043,z,0,(.117-.008*j)*heft,-length,young?.031:.057,mane,warm);
-    if(m.coarse||young)continue;
-    for(const d of sides)for(let i=0;i<3;i++){
-      const [u,h]=flank(z,d*(.297+i*.324));
-      const tuft=.019*Math.sin(j*5.7+2.9*i);
-      lock(m,u*.842,h-.019,z,.041*d,.073-i*.067+tuft,-length,.031,i===0?mane:c,i===0?warm:c);
-      if(i<2)for(let s=0;s<3;s++){
-        const quill=.024*Math.cos(s*4.17+1.83*j);
-        m.sweep([[u*.91,h-.006,z,.006,mane],[u+.023*d,h+.023-i*.031,z-.071+quill,.004,warm],
-          [u+.037*d,h+.073-.063*i+quill,z-length+tuft,.001,c]],4,true);
-      }
+    const length=(.226-.009*j)*(.457+.543*heft);
+    const h=(.111-.007*j)*heft;
+    tuft(m,x,y-.047,z,.034*Math.sin(3.53*j),h+(m.coarse===2?.011:.036),-length,
+      young?.061:.097,root,mane,[0,1,0],.651);
+    if(young||m.coarse===2)continue;
+    for(const d of sides)for(let i=0;i<(m.coarse?1:3);i++){
+      const [u,v]=flank(z,d*(.353+i*.355));
+      const off=.027*Math.sin(j*5.7+2.9*i);
+      const tone=i===0?mane:i===1?shade(c,.84):c;
+      const side=.093-.018*i;
+      tuft(m,u*.813,v-.019,z,d*side,.097-i*.053+off,-length*.889,
+        .063-i*.006,tone,i===2?warm:c,[d*(.32+i*.277),1-.298*i,0],.453);
+      if(!m.coarse&&i<2)tuft(m,u*.892,v-.011,z-.047,.062*d,
+        .109-i*.078+off,-length*.804,.022,tone,warm,[d*.51,.878,0]);
     }
   }
 }
@@ -84,10 +87,25 @@ export function bristles(m,c,mane,flank,form){
 export function snout(m,fur,mane,form){
   const tusk=form?.stage==='young'?.313:form?.reach??1;
   for(const d of sides){
-    for(let j=0;j<4;j++){
-      const y=.091-.059*j;
-      lock(m,.182*d,y,.059,.084*d,-.031-.027*j,-.145,.042,j%2?mane:fur,shade(fur,1.139));
+    const n=m.coarse?3:6;
+    const flax=shade(fur,1.177);
+    m.sweep([[d*.087,-.133,.209,.048,flax],[d*.139,-.117,.137,.105,flax],
+      [d*.185,-.103,.061,.112,fur],[d*.211,-.131,-.071,.055,mane],
+      [d*.206,-.165,-.106,.001,mane]],8,true);
+    for(let j=0;j<n;j++){
+      const u=j/(n-1);
+      const tone=u>.68?0xd58a4d:u>.43?fur:mane;
+      tuft(m,d*(.157-.071*u*u),.091-.228*u,.093+.094*u,
+        d*(.167+.024*Math.cos(j*4.31)),-.038-.127*u,-.188+.08*u,
+        m.coarse?.084:.065,tone,u>.49?0xffd58b:flax,[.673*d,.104,.884],.621);
     }
+    // Pale, combed jowls grow out from below the jaw and turn back
+    // towards the chest. They stay attached during the charge.
+    tuft(m,d*.037,-.152,.287,d*.154,-.139,-.207,.074,0xe9a65d,0xffdc99,[0,-1,0]);
+    if(!m.coarse)m.group(d*.182,-.039,.177,.74*d,()=>{
+      m.ellipsoid(0,0,0,.051,.035,.009,0xe77764,9,5);
+      for(const q of [-1,0,1])m.rod(.018*q-.006,-.013,.01,.018*q+.007,.015,.01,.004,0xffb97f,4);
+    });
     m.curve([[.014*d,-.178,.393,.004,ink],[d*.107,-.167,.303,.006,ink],
       [d*.142,-.124,.211,.001,ink]],6);
     const v=.663+.337*tusk;
@@ -96,8 +114,8 @@ export function snout(m,fur,mane,form){
       [d*(.139+.082*tusk),-.179+.112*tusk,.334,.019*v,pearl],
       [d*(.139+.065*tusk),-.179+.188*tusk,.309,.001,pearl]],10));
   }
-  m.group(0,-.046,.118,0,()=>{
-    surface(m,finish.skin,()=>m.ellipsoid(0,-.079,.414,.178,.13,.097,0xd37868,18,9));
+  m.group(0,-.034,.077,0,()=>{
+    surface(m,finish.skin,()=>m.ellipsoid(0,-.079,.414,.178,.13,.097,0xf08b77,18,9));
     surface(m,finish.wet,()=>{
       for(const d of sides){
         if(m.coarse){m.ellipsoid(.069*d,-.087,.499,.031,.052,.017,0x672436,9,6);continue;}
@@ -115,5 +133,5 @@ export function snout(m,fur,mane,form){
         }
       }
     });
-  },.719);
+  },.831);
 }

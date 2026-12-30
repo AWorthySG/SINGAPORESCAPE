@@ -5,6 +5,7 @@ import {bristle,finish,surface} from '../../preview-3d/surfaces.js';
 import {contour,marking,rosette} from './contour.js';
 import {iris,dark,pearl,shade,sides,lock} from './shapes.js';
 import {vaneTip} from './vanes.js';
+import {tuft} from './tufts.js';
 import {joint} from '../bosses/joints.js';
 import {badge,bead} from '../../preview-3d/models/figure.js';
 
@@ -35,7 +36,7 @@ function ear(m,p,d,c,pointed,fox){
 }
 
 function gaze(m,d,hue,calm,boss,fox){
-  const r=calm?.038:boss?.031:.029;
+  const r=calm?.041:boss?.035:.032;
   m.group((fox?.08:.091)*d,.017,fox?.15:.148,d*.604,()=>{
     m.ellipsoid(0,.001,-.006,r*1.53,r*1.123,r*.46,dark,11,6);
     iris(m,0,0,0,r,hue,0xfffdf1,calm?.963:.771);
@@ -155,6 +156,17 @@ export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,st
   const amber=/panther|stalker|sunda/.test(key)?0x71d9bb:boss?0xf69235:0xbf641e;
   for(const d of sides){
     ear(m,p,d,c,pointed,fox);
+    if(d===1&&(!m.coarse||calm)){
+      const count=m.coarse?2:4;
+      // The pale edge catches the light on dogs.
+      // Slope a short forelock back over the brow. The markings stay clear.
+      for(let j=0;j<count;j++){
+        const u=j/(count-1),root=fox?-.089:-.073;
+        tuft(m,root+.117*u,.112,.048,.031+.011*u,
+          (fox?.059:.046)+.013*Math.sin(u*3.66),-.133-.021*u,.032,shade(c,.927),
+          shade(c,fox?1.348:1.117),[.167,.844,.171],.637);
+      }
+    }
     if(boss&&stripes){
       for(let i=0;i<3;i++){
         const z=-.032+.064*i;
@@ -183,8 +195,8 @@ export function predatorFace(m,p,c,trim,ink,{fox=false,boss=false,spots=false,st
     for(let i=0;i<(m.coarse?2:4);i++){
       const base=fox||i<2?trim:c;
       const out=(fox?.098:key==='tiger_cub'?.122:key==='nightjar_lynx'?.14:key==='kelong_mouser'?.104:.065)-.008*Math.abs(i-1);
-      lock(m,.13*d,-.079+.029*i,.061+.007*i,d*out,-.074+.015*i,-.077,
-        .036,base,i===2&&stripes?ink:shade(base,1.135));
+      tuft(m,.119*d,-.062+.026*i,.086+.007*i,d*(out*.879),-.107+.014*i,-.078-.004*i,
+        m.coarse?.049:.031,base,i===2&&stripes?ink:shade(base,1.196),[.739*d,.148,.782],.581);
     }
     if(/mirror|onyx/.test(key))for(let i=0;i<3;i++)
       lock(m,d*(.044+i*.037),.123,-.017,d*.038,.077+i*.01,-.131,.036,

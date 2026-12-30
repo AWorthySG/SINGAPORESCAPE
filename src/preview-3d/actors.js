@@ -210,7 +210,7 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
   const brace = ease(swing, 0, .29) - ease(swing, .29, .53);
   const rush = ease(swing, .29, .53) - ease(swing, .58, 1);
   const fur = hurt > .31 ? 0xef9c69 : furColour;
-  const mane = key==='wild_boar'?0x864129:maneColour;
+  const mane = key==='wild_boar'?0x572638:maneColour;
   const breath=.018*Math.sin(time*3.7);
   const {height=.486,stance=.164,headSize=1,tilt=0,ear=1,fold=0,turn=0,lean=0,plant=0}=build||{};
   const h=height+breath-.067*brace+.024*rush;
@@ -243,15 +243,15 @@ export function boar(m, { key = 'wild_boar', form, time = 0, walk = 0, swing = 0
       for(const d of sides){
         m.group(.159*d,.16,.008,d*.617,()=>pinna(m,d,.082,.114,mane,0xdb866f,1.089),
           ear,-.187-.116*fold,-(.612+fold*(.811+.189*d))*d);
-        m.group(.168*d,.036,.146,d*.842,()=>{
+        m.group(.164*d,.039,.156,d*.687,()=>{
           m.ellipsoid(0,0,-.003,.055,.043,.019,mane,11,7);
-          iris(m,0,0,.004,.034,0xb1712f,cream,.704);
-          m.curve([[-.046*d,.006,.012,.006,mane],[-.016*d,.039,.009,.014,ink],
+          iris(m,0,0,.004,.042,0xb96a24,cream,.803);
+          m.curve([[-.046*d,.009,.023,.006,mane],[-.016*d,.039,.02,.017,ink],
             [.042*d,.057,.002,.016,mane],[.081*d,.066,-.021,.002,mane]],6);
         });
       }
       snout(m,fur,mane,form);
       held?.();
-    },headSize,tilt+(build?.bracePitch??.383)*brace-.348*rush+.046*walk*Math.sin(phase),lean*(1-rush));
+    },headSize*1.067,tilt-.113+(build?.bracePitch??.383)*brace-.348*rush+.046*walk*Math.sin(phase),lean*(1-rush));
   },1,-.125*hurt,.039*Math.sin(phase)*walk);
 }

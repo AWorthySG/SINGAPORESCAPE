@@ -1,5 +1,6 @@
 import {flourish,muzzleTrim} from '../forms/quarters.js';
 import {winterCoat,guardHair} from '../forms/coat.js';
+import {tuft} from './tufts.js';
 import {ruff} from './detail.js';
 import {pinna} from '../../preview-3d/models/pelage.js';
 import {gather,tailCurl,mane} from './rummage.js';
@@ -135,18 +136,30 @@ export function mammal(m,p) {
     ears(m,rat?.168:.154,rat?.16:.124,-.067,(rat?stage==='young'?.147:stage==='elder'?.087:.114:stage==='dire'?.113:ring?(banded?.091:.078):.072)*(.671+.329*(p.form?.fan??1)),civet?warm:c,rose);
     for(const d of sides){
       if(civet)rosette(m,brow,.134,d*1.17,.089,.53,shade(warm,.612));
-      const [x,y,z]=brow(.143,1.14*d,-.004);
+      const [x,y,z]=brow(.143,1.19*d,.002);
       m.group(x,y,z,.771*d,()=>{
         if(civet){
           m.ellipsoid(-.003*d,-.001,-.019,.091,.078,.033,shade(warm,.57),11,6);
           m.curve([[.074*d,-.03,-.012,.001,k],[.08*d,.014,-.017,.011,k],
             [.041*d,.067,.009,.013,k],[.001,.078,-.007,.003,k]],6);
         }else m.ellipsoid(0,0,-.008,.047,.047,.017,shade(warm,.59),10,6);
-        iris(m,0,.003,.009,rat?.039:.037,rat?0x764427:0xa77538,0xfffeef,.913);
+        iris(m,0,.003,.009,rat?.045:.039,rat?0x8d4327:0xa77538,0xfffeef,.913);
         if(key==='rat'||key==='banded_palm_civet')m.curve([[-.054*d,.014,-.002,.002,dark],
           [-.014*d,.039,.008,.009,dark],[.035*d,.067,-.008,.001,dark]],6);
       });
-      if(ring)facialBrush(m,p,d,c,k);
+      if(rat){
+        const n=m.coarse?2:4;
+        for(let i=0;i<n;i++){
+          const u=i/(n-1);
+          tuft(m,d*.13,.036-.129*u,.123,d*(.104-.028*u),-.053-.039*u,-.123,
+            m.coarse?.064:.039,u>.45?k:c,shade(k,1.16),[d*.798,.082,.851],.556);
+        }
+        rosette(m,brow,.124,d*1.634,.037,.159,0xde7058,0xfb9175);
+        m.group(d*.087,.069,.116,.656*d,()=>{
+          m.curve([[-.043*d,.016,0,.001,k],[0,.03,.012,.017,k],[.059*d,.039,.009,.012,k],
+            [.08*d,.024,-.009,.002,c]],6);
+        });
+      }else if(ring)facialBrush(m,p,d,c,k);
       else if(!m.coarse)for(let j=0;j<2;j++){
         lock(m,.146*d,-.028-j*.044,.081,.082*d,-.052-.026*j,-.083,.025,c,shade(c,1.166));
       }
