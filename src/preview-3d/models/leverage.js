@@ -1,3 +1,5 @@
+import {balance} from './balance.js';
+
 // Grip tracks share one time coordinate with the hit and the blade trail.
 // Hermite tangents at the intermediate keys let the wrist pass THROUGH
 // contact. A stop and a return to rest are deliberate zero-velocity keys.
@@ -116,22 +118,36 @@ function overhead(p,id,two,pole,rest,action) {
     [.53,drive,1.41],[smash?.655:.632,arrest],[.814,recover],[1,rest]]);
 }
 
+// For a draw cut the off hand checks the mouth of the scabbard
+// while the other sweeps out. Keep the edge low until it clears the
+// shoulder. The second hand returns to the hilt on the follow-through.
+function drawCut(p,rest) {
+  const low=[.238,.487,.436,1.832,1.819,-.277];
+  const drawn=[.334,.536,.604,1.437,1.692,-.198];
+  const strike=[.014,.718,.677,.084,1.352,-.081];
+  const finish=[-.289,.982,.511,-1.157,1.005,.199];
+  const fold=[-.238,.773,.469,-.919,.426,.36];
+  return track(p.t,[[0,rest],[.151,[.226,.531,.524,.757,1.197,-.046]],
+    [.298,low],[.391,drawn],[.47,[.242,.614,.689,.821,1.543,-.137],1.18],
+    [.53,strike,1.15],[.658,finish],[.81,fold],[1,rest]]);
+}
+
 function sweep(p,id,two,rest,act) {
-  const katana=id==='samurai',draw=act==='draw',hook=act==='hook';
+  if(act==='draw')return drawCut(p,rest);
+  const katana=id==='samurai',hook=act==='hook';
   const wide=act==='wide'||act==='alternate'||act==='cascade';
   const edge=katana?.193:id==='gladiator'?.274:.236;
   const chained=p.total>1,first=!p.hit,last=p.hit+1===p.total;
-  const d=(p.hit%2?1:-1)*(draw?-1:1);
+  const d=p.hit%2?1:-1;
   const depth=two?.562:.639;
   // The end guard on one side is exactly the next stroke's starting
   // guard, including all three angles. Do not teleport to idle in a flurry.
   const link=sign=>[two?.264*sign:-.291+.172*sign,.643,.492,1.344*sign,1.021,-sign*.158];
-  const coil=[two?(draw?.387:.331*d):-.594,.78+(wide?.061:0),two?.411:.162,
-    d*(draw?1.571:wide?1.783:1.354),draw?1.773:1.041,draw?-.228:-.091*d];
-  const cut=[two?d*.203:-.42,draw?.509:.833,.519,d*.861,draw?1.573:1.212,-.115*d];
-  const strike=[two?-.021:-.164,.702+(p.hit%2?.087:0),depth,d*.046,draw?1.363:1.44,two?.016:.048];
-  const end=[two?-d*edge:-.013,draw?.847:hook?.527:.562,.522,-d*(wide?1.617:1.147),draw?1.102:1.706,.089*d];
-  if(draw)coil[1]=.497;
+  const coil=[two?.331*d:-.594,.78+(wide?.061:0),two?.411:.162,
+    d*(wide?1.783:1.354),1.041,-.091*d];
+  const cut=[two?d*.203:-.42,.833,.519,d*.861,1.212,-.115*d];
+  const strike=[two?-.021:-.164,.702+(p.hit%2?.087:0),depth,d*.046,1.44,two?.016:.048];
+  const end=[two?-d*edge:-.013,hook?.527:.562,.522,-d*(wide?1.617:1.147),1.706,.089*d];
   if(hook){
     cut[1]=.732;cut[3]=-.459;
     strike[2]=.671;strike[4]=1.319;
@@ -139,7 +155,7 @@ function sweep(p,id,two,rest,act) {
   }
   const finish=[two?.133:-.26,.513,.509,-.136*d,.904,.313];
   const begin=first?rest:link(d),out=last?rest:link(-d);
-  const frames=[[0,begin],[chained&&!first?.169:draw?.352:.269,coil],[.437,cut],
+  const frames=[[0,begin],[chained&&!first?.169:.269,coil],[.437,cut],
     [.53,strike,1.105],[.689,end]];
   if(last)frames.push([.841,finish]);
   frames.push([1,out]);
@@ -172,7 +188,7 @@ export function weaponMotion(p) {
   const two=id!=='paladin'&&id!=='knight',pole=id==='lancer'||id==='halberdier';
   const chosen=p.recovery?relief[id]:moveSet[id][slot[p.slot]||0];
   const action=p.support&&!raised.has(chosen)?'guard':chosen;
-  const rest=two?[.032,.431,.523,-.23,pole?1.16:1.014,.578]:[-.492,.596,.301,-.29,.569,0];
+  const rest=two?[.032,.431,.523,-.23,pole?1.16:1.014,.578]:[-.492,.596,.291,-.648,.437,.149];
   const high=action==='crush'||action==='skyfall'||action==='smite'||action==='chop';
   const drive=action==='thrust'||action==='volley'||action==='pierce';
   const support=p.support;
@@ -183,7 +199,7 @@ export function weaponMotion(p) {
   const [x,y,z,yaw,pitch,roll]=result;
   const loose=(p.hit>0&&t<.53||p.hit+1<p.total&&t>.53)?0:1-p.active;
   const step=stride*.056*loose;
-  return {hand:[x,y+.43*step,z+step],yaw,pitch:pitch+.38*tuck,roll,
+  return balance(p,{hand:[x,y+.43*step,z+step],yaw,pitch:pitch+.38*tuck,roll,
     shift:two?.213:0,action,two,active:hold?.brace||wind&&action==='wall'?p.active:0,restore:hold?.restore,
-    swing:!support&&!drive&&action!=='wall',drive};
+    swing:!support&&!drive&&action!=='wall',drive});
 }

@@ -107,7 +107,8 @@ function dressedHero(m,p) {
         const grip=kit?.grip||id;
         hands(m, {id:grip, kit, time, flow, recovery:skill?.motion, support, counter, skill:skillId, trails:p.trails!==false, t:action, ready:lift, release:extend, active:lift+extend, stride, tuck,
           work:p.gather,channels:p.channels,fishing:p.fishing,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:fishing?(p.bank||0)-bob:p.bank,
-          side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
+          side, nextSide:p.nextHand==null?undefined:p.nextHand&&p.kit?.dual!==false?1:-1,
+          both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
       }, 1, lean+.006*breath+(gesture?.nod||0), -(.037 * stride+(p.corner||0)) * (1-continuous)+(gesture?.tilt||0)+(flow?.bank||0));
     });
   }, 1, tau * ease(dodge, 0, 1), roll);

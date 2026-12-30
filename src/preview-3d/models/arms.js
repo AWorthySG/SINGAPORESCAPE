@@ -1,3 +1,5 @@
+import {scabbard,supportGrip} from './iaido.js';
+import {shieldArm} from './balance.js';
 import {edge} from './edge.js';
 import {carryGuard,starterShield} from './shields.js';
 import {blade,heavyWeapon} from './blades.js';
@@ -9,27 +11,29 @@ import { gold, ink, leather, pearl, sides } from './figure.js';
 import { weaponMotion as motion,moveSet as swings } from './leverage.js';
 function hew(m,p){
   const {id,trim,release:k}=p;
-  const {hand:[x,y,z],yaw,pitch,roll,two,action,active,restore,swing,drive}=motion(p);
+  const pose=motion(p);
+  const {hand:[x,y,z],yaw,pitch,roll,two,action,active,restore,swing,drive,shift}=pose;
   if(drive||swing)edge(m,p,motion);
-  arm(m,two?1:-1,[x,y,z],trim);
+  const draw=id==='samurai'&&action==='draw'&&!p.support;
+  const check=draw?ease(p.t,.034,.233)-ease(p.t,.552,.759):0;
+  arm(m,two?1:-1,draw?supportGrip(x,y,z,check):[x,y,z],trim);
   if (two) {
-    const grip=.242, h=Math.cos(roll)*grip, l=-Math.sin(roll)*grip;
+    const grip=pose.grip??.242, h=Math.cos(roll)*grip, l=-Math.sin(roll)*grip;
     arm(m,-1,[x+Math.cos(yaw)*l+Math.sin(yaw)*Math.sin(pitch)*h,
       y+Math.cos(pitch)*h,z-Math.sin(yaw)*l+Math.cos(yaw)*Math.sin(pitch)*h],trim);
   } else {
     const wall=action==='wall'?k:0;
-    const hand=[.52-.366*active-.337*(restore?k:0),.591+.199*active+.191*wall,.238+.374*active+.169*(restore?k:0)];
+    const [a,b,c,angle,tilt]=shieldArm(p,pose,[.52-.366*active-.337*(restore?k:0),
+      .591+.199*active+.191*wall,.238+.374*active+.169*(restore?k:0),.441*(1-active),-.11*wall]);
+    const hand=[a,b,c];
     arm(m,1,hand,trim);
-    if (p.kit?.shield!==false&&!carryGuard(m,p.kit,hand,.441*(1-active),-.11*wall)) m.group(...hand,.441*(1-active),()=>{
+    if (p.kit?.shield!==false&&!carryGuard(m,p.kit,hand,angle,tilt)) m.group(...hand,angle,()=>{
       starterShield(m,id,p.kit?.guard);
-    },1,-.11*wall);
+    },1,tilt);
   }
   // Move the guard up the handle so the forward hand remains on the grip.
-  m.group(x,y,z,yaw,()=>m.group(0,two?.213:0,0,0,()=>heavyWeapon(m,id,p.kit?.pattern)),1,pitch,roll);
-  if (id==='samurai'&&!m.rack) {
-    m.rod(.335,.579,.304,.678,.356,-.657,.051,ink,9);
-    m.rod(.333,.581,.311,.38,.556,.22,.06,gold,9);
-  }
+  m.group(x,y,z,yaw,()=>m.group(0,shift,0,0,()=>heavyWeapon(m,id,p.kit?.pattern)),1,pitch,roll);
+  if(id==='samurai'&&!m.rack)scabbard(m,check);
 }
 
 import {pairedMotion} from './handToHand.js';
