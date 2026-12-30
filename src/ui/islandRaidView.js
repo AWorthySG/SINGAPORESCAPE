@@ -316,7 +316,7 @@ function paint(ctx, frame, slots, boss) {
   const tone = warning ? danger : raid.phase === 2 ? '#ffbe77' : '#fff1c5';
   ring(ctx, l.x, y, l.boss * .56, tone);
   if (warning) ring(ctx, l.x, y, l.boss * .63, gold, ratio(warning.hitsAt - now, warning.hitsAt - warning.startedAt));
-  const { subject, view, layer } = frame;
+  const { subject, view } = frame;
   if (subject) subject.foe = {
     id:raid.bossId, x:l.x, y, size:l.boss*.901, hp:raid.hp, maxHp:raid.maxHp,
     attack:attack>=0 && attack<=1 ? attack : 0, windup:!!warning, phase:raid.phase,
@@ -334,11 +334,12 @@ function paint(ctx, frame, slots, boss) {
       const elapsed = (now - at) / 920;
       if (elapsed > 0 && elapsed < 1) subject.combo = { from, to, elapsed };
     }
-    if (!view.portrait(layer,{subject,time:calm ? 0 : time/1000})) {
+    // Draw once over the rings already on the field. The portrait pass
+    // resets the pixel transform for the copy and restores it for numbers.
+    if (!view.portrait(ctx,{subject,time:calm ? 0 : time/1000})) {
       ctx.clearRect(0,0,l.width,l.height);
       return paint(ctx,{...frame,subject:null},slots,boss);
     }
-    ctx.drawImage(layer.canvas,0,0,l.width,l.height);
     for (const number of subject.numbers) value(ctx,...number);
   }
   if (raid.combo && !calm && !subject) tandem(ctx, frame);
@@ -391,6 +392,13 @@ export function raidPrompt(raid, me, now) {
   return [event ? raid.event.text : 'Keep attacking', raidKit(me.cls).description];
 }
 
+export function raidDensity(game, w, h, dpr) {
+  const lean = game?.lowFx || game?.desktopEco || game?.fxTrim || game?.heatLevel >= 2;
+  const phone = game?.deviceProfile?.detected === 'phone';
+  const pixels = lean ? 980000 : phone ? 1380000 : 2200000;
+  return Math.min(dpr, lean ? 1.5 : 2, Math.sqrt(pixels / (w * h)));
+}
+
 export function createRaidView(parent, send, game = null) {
   const root = document.createElement('section');
   root.className = 'ir-view';
@@ -413,7 +421,6 @@ export function createRaidView(parent, send, game = null) {
   parent.appendChild(root);
   const find = selector => root.querySelector(selector);
   const stage = find('.ir-stage'), canvas = find('canvas'), ctx = canvas.getContext('2d');
-  const layer = document.createElement('canvas').getContext('2d');
   const tray = find('.ir-actions'), count = find('.ir-clock b');
   const tell = find('.ir-tell'), alert = tell.querySelector('strong'), detail = tell.querySelector('span');
   const bar = tell.querySelector('i'), notice = find('.ir-announce');
@@ -508,18 +515,17 @@ export function createRaidView(parent, send, game = null) {
     if (!layout || !ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const view = game?.camera?.view3d;
-    const subject = layer && view?.portrait ? { type:'squad', width:layout.width, height:layout.height,
-      calm, team:[], numbers:[] } : null;
-    paint(ctx, { raid, time, now, mine, layout, calm, subject, layer, view }, slots, boss);
+    const subject = view?.portrait ? { type:'squad', width:layout.width, height:layout.height,
+      raidLayer:true, calm, team:[], numbers:[] } : null;
+    paint(ctx, { raid, time, now, mine, layout, calm, subject, view }, slots, boss);
   }
   function size() {
     if (!raid) return;
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) { layout = null; return; }
-    const pixel = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2200000 / (w * h)));
+    const pixel = raidDensity(game, w, h, window.devicePixelRatio || 1);
     canvas.width = Math.round(w * pixel); canvas.height = Math.round(h * pixel);
     ctx?.setTransform(pixel, 0, 0, pixel, 0, 0);
-    if (layer) { layer.canvas.width=canvas.width; layer.canvas.height=canvas.height; }
     layout = formation(w, h, raid.players.length);
     calm = motionReduced();
   }
