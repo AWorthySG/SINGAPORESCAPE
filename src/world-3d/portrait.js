@@ -39,6 +39,14 @@ export class Portrait {
     const kit=subject?.kit||(worn?gearFor(game,classId):gear?materialKit(gear,classId):null);
     const {width:w,height:h}=ctx.canvas;
     if(!(w&&h))return false;
+    // The overworld is asleep during a party raid. Let the borrowed surface
+    // follow a phone rotation instead of squeezing a wide battle into the
+    // previous portrait buffer (or vice versa). Ordinary menu cards share it.
+    if(subject?.raidLayer&&this.scene.small&&game.pvpScene?.format==='island-raid'&&
+       w<=this.scene.limit&&h<=this.scene.limit){
+      if(canvas.width!==w)canvas.width=w;
+      if(canvas.height!==h)canvas.height=h;
+    }
     const fit=Math.min(1,canvas.width/w,canvas.height/h);
     const width=Math.max(1,Math.round(w*fit)),height=Math.max(1,Math.round(h*fit));
     if(subject?.type==='lesson'){
@@ -93,7 +101,7 @@ export class Portrait {
       gl.viewport(0,0,width,height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
       bindMesh(gl,stream);
-      gl.bufferData(gl.ARRAY_BUFFER,m.litBuffer,gl.STREAM_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,raidLayer?m.finishBuffer():m.litBuffer,gl.STREAM_DRAW);
       this.painter.draw(cam,0,pre,0);
       this.painter.draw(cam,pre,body-pre,edge??Math.min(2.4,Math.max(1,height*.0065)));
       if(!raidLayer&&!this.scene.game.lowFx&&!this.scene.game.desktopEco&&!this.scene.game.fxTrim)contactLight(gl,cam,stream,body);

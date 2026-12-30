@@ -2544,7 +2544,8 @@ export class UI {
     this._drainHud(backlog);
   }
   _paceHud() {
-    return this.game?.graphicsProfile === 'automatic' && this.game.performanceStats?.hitches?.easing('hud');
+    return this.mobileBattleLevel > 0 ||
+      this.game?.graphicsProfile === 'automatic' && this.game.performanceStats?.hitches?.easing('hud');
   }
   _secondaryDraw(draw) {
     if (!this._paceHud()) {
@@ -8220,7 +8221,12 @@ export class UI {
     // Run at ~7 fps normally. Briefly paint sooner during a zoom.
     const now = (typeof performance !== 'undefined' ? gameNow() : Date.now());
     const change = this._mmZoomChange;
-    if (this._lastMinimap && now - this._lastMinimap < (change ? 32 : 140)) return;
+    // Spare a busy frame when the phone is already drawing a packed
+    // battle. Keep map zoom and a newly selected target responsive.
+    const current = this.game?.player?.target;
+    const interval = change ? 32 : this.mobileBattleLevel >= 2 && this._mapTarget === current ? 200 : 140;
+    if (this._lastMinimap && now - this._lastMinimap < interval) return;
+    this._mapTarget = current;
     this._lastMinimap = now;
     this._mapViewport?.refreshRoute?.();
     if (this._collapse?.minimap) return;

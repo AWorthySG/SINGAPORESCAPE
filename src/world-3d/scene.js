@@ -9,6 +9,7 @@ import { Reflection } from './reflection.js';
 // One presentation of the live Adventure. The 2.5D and 3D views share the
 // engine, combat clock, pointer surface, interface, save and network session.
 import { TILE } from '../config.js';
+import { mobileBattleDpr } from '../render/mobileBattle.js';
 import { inConversation, worldSpeaker } from '../render/worldlabels.js';
 import { motionOK } from '../render/juice.js';
 import { Mesh } from '../preview-3d/mesh.js';
@@ -114,10 +115,14 @@ export class WorldScene {
     // existing mobile, power-saving and adaptive performance budgets.
     const desktop=game.autoRenderStep>=1||game.deviceProfile?.detected==='tablet'?2310000:3080000;
     const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):compact?763000:phone?1240000:desktop;
-    const res=Math.min(this.limit/Math.max(w,h),Math.sqrt(budget/(w*h)),game.camera.dpr||1);
+    const base=Math.min(this.limit/Math.max(w,h),Math.sqrt(budget/(w*h)),game.camera.dpr||1);
+    // Only the world buffer changes. Projection, HUD, targeting, and the
+    // positions of labels and hit rings all remain in the same CSS pixels.
+    const res=mobileBattleDpr(base,w,h,this.renderer.mobileLevel);
     const width=Math.max(1,Math.round(w*res)),height=Math.max(1,Math.round(h*res));
     if (canvas.width!==width||canvas.height!==height) {
-      canvas.width=width; canvas.height=height;
+      if (canvas.width!==width) canvas.width=width;
+      if (canvas.height!==height) canvas.height=height;
       gl.viewport(0,0,width,height);
     }
   }
@@ -131,7 +136,7 @@ export class WorldScene {
     if (!mesh.count) return;
     const {gl,painter,stream,view}=this;
     bindMesh(gl,stream);
-    gl.bufferData(gl.ARRAY_BUFFER,mesh.litBuffer,gl.STREAM_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.finishBuffer(),gl.STREAM_DRAW);
     painter.begin(view,tint);
     painter.instance(view,0,mesh.count,border,0,0,0,0,1,cut);
   }
@@ -193,9 +198,12 @@ export class WorldScene {
     effectLayer(this);
     if(figures.count){
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
-      gl.bufferData(gl.ARRAY_BUFFER,figures.litBuffer,gl.STREAM_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,figures.finishBuffer(),gl.STREAM_DRAW);
     }
-    this.ground.prepare(view,this.light.wet,this.crowd);
+    // Leave the first usable surface and all combat geometry in the frame.
+    // Far texture upgrades, fine grass and walk-cycle bakes can wait.
+    const late=this.detailDeadline>0&&performance.now()>=this.detailDeadline;
+    this.ground.prepare(view,this.light.wet,this.crowd,late);
     groundCover(this);
     this.instances.prepare();
     this.sun.cast(this);

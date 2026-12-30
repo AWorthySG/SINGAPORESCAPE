@@ -32,7 +32,11 @@ export function crowdBudget(scene, visible, threats) {
   // target, damaged boss parts, dialogue and arena opponent have their own.
   const normal = game.lowFx ? 3 : trimmed ? 6 : game.photoMode ? 21 : 13;
   const slots = level === 2 ? (trimmed ? 3 : 5) : level ? (trimmed ? 4 : 8) : normal;
-  scene.actorBudget = Math.min(normal, slots);
+  // Keep measured phone load separate from the crowd signal. Feeding
+  // it back into scene.crowd would keep an empty street in battle mode.
+  const phone = full ? 0 : scene.renderer?.mobileLevel || 0;
+  scene.actorBudget = Math.min(normal, slots, phone > 1 ? 2 : phone ? 4 : Infinity);
   scene.vertexBudget = Math.min(game.lowFx ? 34000 : trimmed ? 64000 : 152000,
-    level === 2 ? 55000 : level ? 94000 : Infinity);
+    level === 2 ? 55000 : level ? 94000 : Infinity,
+    phone > 1 ? 32000 : phone ? 48000 : Infinity);
 }

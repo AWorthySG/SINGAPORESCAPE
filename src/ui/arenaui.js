@@ -1,5 +1,6 @@
 // Live and computer matches share the same controls. The rated ladder is
 // separate, with ghost opponents fought in the player's own world.
+import { mobileBattleEnabled } from '../render/mobileBattle.js';
 import { mountLiveLobby } from './liveLobby.js';
 import { openPvpScene } from './pvpScene.js';
 import { buildCarryLook } from '../arena/liveLook.js';
@@ -94,7 +95,7 @@ export function openArena(ui, tab = 'live', notice = '', kept = null, invitation
         picks.invitation = invitation;
         invitation = '';
       }
-      clean = mountLiveLobby(box, { arena3D: () => game.camera?.view3d?.arena, tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message,
+      clean = mountLiveLobby(box, { mobile: mobileBattleEnabled(game), arena3D: () => game.camera?.view3d?.arena, tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message,
         matchCameraButton: ui.matchCameraButton, thumbControls: () => game.touchControls,
         priority: game.player.targetPriority,
         setInviteHandler: fn => { modal.offerInvite = fn; },

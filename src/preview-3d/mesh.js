@@ -35,9 +35,11 @@ export class Mesh {
   }
   reset() {
     this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined;
-    this.marked=false;this.material=0;this.swatches=null;this.site=null;this.fauna=false;this.tailored=false;
+    this.marked=false;this.uploadReady=false;this.material=0;this.swatches=null;this.site=null;this.fauna=false;this.tailored=false;
   }
   get litBuffer(){return paintedStream(this);}
+  // Finalise disposable geometry. Call reset before adding more vertices.
+  finishBuffer(){return paintedStream(this,true);}
   // A borrowed view for immediate append, including the material channel.
   // The plain buffer is still suitable for position-only uploads. Retained
   // models use copy() so the source mesh can be reused or released.

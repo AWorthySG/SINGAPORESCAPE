@@ -61,6 +61,9 @@ export function impacts(scene) {
         .027*life,pigment(s.col),5);
       continue;
     }
+    // Continue scanning for labels, projectile tracers and warning rings,
+    // but stop projecting secondary sparks once their quota is spent.
+    if(count>=limit&&kind!==K.RING)continue;
     const flat=kind===K.RING&&s.sq<.69;
     const p=position(scene,s.ex,s.ey+(flat?-7:kind===K.CLOUD?-2:8));
     const dx=(s.x-s.ex)/TILE,dy=(s.ey-s.y)/TILE;

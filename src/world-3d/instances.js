@@ -107,6 +107,7 @@ export class Instances {
     this.qty=0;
     this.vertexCount=0;
     this.pendingStride=null;
+    this.late=false;
     this.newFoes=this.built=0;
   }
   put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0,phase=0,sample=null,reduced=false,close=false) {
@@ -117,8 +118,15 @@ export class Instances {
     // Give a newly arrived wave its own lighter silhouettes immediately.
     // Promote the nearest first, without rebaking existing models when
     // pressure changes. Selected actors are posed outside this cache.
-    if(npc&&!far&&!scene.game.photoMode&&scene.game.graphicsProfile!=='ultra'&&!items.has(key)&&
-        this.newFoes>=(scene.crowd>1?1:scene.crowd||this.compact?2:4))far=true;
+    if(npc&&!far&&!scene.game.photoMode&&scene.game.graphicsProfile!=='ultra'&&!items.has(key)){
+      if(this.newFoes>=(scene.crowd>1?1:scene.crowd||this.compact?2:4))far=true;
+      else if(scene.detailDeadline>0){
+        this.late ||= performance.now()>=scene.detailDeadline;
+        // Don't build two versions on an expensive frame. Still promote
+        // one actor periodically even if the device stays under load.
+        if(this.late&&(this.frame%4||this.newFoes))far=true;
+      }
+    }
     // Give the object under inspection its studio silhouette, without
     // rebuilding the entire district or changing the poses of the crowd.
     const full=close&&!far&&!sample;
@@ -171,6 +179,8 @@ export class Instances {
     const job=this.pendingStride;
     this.pendingStride=null;
     if(!job||this.built>(this.scene.crowd?1:3))return;
+    const deadline=this.scene.detailDeadline;
+    if(deadline>0&&this.frame%4!==1&&performance.now()>=deadline)return;
     const {model,draw,sample,coarse}=job,{steps}=this;
     if(this.learning!==model) {
       const {rest}=steps;

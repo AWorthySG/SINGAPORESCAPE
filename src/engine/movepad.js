@@ -1,3 +1,4 @@
+import { cancelGameFrame, requestGameFrame } from '../core/loop-controller.js';
 import { STICK_DEAD } from '../game/player.js';
 
 // Direct movement input: an on-screen joystick (touch and mouse) plus
@@ -152,24 +153,48 @@ export class MovePad {
     // rolling or re-planting): it takes over when the old touch lifts.
     let spare = null;
     const point = { kx: NaN, ky: NaN, x: 0, y: 0 };
-    const update = (e) => {
-      const kx = point.kx, ky = point.ky;
-      const x = this.stick.x, y = this.stick.y;
-      if (sampleThumb(origin, e, reach, fixed, this.game.touchControls, this.stick, point)) centre();
-      if (kx !== point.kx || ky !== point.ky) {
-        knob.style.transform = `translate(-50%, -50%) translate(${point.kx}px, ${point.ky}px)`;
-      }
-      // High-rate touchscreens can deliver several samples between draws.
-      // A thumb moving within the dead zone only needs the knob updated.
+    // Keep every sample for steering and the floating origin. Several
+    // samples may arrive before a phone can display a single knob position.
+    const mobile = this.game.deviceProfile?.detected === 'phone';
+    let frame = null, moved = false, run = false, steering = false;
+    let drawnX = 0, drawnY = 0;
+    const cancelPaint = () => {
+      if (frame != null) cancelGameFrame(frame);
+      frame = null;
+    };
+    const paint = () => {
+      frame = null;
+      if (active === null) return;
+      if (moved) { centre(); moved = false; }
       const strength = Math.hypot(this.stick.x, this.stick.y);
-      if (strength) direction.style.transform = `rotate(${Math.atan2(point.y, point.x) + Math.PI / 2}rad)`;
-      base.classList.toggle('steering', !!strength);
-      base.classList.toggle('running', strength >= STICK_DEAD + .6 * (1 - STICK_DEAD));
+      const running = strength >= STICK_DEAD + .6 * (1 - STICK_DEAD);
+      if (drawnX !== point.kx || drawnY !== point.ky) {
+        drawnX = point.kx; drawnY = point.ky;
+        knob.style.transform = `translate(-50%, -50%) translate(${drawnX}px, ${drawnY}px)`;
+        if (strength) direction.style.transform = `rotate(${Math.atan2(point.y, point.x) + Math.PI / 2}rad)`;
+      }
+      if (steering !== !!strength) {
+        steering = !!strength;
+        if (steering) base.classList.add('steering'); else base.classList.remove('steering');
+      }
+      if (run !== running) {
+        run = running;
+        if (run) base.classList.add('running'); else base.classList.remove('running');
+      }
+    };
+    const update = (e, immediate = false) => {
+      const x = this.stick.x, y = this.stick.y;
+      if (sampleThumb(origin, e, reach, fixed, this.game.touchControls, this.stick, point)) moved = true;
       if (x !== this.stick.x || y !== this.stick.y) this._push();
+      if (!mobile || immediate) paint();
+      else if (frame == null) frame = requestGameFrame(paint);
     };
     const end = () => {
       spare = null;
       if (active === null) return;
+      cancelPaint();
+      drawnX = drawnY = 0;
+      moved = run = steering = false;
       active = null; origin = null; home = null;
       base.classList.remove('active', 'steering', 'running');
       base.style.transform = '';
@@ -188,10 +213,11 @@ export class MovePad {
       active = id;
       fixed = !!this.game.touchControls?.fixedStick;
       origin = fixed ? { x: left + width / 2, y: top + height / 2 } : { x, y };
-      centre();
+      cancelPaint();
+      moved = true;
       if (id !== ground) try { base.setPointerCapture(id); } catch { /* the window still follows the pointer */ }
       base.classList.add('active');
-      update({ clientX: x, clientY: y });
+      update({ clientX: x, clientY: y }, true);
     };
     // A drag on open ground near a floating joystick can start a run. The
     // canvas retains the touch ID so another finger can still aim or orbit.

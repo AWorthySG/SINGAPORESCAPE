@@ -48,7 +48,10 @@ export function visiting(scene){
       pose.lightCloth=!!(!p.selected&&!game.photoMode&&(
         game.lowFx||game.fxTrim||scene.crowd||width<47||
         (scene.small||game.desktopEco)&&animated>1&&width<86));
+      const detail=figures.coarse;
+      if(pose.lightCloth&&scene.renderer?.mobileLevel)figures.coarse=1;
       figures.group(x,y,z,yaw,()=>hero(figures,pose),s);
+      figures.coarse=detail;
     }else{
       // Instances share a mesh for equal appearances. Never retain a
       // visitor's name or identity as part of an outfit or material key.

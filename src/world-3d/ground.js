@@ -1,4 +1,5 @@
 import { TILE } from '../config.js';
+import { mobileBattleEnabled } from '../render/mobileBattle.js';
 import { TERRAIN } from '../data/terrain.js';
 import { GroundCover } from './groundCover.js';
 import { bank } from './bank.js';
@@ -205,7 +206,7 @@ export class Ground {
     }
     return true;
   }
-  prepare(view,wet,crowd=0) {
+  prepare(view,wet,crowd=0,late=false) {
     const {renderer:r}=this,w=r.game.world;
     if (this.world!==w || this.terrain!==w.terrain || this.relief!==w.relief) {
       this.clear();
@@ -223,16 +224,22 @@ export class Ground {
       this.street=this.raining&&this.active.some(p=>p.street&&visible(view,p,p.street));
     }
     // Continue painting any pending pages even if the camera is still.
+    const stagger=mobileBattleEnabled(r.game);
+    this.frame=(this.frame||0)+1;
     let painted=0;
     for(const p of this.active) {
       const d=p.distance;
       // Leave seven tiles between the two thresholds so orbiting
       // or taking a few steps back won't keep uploading the same patch.
       const far=d>(lean?18:27)+(p.quality>0&&!p.far?7:0);
-      if ((p.quality<desired || far!==p.far) && (painted<1 || (d<12 && p.quality<0))) {
+      // On a phone, a corner between patches could start four detailed
+      // repaints on one turn. Keep the closest sharp, and fill from there.
+      // Every other late frame still advances the distant queue.
+      const allow=painted<1?(!late||d<12||this.frame%2===0):(!stagger&&d<12&&p.quality<0);
+      if ((p.quality<desired || far!==p.far) && allow) {
         this.bake(w,p,desired,far); painted++;
       } else if (p.quality<0) this.bake(w,p,0);
     }
-    if(!crowd||!painted)this.cover.refine(this,crowd);
+    if((!crowd||!painted)&&(!late||!painted&&this.frame%4===3))this.cover.refine(this,late?2:crowd);
   }
 }

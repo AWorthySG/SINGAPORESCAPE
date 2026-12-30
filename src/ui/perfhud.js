@@ -307,7 +307,8 @@ export class PerfHud {
         Math.round(1000 * count / interval) + ' FPS · peak ' + ms(peak) + ' ms',
         'Draw ' + ms(draw / count) + ' · update ' + ms(update / count) + ' ms',
         'Input ' + (input == null ? '—' : ms(input)) + ' · save ' + (save == null ? '—' : ms(save)) + ' ms',
-        ...(scene ? ['3D · ' + scene.actors + ' actors · ' + scene.pages + ' sections', 'Crowd load · ' + scene.crowd]
+        ...(scene ? ['3D · ' + scene.actors + ' actors · ' + scene.pages + ' sections', 'Crowd load · ' + scene.crowd +
+          (scene.width && scene.height ? ' · ' + scene.width + '×' + scene.height : '')]
           : ground ? groundLines(ground, true) : []),
       ].join('\n') : 'Measuring…';
     } else {

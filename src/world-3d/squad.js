@@ -125,9 +125,12 @@ export function squad(game,m,s,time,width,height) {
   }
   lanes(m,s,point,unit);
   s.floor=m.count;
+  const quality=m.coarse;
+  if(s.mobileLevel>=2)m.coarse=1;
   m.group(bx+Math.sin(yaw)*sway,leap,bz+Math.cos(yaw)*sway,yaw,()=>{
     creature(m,model,n,time,0,calm?0:f.attack,f.hurt||0);
   },scale);
+  m.coarse=quality;
   const busy=s.raidLayer&&(game.fxTrim||game.lowFx||game.deviceProfile?.detected==='phone'||
     team.length>=4&&game.graphicsProfile!=='ultra');
   for(const p of team) {
@@ -141,7 +144,11 @@ export function squad(game,m,s,time,width,height) {
     const fallen=p.down?1:0;
     // The vehicle's front and its swing follow the actual target, even
     // when players switch between a wide and vertical phone formation.
+    // Change only the number of triangles. The hand sockets and every
+    // wind-up stay on the same clock as the local player's attack.
+    if(s.mobileLevel&&!p.mine)m.coarse=1;
     m.group(x,fallen*.296*size,z,p.facing??dir,()=>hero(m,rig),size,0,fallen*1.474);
+    m.coarse=quality;
     p.rig=rig;
     p.dir=dir;
     p.xyz=[x,z,size];

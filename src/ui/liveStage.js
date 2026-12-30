@@ -1,5 +1,6 @@
 // The live board owns the animation clock. Draw the same heroes as HeroStage
 // directly into this canvas so a late update never starts a second timeline.
+import { MobileBattleBudget, mobileBattleDpr } from '../render/mobileBattle.js';
 import { MAX_SP, PICKUPS, liveAim } from '../arena/liveCombat.js';
 import { getLiveMap } from '../arena/liveMap.js';
 import { MAX_HP, moveKeysFor } from '../arena/rules.js';
@@ -157,8 +158,7 @@ const SCALE = 1.55, FEET = 34;
 
 // Invert the projection at chest height, where shots and the cursor meet.
 // Keep positions outside the lawn so a cornered fighter can still aim out.
-export function livePoint(canvas, clientX, clientY) {
-  const rect = canvas.getBoundingClientRect();
+export function livePoint(canvas, clientX, clientY, rect = canvas.getBoundingClientRect()) {
   return {
     x: ((clientX - rect.left) * VW / (rect.width || 1) - X(0)) / SX,
     y: ((clientY - rect.top) * VH / (rect.height || 1) - Y(0)) / SY,
@@ -1031,7 +1031,7 @@ function number(ctx, event, age, calm, compact, row) {
 // users: each seat's display name. A fighter may carry an optional `look`
 // ({ title, badge, outfit, frame } strings, the cosmetics a player brings
 // from the world); the title, badge and frame go on the name pill.
-export function mountLiveStage(canvas, seat, users = [], arena3D) {
+export function mountLiveStage(canvas, seat, users = [], arena3D, mobile = false) {
   if (typeof Image === 'undefined') return { update() {}, destroy() {}, viewRect };
   const calm = motionReduced(), detail = !canvas.closest('.low-fx');
   // On the full-screen battleground scene (pvpScene.js) the field takes the
@@ -1053,8 +1053,11 @@ export function mountLiveStage(canvas, seat, users = [], arena3D) {
   });
   let painted = -1, closed = false, actors, art, failedView;
   const track = {};
+  const budget = mobile ? new MobileBattleBudget() : null;
+  let lastPaint = -Infinity;
   function update(state, now, input) {
     if (closed || !ctx) return;
+    const start = budget ? performance.now() : 0;
     const w = Math.round(size?.width ?? canvas.clientWidth);
     const h = Math.round(size?.height ?? canvas.clientHeight);
     if (!w) return;
@@ -1070,7 +1073,13 @@ export function mountLiveStage(canvas, seat, users = [], arena3D) {
       if (VH > 1000) { VH = 1000; VW = Math.round(VH / ratio); }
     }
     TOP = fill && !court ? 90 + Math.round(VH * .16) : 90;
-    const resolution = clamp(w * (globalThis.devicePixelRatio || 1) / VW, .8, detail ? 2 : 1);
+    // Scale the drawing surfaces together without changing VW, VH or the
+    // inverse projection used by aim and target selection.
+    const level = budget?.level || 0;
+    const device = globalThis.devicePixelRatio || 1;
+    const base = mobile ? Math.min(device, 1.6, Math.sqrt(1240000 / (w * (h || w * .4)))) : device;
+    const density = mobileBattleDpr(base, w, h || w * .4, level);
+    const resolution = clamp(w * density / VW, .8, detail ? 2 : 1);
     const width = Math.round(resolution * VW), height = Math.round(resolution * VH);
     const ready = layers.filter(img => img.complete).length;
     camera(state, seat, track, now, calm);
@@ -1099,7 +1108,9 @@ export function mountLiveStage(canvas, seat, users = [], arena3D) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (court) ctx.drawImage(backdrop, 0, 0);
     ctx.scale(width / VW, height / VH);
-    if (!court) paintMap(ctx, { ...state, seat }, now, art, resolution, calm);
+    // Keep the static map at one density through all quality changes so a
+    // dropped frame never forces an expensive repaint of the entire field.
+    if (!court) paintMap(ctx, { ...state, seat }, now, art, mobile ? 1 : resolution, calm);
     ctx.lineCap = ctx.lineJoin = 'round';
     const me = fighters[seat], aim = facing(me, input);
     const target = input?.lockSeat, rival = fighters[target];
@@ -1151,7 +1162,7 @@ export function mountLiveStage(canvas, seat, users = [], arena3D) {
     if (paint3d && paint3d !== failedView) {
       try {
         layer = paint3d({ actors, fighters, scene, now, calm, detail, events, projectiles,
-          w: VW, h: VH, sx: SX, sy: SY, ox: OX, oy: OY + FEET, resolution });
+          w: VW, h: VH, sx: SX, sy: SY, ox: OX, oy: OY + FEET, resolution, mobileLevel: level });
       } catch (error) {
         // The live match, inputs and network clock continue on a lost context.
         failedView = paint3d;
@@ -1216,6 +1227,10 @@ export function mountLiveStage(canvas, seat, users = [], arena3D) {
       if (age < 0 || age >= 780 || event.type === 'cast' || event.type === 'launch') continue;
       const target = event.target ?? (event.type === 'heal' || event.type === 'recoil' ? event.seat : 1 - event.seat);
       if (actors[event.seat] && target in rows) number(ctx, event, age, calm, w < 550, rows[target]++);
+    }
+    if (budget) {
+      budget.sample(start - lastPaint, performance.now() - start, 60, fighters.length >= 4 ? 1 : 0);
+      lastPaint = start;
     }
   }
   return {

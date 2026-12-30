@@ -44,6 +44,7 @@ import { ACCOUNT_OWNER_KEY } from './game/accountsave.js';
 import { initAccountUi, requireAccount } from './ui/accountui.js';
 import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
+import { MobileBattleBudget, mobileBattleEnabled } from './render/mobileBattle.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
 import { depthRequested } from './render/depthview.js';
 import { applyGraphics, autoLean, coastGather, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
@@ -375,11 +376,14 @@ input.onKey((e) => {
 const governor = new FxGovernor();
 const wantsDepthView = () => depthRequested(game) && !game.depthPaused;
 const pacing = new PhonePacing();
+const mobileBattle = desktop ? null : new MobileBattleBudget();
 function setTrim(adaptive) {
   const profile = game.graphicsProfile;
   game.performanceDepth = profile === 'performance' || (profile === 'automatic' && game.autoRenderStep >= 1);
   const unattended = profile === 'automatic' && game._autoLife && game.player.action && !game.player.target;
-  game.fxTrim = !!(game.desktopEco || game.performanceDepth || profile === 'balanced' || profile === 'battery' || unattended || adaptive || (profile === 'automatic' && stats.hitches.easing('detail')));
+  renderer.mobileLevel = mobileBattle && mobileBattleEnabled(game) ? mobileBattle.level : 0;
+  ui.mobileBattleLevel = renderer.mobileLevel;
+  game.fxTrim = !!(renderer.mobileLevel || game.desktopEco || game.performanceDepth || profile === 'balanced' || profile === 'battery' || unattended || adaptive || (profile === 'automatic' && stats.hitches.easing('detail')));
 }
 function sceneScale() {
   const preset = game.graphicsProfile;
@@ -409,6 +413,7 @@ ui.onDirectInput = () => {
   loop.requestInputFrame();
 };
 function resetPresentation() {
+  mobileBattle?.reset();
   cadence.reset();
   governor.pause();
   pacing.reset();
@@ -531,6 +536,10 @@ function refreshViewport(awayMs) {
   viewWidth = window.innerWidth;
   cadence.clearWindow();
   viewportChanged = true;
+  if (mobileBattle) {
+    if (awayMs > 5000) mobileBattle.reset();
+    else mobileBattle.interrupt();
+  }
   if (typeof awayMs === 'number') pacing.resume(game, awayMs);
   else pacing.reset();
   lastWorldDraw = null;
@@ -656,7 +665,7 @@ game.bus.on('pvpscene', (on) => {
 ui.noteActivity = () => loop.noteActivity();   // a match in progress keeps the page awake
 
 let playFrom = -1;
-let nextQuietDraw = 0;
+let nextQuietDraw = 0, lastActiveWorld = 0;
 let previousActiveDraw = false;
 function frame(gameTime, dt, elapsed, stamp) {
   if (background.running) return;
@@ -683,6 +692,10 @@ function frame(gameTime, dt, elapsed, stamp) {
     && !game.story.scene && !game.cine.intro && !game.shakeT && !game.hazards.length && !game.effects.length;
   if (quiet && !sceneNeedsRedraw && gameTime + 1 < nextQuietDraw) return;
   nextQuietDraw = quiet ? gameTime + QUIET_FRAME_MS : 0;
+  // Idle frames deliberately run slowly and are excluded from sampling.
+  // Give back the temporary battle budget after a sustained quiet spell.
+  if (!quiet) lastActiveWorld = gameTime;
+  else if (mobileBattle?.level && gameTime - lastActiveWorld > 4500) mobileBattle.reset();
   const t = now();
   // Only frames of play count toward the trim and the resolution, and not the
   // first few seconds of it (governor.js judgeFrames): the title's loading and
@@ -806,6 +819,16 @@ function frame(gameTime, dt, elapsed, stamp) {
         // Both ends of a trend interval must be active, including when
         // unlimited refresh and a deliberately quiet backdrop share rate 0.
         stats.frame(p1 - p0, p3 - p2, previousActiveDraw && !returningFrame ? drawInterval : 0, rate);
+      }
+      // The WebGL world has a separate pixel budget. In 2.5D only trim
+      // optional drawing. Do not train on an open panel or a resume frame.
+      if (mobileBattle && mobileBattleEnabled(game)) {
+        if (!loadingSpike && previousActiveDraw && !returningFrame && !game.ui?.modal &&
+            !game.story?.scene && !game.cine?.intro) {
+          const crowd = renderer.three?.crowd ?? (renderer._combatBusy ? 1 : 0);
+          const pressure = game.heatLevel >= 2 || crowd >= 2 && game.autoRenderStep >= 1 ? 2 : crowd ? 1 : 0;
+          mobileBattle.sample(drawInterval, work, rate, pressure);
+        } else mobileBattle.interrupt();
       }
       cadence.record(game, gameTime, drawInterval, work, loadingSpike);
       if (!loadingSpike) {
