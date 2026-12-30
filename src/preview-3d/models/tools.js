@@ -65,7 +65,7 @@ export function implementInHand(m,id,p) {
       return instrument(m,id,pat,k,r,p);
     case 'civil_servant':case 'policeman':case 'unemployed':case 'firefighter':case 'staff_nurse':case 'estate_technician':
     case 'wildlife_rescuer':case 'mrt_controller':case 'property_agent':case 'queue_marshal':case 'carpark_attendant':
-      return civic(m,id,pat,k,active,slot);
+      return civic(m,id,pat,k,active,slot,p.netPull);
     case 'ns_regular':return serviceCarbine(m,p.kit?.pattern);
     default:return vendor(m,id,pat,p);
   }

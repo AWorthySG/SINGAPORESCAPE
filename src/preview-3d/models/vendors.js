@@ -14,23 +14,26 @@ export function durian(m,r=.121,husk=0x9dba2e){
     m.rod(0,.11,0,.04,.201,0,.023,leather);
   },r/.121);
 }
-export function basket(m,p){
+export function basket(m,p,stems=true){
   m.lathe([[-.086,.147,.129,brass],[-.038,.174,.157,0xe8a441],[.116,.204,.184,leather],[.152,.206,.187]],12);
   for(let i=0;i<4;i++)m.frustum(0,-.037+.044*i,0,.179+i*.009,.18+i*.009,.013,i%2?brass:buff,14);
   for(let i=0;i<12;i++)m.group(0,0,0,tau*i/12,()=>m.rod(0,-.067,.164,0,.13,.202,.012,buff,5));
-  for(let i=-2;i<=2;i++){
-    const y=.175+.026*Math.abs(i);
-    leaves(m,.064*i,y,.024,.886);
-    flower(m,.072*i,y+(i%2?.061:0),.121,.071,i%2?(p?.gem||0xffb640):pink);
-    flower(m,.06*i,y+.091,-.041,.056,i%2?0xfff5d4:red);
-    m.rod(.06*i,.084,.009,.06*i,y+.086,-.037,.008,teal,5);
-  }
+  if(stems)bouquet(m,p);
   if(p){
     for(const d of sides)m.group(0,.091,.187*d,d===1?0:Math.PI,()=>{
       petal(m,0,0,.03,.046,.097,p.c,d*.87);
       petal(m,0,0,.03,.066,.128,p.c,-d*1.12);
       inlay(m,0,0,.067,.033,p);
     });
+  }
+}
+function bouquet(m,p){
+  for(let i=-2;i<=2;i++){
+    const y=.175+.026*Math.abs(i);
+    leaves(m,.064*i,y,.024,.886);
+    flower(m,.072*i,y+(i%2?.061:0),.121,.071,i%2?(p?.gem||0xffb640):pink);
+    flower(m,.06*i,y+.091,-.041,.056,i%2?0xfff5d4:red);
+    m.rod(.06*i,.084,.009,.06*i,y+.086,-.037,.008,teal,5);
   }
 }
 function wok(m,p,empty){
@@ -260,10 +263,14 @@ function sack(m,p){
   m.block(.061,-.256,.186,.121,.103,.011,p.c,.004);
   crest(m,.061,-.256,.193,.044,p);
 }
-const fixed={merchant:cane,florist:basket,personal_trainer:bell,karung_guni:sack,durian_seller:crate};
-export function vendor(m,id,p,{time,t,slot,ready:r,release:k,tackle,toss}){
+const fixed={merchant:cane,personal_trainer:bell,karung_guni:sack,durian_seller:crate};
+export function vendor(m,id,p,{time,t,slot,ready:r,release:k,tackle,toss,flowers}){
   if(fixed[id])return rigid(m,'vendor:'+id+':'+p.id,m=>fixed[id](m,p));
   switch(id){
+    case 'florist':
+      rigid(m,'basket:'+p.id,m=>basket(m,p,false));
+      return m.group(0,.084,0,0,()=>m.group(0,-.084,0,0,()=>
+        rigid(m,'petals:'+p.id,m=>bouquet(m,p))),1,flowers?.[0]||0,flowers?.[1]||0);
     case 'fisher':return fishing(m,p,tackle);
     case 'hawker':return wok(m,p,toss);
     case 'tailor':return distaff(m,p,k);

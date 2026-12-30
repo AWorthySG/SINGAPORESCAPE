@@ -4,7 +4,9 @@ import {angler} from './angler.js';
 import {merchant} from './merchant.js';
 import {toolSpace} from './toolSpace.js';
 import {offering,procession} from './devotion.js';
-import {poseOf} from './workingPoses.js';
+import {workingTool,assistTool} from './craftwork.js';
+import {teaHand,pourTea} from './inertia.js';
+import {handling} from './handling.js';
 import {recoveryGrip} from './tradeGestures.js';
 import { markBook } from './workbook.js';
 import { produce, pullCoffee } from './market.js';
@@ -73,142 +75,24 @@ export const outlets={
   bubble_tea_barista:[-.273,.937,.747],karaoke_host:[-.252,.968,.697],
 };
 
-// Each target describes the wrist at full extension. Separate pull-through,
-// lift and circle parameters drive the wind-up and the follow-through.
-const action={
-  jab:[-.092,.729,.852,1.54],poke:[-.104,.822,.963,1.485],push:[-.128,.776,.762,.071],
-  point:[-.193,.916,.676,1.488],flick:[-.239,.992,.752,1.337,.395,.12],
-  send:[-.223,.84,.697,.19],offer:[-.111,.916,.628,-.142],bless:[-.556,1.163,.413,.312],
-  oath:[-.218,.825,.493,.135],pray:[-.134,.719,.513,-.098],meditate:[-.397,.561,.449,-.067],
-  guard:[-.061,.673,.691,.045,.36],block:[-.18,.749,.683,.19,.812],
-  sweep:[-.103,.739,.641,1.34,1.44],swing:[-.196,.683,.573,1.457,1.124],
-  slam:[-.225,.653,.809,-1.557,.03,.4],pound:[-.19,.704,.689,1.639,.073,.444],
-  swingUp:[-.391,1.083,.64,.445,.26],ascend:[-.452,1.393,.317,-.033,0,.324],
-  scatter:[-.261,1.216,.541,.526,.894,.196],rally:[-.542,1.109,.369,-.241,-.243],
-  post:[-.322,.703,.749,.166,.251,.34],counter:[-.11,.921,.659,.25],
-  cast:[-.199,.721,.631,1.162,.22,.277],reel:[-.452,.86,.349,-.258,.116],
-  set:[-.199,.729,.539,.515,-.899],haul:[-.664,.87,.267,-.497,.655,.113],
-  lower:[-.357,.563,.758,1.467],barrier:[-.173,.78,.621,.067,.926],
-  throw:[-.112,.871,.739,.715,.195,.372],wave:[-.494,1.108,.531,.067,.89],
-  shelter:[-.318,1.13,.385,-.418,.233],spin:[-.587,.84,.667,.698,1.441,.119],
-  rack:[-.122,.96,.642,-.173],sip:[-.081,.917,.544,-.721],
-};
-const high=new Set('raise rally decree salute flare ascend graph bloom dispatch grade launch lift cheer toast'.split(' '));
-const wind=new Set('stir swing slam spin toss sweep pound rip bar circle slice twist rush roll pan crank wave round spread'.split(' '));
+const high=new Set('raise rally decree lift graph bloom dispatch launch cheer toast'.split(' '));
 const shield=new Set('ward shield cover barrier block hide cradle set brace cape mute'.split(' '));
-const self=new Set('mend pray rest meditate drink call sip read oath patch charge chill weigh'.split(' '));
-const toss=new Set('lob toss catch fling flag cast tear lug pull stretch release send press'.split(' '));
-const double=new Set('press write mark stamp crack count tear sew quiz file click tighten trim snip stir shake beat'.split(' '));
-const twist=new Set('turn pan spin roll circle twist tighten graph frame scoop trim signal'.split(' '));
-const both=new Set(['durian_seller','startup_founder','personal_trainer','florist']);
-const upright=new Set(['staff_nurse','property_agent','financial_advisor','florist','carpark_attendant','startup_founder',
-  'tuition_teacher','durian_seller','social_influencer','wedding_emcee','karaoke_host','bubble_tea_barista','kopitiam_barista']);
+const both=new Set(['startup_founder','personal_trainer','florist']);
+
 function grip(m,p,motion) {
-  const {id,t,hit,stride,trim}=p;
+  const {id,t,stride,trim}=p;
   const recovery=recoveryGrip(p);
   const amount=recovery?ease(t,.032,.391)-ease(t,.651,.986):0;
   const r=recovery?0:p.ready,k=recovery?0:p.release,a=r+k;
   const link=p.flow?.bridge||0;
-  const raising=high.has(motion), winding=wind.has(motion), brace=shield.has(motion),back=self.has(motion);
-  const tall=raising||motion==='flame', throwing=toss.has(motion), rapid=double.has(motion);
-  const uprightTool=upright.has(id);
-  const follow=ease(t,.53,.733)-ease(t,.733,1);
-  const recoil=rapid?Math.sin(t*Math.PI*5)*a:0;
-  const arc=(hit%2?1:-1)*(r-follow);
-  const part=action[motion]||(tall?action.ascend:brace?action.block:back?action.pray:winding?action.sweep:
-    throwing?action.throw:uprightTool?action.send:action.point);
-  let [px,py,pz,pitch,spread=0,above=0]=part;
-  const pose=poseOf(id,motion);
-  const talking=id==='wedding_emcee'||id==='karaoke_host';
-  const small=id==='barber'||id==='tailor'||id==='financial_advisor';
-  const offset=pose?0:motion==='slice'?-.278:motion==='twist'?.273:0;
-  const pay=motion==='pay'||motion==='drink'||motion==='sip'||motion==='call';
-  const turn=twist.has(motion);
-  const count=motion==='count'||motion==='quiz'||motion==='sew';
-  const shake=motion==='shake'||motion==='stir'||motion==='chill';
-  // The pointer projects along local +Y. During the delivery keep its
-  // optical end below the chin and aimed at the recipient of the message.
-  if(id==='unemployed'&&['C','B','T'].includes(p.slot)){
-    px=motion==='storm'?-.271:-.361;
-    py=motion==='storm'?1.212:1.149;
-    pz=motion==='storm'?.273:.308;
-    pitch=motion==='storm'?-.444:-.21;
-    above=.23;
-  }
-  const presenter=id==='middle_manager';
-  if(presenter){
-    px=motion==='circle'?-.257:-.172;
-    py=motion==='hide'?.703:motion==='scatter'?.922:.846;
-    pz=motion==='hide'?.561:.696;
-    pitch=1.562;above=motion==='scatter'?.127:.007;
-  }
-  if(id==='florist'&&motion==='scatter') {
-    px=-.276;py=.678;pz=.703;above=.026;spread=.461;
-  }
-  if (motion==='squat') {
-    px=hit%2?-.227:.227; py=1.012; pz=.539;
-  }
-  if (id==='personal_trainer') pitch=motion==='swing'?-1.43:motion==='curl'?-2.52:0;
-  if (talking && ['speak','sing','announce','echo'].includes(motion)) {
-    px=-.081; py=.806; pz=.543; pitch=-.511;
-  }
-  const start=both.has(id)?-.092:-.518, depth=both.has(id)?.511:.218;
-  if(pose)[px,py,pz,,pitch]=pose;
-  const wrist=[
-    start+(px-start)*k-.085*r+.186*spread*follow+offset*k+.053*recoil,
-    .587+(py-.587)*k+r*(above+(throwing?.329:.143))+.026*stride*(1-a)+recoil*(shake?.139:.053),
-    depth+(pz-depth)*k+(back?.167:throwing?-.121:.131)*r+.068*stride*(1-a),
-  ];
-  if(id==='florist'){
-    wrist[0]+=.092*(1-a);
-    wrist[1]-=.148*(1-a);
-    wrist[2]+=.046*(1-a);
-  }
-  if (id==='startup_founder') {
-    wrist[0]+=.029*(1-k);
-    wrist[1]-=.069+.058*(1-a);
-    wrist[2]+=.067;
-  }
-  if(id==='personal_trainer'&&motion==='squat'){
-    wrist[0]+=r*(hit%2?-.076:.246);
-    wrist[1]+=.219*r;
-    wrist[2]+=.084*r;
-  }
-  if (motion==='reel'||motion==='pull'||motion==='haul') wrist[2]+=.325*r;
-  let yaw=(winding||spread?-.923:turn?-.631:-.298)*arc*(spread||.74)+.159*(1-a);
-  const base=uprightTool?.006:.267;
-  let inclin=base*(1-a)+r*(throwing?-.512:.094)+pitch*k+
-    (winding?.411:small?.106:.144)*follow+.145*recoil;
-  let roll=presenter?arc*.142:(turn?1.26:brace?.598:.14)*k+(winding?.528:.174)*arc+.193*recoil;
-  if(pose){
-    yaw+=pose[3]*k;
-    roll+=(pose[5]-(turn?1.26:brace?.598:.14))*k;
-    if(id==='mrt_controller'&&pose[3]>3){
-      // Reverse the paddle once to stop traffic, then reverse it back.
-      yaw+=pose[3]*(ease(t,.174,.457)-ease(t,.734,.961)-k);
-    }
-  }
-  if(link){
-    // A series of blows passes through the ready position with an open
-    // elbow. Keep the implement in view between swings.
-    wrist[0]+=.053*link;
-    wrist[1]+=.153*link;
-    wrist[2]+=.202*link;
-    inclin+=.229*link;
-    yaw-=.199*link;
-  }
-  if(recovery){
-    const target=recovery.grip;
-    for(let i=0;i<3;i++)wrist[i]+=(target[i]-wrist[i])*amount;
-    yaw+=(target[3]-yaw)*amount;
-    inclin+=(target[4]-inclin)*amount;
-    roll+=(target[5]-roll)*amount;
-  }
-  if(id==='carpark_attendant'&&!recovery){
-    const offer=ease(k,.17,.901);
-    wrist[0]=Math.max(wrist[0],-.464+.261*offer);
-    wrist[2]=Math.max(wrist[2],.282+.258*offer);
-  }
+  const tall=high.has(motion),brace=shield.has(motion);
+  const count=motion==='count'||motion==='sew';
+  const pay=motion==='drink'||motion==='call';
+  const arc=(p.hit%2?1:-1)*(r-ease(t,.53,.733)+ease(t,.733,1));
+  const recoil=Math.sin(5*t*Math.PI)*a;
+  const frame=handling(p,motion,recovery,amount);
+  const tool=workingTool(p,motion,frame);
+  const wrist=frame.slice(0,3),[,,,yaw,inclin,roll]=frame;
   // Carry the device from the outside corner. The other hand meets
   // its opposite edge in the same rotated local coordinates.
   const laptop=id==='startup_founder';
@@ -222,8 +106,10 @@ function grip(m,p,motion) {
   m.group(...wrist,yaw,()=>{
     // The keyboard swivels above the supporting palm. Only present the
     // screen to the crowd after the founder has finished using the keys.
-    if(checking)m.group(0,0,.103,swivel,()=>m.group(0,0,-.103,0,()=>implementInHand(m,id,p)));
-    else implementInHand(m,id,p);
+    if(checking)m.group(0,0,.103,swivel,()=>m.group(0,0,-.103,0,()=>implementInHand(m,id,tool)));
+    else implementInHand(m,id,tool);
+    if(id==='wildlife_rescuer')socket(m,id,0,.91,.016);
+    if(id==='florist')socket(m,id,0,.317,0);
     if(id==='middle_manager')socket(m,id,0,.405,0);
     if(id==='social_influencer')socket(m,id,0,.637,.034);
   },1,inclin,roll);
@@ -248,7 +134,7 @@ function grip(m,p,motion) {
   }
   if(recovery?.palm)hand=hand.map((q,i)=>q+(recovery.palm[i]-q)*amount);
 
-  if(id==='queue_marshal'&&(recovery||motion==='barrier')){
+  if(id==='queue_marshal'&&recovery){
     const grip=touch(0,.512,0);
     hand=hand.map((q,i)=>q+(grip[i]-q)*(recovery?amount:k));
   }
@@ -260,7 +146,8 @@ function grip(m,p,motion) {
   const speaking=id==='karaoke_host'&&!recovery;
   const tickets=id==='carpark_attendant'&&!recovery;
   const needle=id==='tailor'&&!recovery;
-  const cup=id==='bubble_tea_barista'&&motion==='pour'&&!recovery;
+  const tea=id==='bubble_tea_barista'&&!recovery;
+  const cup=tea&&motion==='pour';
   if(showing)hand=[.435-(motion==='decree'?-.086:.134)*k,.458+(motion==='decree'?.413:.138)*k+.116*r,.241+.368*k];
   if(speaking)hand=[.415-.311*k,.578+.203*k,.298+.177*k];
   if(id==='property_agent'&&motion==='call')hand=[.487-.124*k,.581+.314*k,.283-.029*k];
@@ -278,7 +165,14 @@ function grip(m,p,motion) {
     hand=[.487+(seam?.18:-.25)*k,.539+.184*k+.077*recoil,.31+(seam?.135:.294)*k];
   }
   if(raiseGlass)hand=[.513-.107*k,.543+(.647+.056*Math.sin(29*t))*k,.252+.187*k];
-  if(cup)hand=[.485-.577*k,.539-.135*k,.286+.588*k];
+  if(tea)hand=teaHand(p,motion,touch,hand);
+  if(id==='karung_guni'&&!recovery){
+    const swing=motion==='swing'||motion==='spin';
+    const base=swing?touch(.097,.047,.03):touch(.142,-.318,.063);
+    const support=swing?.831*(p.flow?.open??a):a;
+    for(let i=0;i<3;i++)hand[i]+=(base[i]-hand[i])*support;
+  }
+  const off=recovery?null:assistTool(p,motion,touch,hand);
   // Keep a supporting hand under a book, crate or second tool. On
   // one-handed poses the shield takes the place of the loose accessory.
   if(p.kit?.shield&&!both.has(id)){
@@ -296,12 +190,13 @@ function grip(m,p,motion) {
       .196+(recovery.tip-.196)*amount,recovery.roll*amount);
     return;
   }
+  if(id==='staff_nurse')socket(m,id,...hand);
+  if(off){
+    m.group(...hand,off[0],()=>otherTool(m,id),1,off[1],off[2]);
+    return;
+  }
   if(raiseGlass&&a>.025)recoveryDetails(m,p,'toast',hand,touch,a);
-  if(cup&&a>.025)m.group(...hand,0,()=>{
-    m.frustum(0,.119,0,.087,.121,.286,0xe59968,14);
-    m.frustum(0,.255,0,.126,.125,.029,pearl,14);
-    for(let j=0;j<5;j++)bead(m,.081*Math.cos(j),.009+.02*(j%2),.086*Math.sin(j),.023,0x51201c);
-  },a);
+  if(cup&&a>.025)pourTea(m,p,hand,touch,a);
   if(needle){
     const eye=touch(.259,.439,.082);
     // Thread from the spindle to the actual eye of the needle.
