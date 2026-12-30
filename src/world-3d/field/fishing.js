@@ -1,6 +1,7 @@
 import {surface,finish as F} from '../../preview-3d/surfaces.js';
 import {piping} from '../../preview-3d/modelling.js';
 import {riffles,reel,bobber,liftNet} from './ripples.js';
+import {banks} from './banks.js';
 import {fieldArt,paintSite} from '../paint/field.js';
 import {wood,cedar,jute,red,slate,gold,silver,pearl,pink,ink,blossom,badge,rosette,sides} from './details.js';
 
@@ -9,6 +10,7 @@ function waterline(m,o,lod){
   const art=fieldArt(o),type=o.def?.art;
   riffles(m,o,art,lod);
   if(art?.startsWith('port_'))return;
+  banks(m,art,lod);
   if(art==='event_fishing'){
     for(let i=0;i<4;i++){
       const a=i*1.571;
@@ -36,7 +38,8 @@ function waterline(m,o,lod){
       m.frustum(-.409,.195,-.152,.087,.074,.397,wood,9);
       for(const k of [.108,.165,.334])m.frustum(-.409,k,-.152,.102,.102,.037,jute,9);
     }
-    const base=sea?.283:.041;
+    const quay=art==='marina_reservoir'||art==='punggol_waterway';
+    const base=sea?.303:quay?.098:.041;
     const rod=u=>[-.449+.801*u,base+(y-base)*(2.87*u-1.96*u*u),-.136+.178*u];
     surface(m,sea?F.zinc:F.cane,()=>{
       const row=Array.from({length:lod?7:16},(_,i)=>{
@@ -48,7 +51,10 @@ function waterline(m,o,lod){
         m.rod(...rod(t),...rod(t+.023),.041-.028*t,sea?gold:jute,7);
       }
     });
-    if(sea)reel(m,-.266,.408,-.085,lod);
+    if(sea){
+      const [x,y,z]=rod(.232);
+      reel(m,x,y-.129,z,lod);
+    }
     if(!lod&&m.coarse!==2)surface(m,F.zinc,()=>{
       // The line is threaded through lifted guides. Keep its last point
       // exactly on the tip used by the separate float and hanging line.
@@ -64,13 +70,15 @@ function waterline(m,o,lod){
       line.push(rod(1));
       for(let i=1;i<line.length;i++)m.rod(...line[i-1],...line[i],.0022,0xe0e4d4,4);
       const start=rod(.123);
-      if(sea)m.rod(-.265,.458,-.085,...line[0],.0022,pearl,4);
+      if(sea){
+        const [x,y,z]=rod(.232);
+        m.rod(x,y-.076,z,...line[0],.0022,pearl,4);
+      }
       else m.rod(...start,...line[0],.0022,pearl,4);
     });
     const tip=rod(1);
     bobber(m,tip[0],tip[2],tip[1],lod);
-    m.ellipsoid(-.395,.044,-.114,.173,.075,.153,0x65822b,8,4);
-    if(!lod)rosette(m,-.419,.084,-.091,.133,0x8aba32,6);
+    if(!sea&&!lod)m.rod(...rod(.018),...rod(.081),.039,wood,8);
   }
 }
 export function bankHeight(o){
