@@ -16,7 +16,19 @@ export function arm(m, side, hand, trim, pose) {
   const turn=m.stance?.turn||0;
   const c=Math.cos(turn),s=Math.sin(turn);
   const base=[side*.35*c+.03*s,.671,.03*c-side*.35*s];
-  const elbow=pose||bend(base,hand,side);
+  const form=m.stance;
+  if(form?.form){
+    // The scapula glides forward before the last few centimetres of
+    // reach. Move the pauldron with it, while leaving the hilt untouched.
+    const dx=x-base[0],dy=y-base[1],dz=z-base[2];
+    const full=ease(dx*dx+dy*dy+dz*dz,.19,.688);
+    const lead=side*form.drive<0?1:.55;
+    const reach=lead*form.shoulder;
+    base[0]+=form.reachX=dx*full*.096;
+    base[1]+=form.reachY=dy*full*.116+form.lift*lead;
+    base[2]+=form.reachZ=dz*full*.091+.494*reach;
+  }
+  const elbow=pose||bend(base,hand,side,form);
   sleeve(m,side,base,elbow,hand,trim);
   if(m.attire?.mail)onShoulder(m,side,()=>shoulder(m,side,m.attire.mail));
   const ring=side<0&&m.attire?.signet;

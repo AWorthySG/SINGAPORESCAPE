@@ -16,7 +16,7 @@ import { sleeveStyle } from './models/sleeves.js';
 import { shoe } from './models/shoes.js';
 import { vehicle } from './models/vehicles.js';
 import { wield, ease } from './classPoses.js';
-import { smile, boots, sides, tau, skin, pearl as cream, gold, gleam as glint, ink, brass, leather } from './models/figure.js';
+import { smile, crown, boots, sides, tau, skin, pearl as cream, gold, gleam as glint, ink, brass, leather } from './models/figure.js';
 import { costume } from './models/costume.js';
 import { work } from './models/work.js';
 import { wardrobes } from './models/wardrobe.js';
@@ -66,6 +66,11 @@ function dressedHero(m,p) {
   const stance=m.stance=fightingStance(p.kit?.grip||id,p,ready,release,tuck,stride);
   const flow=transfer(p.kit?.grip||id,p,skill,side,stance,tuck);
   const turn=stance?.turn||0,look=flow?.look||0;
+  const action=flow?.clock??swing;
+  const lift=flow?ease(action,0,.28)-ease(action,.28,.53):ready;
+  const extend=flow?ease(action,.28,.53)-ease(action,.58,1):release;
+  const nod=flow?.nod||0,level=-(flow?.bank||0)*.482;
+  const continuous=flow?.open??active;
   const fishing=p.gather?.startsWith('fish_');
   const lunge = flow||stance?.kick||fishing?0:melee && !defence && !p.obstacle ? release * (power ? .16 : .087) : 0;
   // Keep the sight line fixed while the trigger breaks. A crouch translates
@@ -75,10 +80,10 @@ function dressedHero(m,p) {
     skillId==='camouflage' || defence ? .071 : 0;
   const settle=(1-(flow?.open??active))*(1-walk)*(1-tuck);
   const breath=settle*Math.sin(time*2.42);
-  const shift=(flow?.x||0)+.012*settle*Math.sin(time*1.21)-.026*stride*(1-active);
-  const bob = fishing?-.036*(p.channels?.crouch||0)+.39*(p.channels?.squash||0):(.011*breath + .047*stride*stride*(1-active))+(flow?.y||0)
-    - .44 * lunge - dip * (flow?.open??active) - (stance?.bend||0);
-  const lean = .045 * walk * (1-active) + .72 * lunge - .102 * hurt+(flow?.lean??(-.108*(stance?.kick?.drive||0)));
+  const shift=(flow?.x||0)+.012*settle*Math.sin(time*1.21)-.026*stride*(1-continuous);
+  const bob = fishing?-.036*(p.channels?.crouch||0)+.39*(p.channels?.squash||0):(.011*breath + .047*stride*stride*(1-continuous))+(flow?.y||0)
+    - .44 * lunge - dip * (flow?.open??active)*(flow?.form==='brace'||flow?.form==='cradle'?.431:1) - (stance?.bend||0);
+  const lean = .045 * walk * (1-continuous) + .72 * lunge - .102 * hurt+(flow?.lean??(-.108*(stance?.kick?.drive||0)));
   const slip = skillId==='shadow_step' ? .24*side*ready : skillId==='vanish' ? -.16*side*ready : 0;
   // Dive Roll turns once between its two releases. Both revolvers are level
   // at the shot beats, even as the swing clock wraps to the other hand.
@@ -94,16 +99,16 @@ function dressedHero(m,p) {
       boots(m, stride, p.obstacle?.foot??Math.cos(pace)*walk,p.kit?.costume===3,
         side=>shoe(m,side,p.kit?.outfit||id,p.kit?.costume));
       m.group(shift+slip,bob,(flow?.z||0)-.066*hurt-(stance?.trail||0),0,()=>{
-        m.group(0,0,0,look,()=>smile(m, hurt));
-        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,look,stride,release,tuck,drag:flow?.drag||0,lightCloth:p.lightCloth}));
+        crown(m,look,nod,level,0,()=>smile(m,hurt));
+        m.group(0,0,0,turn,()=>costume(m,id,time,walk,p.kit,{turn,look,nod,level,stride,release:extend,tuck,drag:flow?.drag||0,lightCloth:p.lightCloth}));
         if(gesture)return greeting(m,p.emote,p.reaction,p.kit?.trim||wardrobes[p.kit?.outfit||id][2]);
         const hands=p.gather&&!axe?work:wield;
         const kit=p.gather?null:p.kit;
         const grip=kit?.grip||id;
-        hands(m, {id:grip, kit, time, flow, recovery:skill?.motion, support, counter, skill:skillId, trails:p.trails!==false, t:swing, ready, release, active, stride, tuck,
+        hands(m, {id:grip, kit, time, flow, recovery:skill?.motion, support, counter, skill:skillId, trails:p.trails!==false, t:action, ready:lift, release:extend, active:lift+extend, stride, tuck,
           work:p.gather,channels:p.channels,fishing:p.fishing,implement:p.implement,prop:p.prop,serve:p.serve,bend:p.bend,reach:p.reach,caught:p.caught,phase:p.phase??swing,kite:p.kite,wind:p.wind,bank:fishing?(p.bank||0)-bob:p.bank,
           side, both:p.both, axe, hit:p.hitIndex || 0, total:p.hitCount || 1, slot:skill?.alternate?'T':skill?.key, trim:kit?.trim||wardrobes[kit?.outfit||id][2]});
-      }, 1, lean+.006*breath+(gesture?.nod||0), -(.037 * stride+(p.corner||0)) * (1-active)+(gesture?.tilt||0)+(flow?.bank||0));
+      }, 1, lean+.006*breath+(gesture?.nod||0), -(.037 * stride+(p.corner||0)) * (1-continuous)+(gesture?.tilt||0)+(flow?.bank||0));
     });
   }, 1, tau * ease(dodge, 0, 1), roll);
 }

@@ -19,5 +19,6 @@ export function onCollar(m,draw){
   m.group(0,.103,0,0,draw,.863);
 }
 export function onShoulder(m,d,draw){
-  m.group(-.018*d,.104,0,m.stance?.turn||0,draw,.846);
+  const a=m.stance;
+  m.group(-.018*d+(a?.reachX||0),.104+(a?.reachY||0),a?.reachZ||0,a?.turn||0,draw,.846);
 }
