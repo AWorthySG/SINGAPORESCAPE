@@ -261,6 +261,14 @@ function sack(m,p){
     m.frustum(0,.147,0,.025,.024,.021,p.gem,9);
   },1,0,.411);
   m.block(.061,-.256,.186,.121,.103,.011,p.c,.004);
+  if(!m.coarse)for(const d of sides)for(let j=-2;j<3;j++){
+    const x=.061+j*.02,y=-.256+.048*d;
+    m.rod(x-.006,y-.009,.192,x+.006,y+.009,.195,.004,pearl,4);
+  }
+  for(const i of [-1,0,1])m.group(.038*i,-.008,-.089,0,()=>{
+    m.block(0,.137,0,.071,.201,.032,i===0?0xe0ceb1:pearl,.008);
+    for(let j=0;j<3;j++)m.box(0,.214-.015*j,.017,.051,.005,.005,0x64605c);
+  },1,-.25,-.271*i);
   crest(m,.061,-.256,.193,.044,p);
 }
 const fixed={merchant:cane,personal_trainer:bell,karung_guni:sack,durian_seller:crate};

@@ -97,7 +97,7 @@ function bows(m){
     for(const d of sides){
       const ribbon=(u,v)=>{
         const a=tau*u;
-        return [d*(.071-.067*Math.cos(a)),.058*Math.sin(a)+.041*v,
+        return [d*(.085-.079*Math.cos(a)),.084*Math.sin(a)+.051*v-.021*Math.cos(2*a),
           (v-.5)*(.067+.092*Math.sin(u*Math.PI))];
       };
       sheet(m,ribbon,19,5,(u,v)=>tint(0xde285e,.895+.33*v),d>0);
@@ -105,7 +105,7 @@ function bows(m){
     }
     m.ellipsoid(0,.021,.009,.048,.047,.048,0xff447d,11,6);
     bead(m,0,.027,.048,.022,pearl);
-  },1.16,-.419,.321);
+  },1.29,-.419,.321);
 }
 
 function chignon(m){
@@ -142,7 +142,7 @@ export function workStyle(m,hat){
     case 'pins':chignon(m);break;
     case 'bow':bows(m);break;
     case 'clerk':specs(m,ink,false);break;
-    case 'manager':specs(m,0x535377,true);break;
+    case 'manager':specs(m,0x191831,false);break;
     case 'agent':earpiece(m,1,silver,false);break;
     case 'marshal':earpiece(m,1,0x334655,true);break;
     case 'emcee':earpiece(m,-1,gold,true);break;

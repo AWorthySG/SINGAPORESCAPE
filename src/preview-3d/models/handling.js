@@ -33,7 +33,7 @@ const grips={
     'pan press wave read chop display'],
   middle_manager:[[-.485,.554,.237,.064,.291,.178],[-.494,.801,.413,-.333,.981,.084],
     'reach flick circle cradle sweep pass'],
-  startup_founder:[[-.062,.553,.569,.109,.009,.054],[-.077,.495,.612,-.053,.042,.018],
+  startup_founder:[[-.097,.459,.561,.161,.034,.026],[-.077,.457,.607,-.053,.049,.018],
     'pass type display pan lift display'],
   personal_trainer:[[-.033,.582,.539,.081,.094,.048],[-.068,.646,.499,.121,-.216,.086],
     'heave curl press read squat brace'],

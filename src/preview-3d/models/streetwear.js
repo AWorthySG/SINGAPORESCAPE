@@ -127,6 +127,6 @@ export function streetwear(m,id,dark,c,edge){
   const high=rider||id==='personal_trainer'||id==='grab_driver';
   if(high)windbreaker(m,id,dark,c,edge);
   else hoodie(m,id,dark,c,edge);
-  if(rider)deliveryBag(m,dark,c);
+  if(rider)deliveryBag(m,0x103c38,0x008c65);
   zip(m,dark,edge,high);
 }

@@ -53,7 +53,7 @@ export const wardrobes={
   kopitiam_barista:[0x512b22,0x914c2a,0xfff0d6,'service','apron','kopi'],
   mrt_controller:[0x0a3742,0x0c5c53,0xfbd265,'officer','field','signal'],
   queue_marshal:[0x875323,0xe7a730,0x54b2cf,'marshal','field','pockets'],
-  durian_seller:[0x704020,0xa8582c,0xb5ca44,'straw','sash','leaf'],
+  durian_seller:[0x653217,0xe0982a,0xb5ca44,'straw','apron','leaf'],
   wedding_emcee:[0x4d142b,0x8d1b44,0xed8c98,'quiff','suit','bow'],
   carpark_attendant:[0x27304c,0xf4841b,0xfff2ce,'officer','reflector','ticket'],
   karung_guni:[0x1c473a,0x33705a,0xdca651,'bucket','sash','patch'],

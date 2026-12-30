@@ -74,14 +74,18 @@ function sign(m,p){
   binding(m,0,0,0,.042,.201,p);
   m.block(0,.563,0,.548,.359,.067,p.c,.023);
   for(const d of sides)m.group(0,.559,.033*d,d===1?0:Math.PI,()=>{
-    m.block(0,0,.007,.493,.301,.022,pearl,.009);
-    m.tri([-.172,.017,.046],[.106,.017,.046],[-.034,.126,.046],red);
-    m.block(-.033,-.044,.034,.193,.123,.036,brass,.008);
-    for(const f of sides)m.box(-.031+f*.052,-.029,.053,.038,.046,.008,blue);
-    m.box(-.031,-.066,.054,.036,.071,.011,p.edge);
-    m.box(.129,-.046,.027,.119,.028,.017,p.c);
-    m.tri([.22,-.046,.037],[.164,.018,.037],[.164,-.109,.037],p.c);
-    for(const t of sides)bead(m,.212*t,.111,.022,.014,p.edge);
+    const board=p.rank>=3?p.shadow:0x137970;
+    m.block(0,0,.007,.493,.301,.022,board,.009);
+    // A pitched roof, chimney and two window lights, readable from either side.
+    m.block(-.093,.051,.031,.031,.072,.018,pearl,.004);
+    m.block(0,-.032,.026,.208,.148,.03,pearl,.005);
+    for(const f of sides) {
+      m.rod(0,.113,.044,.144*f,.011,.044,.018,pearl,7);
+      m.box(.061*f,-.022,.045,.038,.042,.01,board);
+      bead(m,.21*f,.111,.023,.012,p.edge);
+    }
+    m.block(0,-.068,.043,.049,.078,.016,board,.003);
+    m.rod(-.152,-.107,.036,.152,-.107,.036,.009,p.edge,6);
   });
 }
 function spanner(m,p){
@@ -129,13 +133,13 @@ function webbing(m,x,y){
   const depth=Math.sqrt(Math.max(.24,1-x*x-y*y));
   for(let i=0;i<12;i++){
     const a=i*tau/12,u=.239*Math.cos(a),v=.277*Math.sin(a);
-    m.curve([[u,.91+v,0,.008,pearl],[.791*u+.141*x,.91+.791*v+.141*y,.174*depth,.006],
+    m.curve([[u,.91+v,0,.009,0x85c988],[.791*u+.141*x,.91+.791*v+.141*y,.174*depth,.006],
       [.447*u+.284*x,.91+.447*v+.284*y,.302*depth,.006],
       [.359*x,.91+.359*y,.359*depth,.006]],5);
   }
   for(const [s,z] of [[.924,.086],[.792,.174],[.661,.243],[.469,.305],[.239,.34]]){
     const f=z*(.67+.33*z/.359);
-    loop(m,x*f,.91+y*f,z*depth,.239*s,.277*s,.006,pearl,12);
+    loop(m,x*f,.91+y*f,z*depth,.239*s,.277*s,.006,0x4b9a64,12);
   }
 }
 function baton(m,p){

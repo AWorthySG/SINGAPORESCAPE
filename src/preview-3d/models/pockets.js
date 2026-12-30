@@ -47,12 +47,21 @@ export function pocket(m,id,pattern,dye,dark,thread){
         for(const d of sides)m.rod(d*.014,.013,.017,-.014*d,-.013,.017,.004,pearl,4);
       });
     });
+  }else if(id==='durian_seller'){
+    emblem(()=>{
+      m.ellipsoid(0,0,0,.071,.064,.015,0x8fa329,12,5);
+      m.rod(.013,.05,.006,.041,.089,.009,.013,0x49271c,6);
+      for(let j=-2;j<3;j++)for(let k=-1;k<2;k++){
+        const x=j*.025,y=k*.029-.006*Math.abs(j);
+        m.tri([x-.016,y-.01,.013],[x+.016,y-.01,.013],[x,y+.028,.033],j%2?thread:0xffd458);
+      }
+    });
   }else if(stripes){
     for(let j=0;j<9;j++){
       const paint=j%3===0?0x4081af:j%3===1?pearl:0xd1394b;
-      sheet(m,(u,v)=>outer(.061+.087*(j+u)+.112*v,.276+.479*v,.006),3,4,paint);
+      sheet(m,(u,v)=>outer(.043+.089*(j+u)+.104*v,.154+.692*v,.008),3,5,paint);
     }
-    for(const v of [.273,.754])piping(m,u=>outer(.058+.786*u+.111*((v-.273)/.481),v,.007),13,.005,gold,5);
+    for(const v of [.153,.846])piping(m,u=>outer(.043+.801*u+.104*((v-.154)/.692),v,.009),14,.007,pearl,5);
   }else if(pink){
     emblem(()=>{
       for(const d of sides)m.group(.072*d,-.016,.004,0,()=>{

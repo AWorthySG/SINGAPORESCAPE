@@ -1,3 +1,6 @@
+import {neighbourhood,localCap} from './atelier/neighbourhood.js';
+import {tailcoat,studioCap} from './atelier/tailcoats.js';
+import {transitCoat,transitCap} from './atelier/transit.js';
 import {serviceCoat,serviceCap} from './atelier/service.js';
 import {trades,tradesCap} from './atelier/trades.js';
 import {ceremony,vesture} from './atelier/festival.js';
@@ -191,6 +194,9 @@ export function costume(m,id,time,walk,kit,motion={}) {
           battleDress(part,id,palette,hidePack);
           fieldJacket(part,id,palette);
           vesture(part,id,palette);
+          neighbourhood(part,id,palette,hidePack);
+          tailcoat(part,id,palette,hidePack);
+          transitCoat(part,id,palette,hidePack);
           serviceCoat(part,id,palette,hidePack);
           trades(part,id,palette,hidePack);
         }
@@ -244,6 +250,9 @@ export function costume(m,id,time,walk,kit,motion={}) {
         surface(part,finish.cloth,()=>{
           fieldCap(part,id,palette);
           ceremony(part,id,palette);
+          localCap(part,id,palette);
+          studioCap(part,id,palette);
+          transitCap(part,id,palette);
           serviceCap(part,id,palette);
           tradesCap(part,id,palette);
         },trimPalette);

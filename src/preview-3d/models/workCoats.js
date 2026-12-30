@@ -7,12 +7,13 @@ import {bead,brass,gleam,gold,ink,leather,pearl,sides,silver,tau} from './figure
 // Cut the apron and its pocket against the same pattern. Keep a little
 // ease at the ties. Bunched material forms the return on each side.
 const aprons={
+  durian_seller:[0x4e561c,0x93532c,0xcad556],
   hawker:[0x8e2938,pearl,0xca3941],
   tailor:[0x09492d,0x1f955b,0xf4b9bd],
   barber:[0x691633,0xa41d37,pearl],
   florist:[0x9e2642,0xf7658c,0xf7c565],
   kopitiam_barista:[0x522920,0xc18542,0xffe4b5],
-  bubble_tea_barista:[0xb23467,0xf26576,0xffedb7],
+  bubble_tea_barista:[0x802556,0xad5887,0xffddb4],
 };
 export function bib(m,id,shade) {
   const [dark,dye,thread]=aprons[id]||[shade,0x774528,pearl];

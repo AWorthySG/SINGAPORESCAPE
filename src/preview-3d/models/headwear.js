@@ -141,11 +141,6 @@ function cap(m,id,hat,dark,main,edge) {
   }
   if (woven) {
     weave(m,conical);
-  } else if (id==='grab_driver') {
-    m.ellipsoid(0,1.502,.32,.076,.076,.028,gold);
-    m.tri([-.071,1.476,.343],[0,1.369,.359],[.071,1.476,.343],gold);
-    bead(m,0,1.509,.342,.04,0x065957);
-    bead(m,-.009,1.518,.368,.017,0x7efbd3);
   } else if (hat==='western') {
     m.ellipsoid(0,1.437,.325,.067,.076,.023,edge);
     badge(m,0,1.445,.352,.06,gold,5);

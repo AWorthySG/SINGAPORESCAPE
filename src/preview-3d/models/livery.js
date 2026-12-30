@@ -15,9 +15,9 @@ function front(m,colour,edge) {
   stroke(m,seam.map(([x,y,z])=>[x+.013,y,z+.011]),.006,edge,4);
 }
 const jacket={
-  middle_manager:[0xe1f2ff,0x6178a4,0x1d3c69],
+  middle_manager:[0xf2f6ff,0x6178a4,0x66b4e2],
   property_agent:[pearl,0x971a3d,0xbe282e],
-  financial_advisor:[pearl,0xd6eadb,0x276944],
+  financial_advisor:[pearl,0xd6eadb,0xce9139],
   civil_servant:[0xc4dbff,0x7499c5,0x243965],
   wedding_emcee:[0xfff4d5,0x761934,ink],
   tuition_teacher:[0xead5f6,0xae7bd7,0x6a3286],
@@ -96,8 +96,8 @@ export function lapels(m,id,[dark,main,edge,,cut,detail]) {
   const [shirt,flapColour,tie]=jacket[id]||[pearl,main,dark];
   const bow=detail==='bow',medical=detail==='medic';
   const suit=cut==='suit',dinner=id==='wedding_emcee'||id==='karaoke_host';
-  const hasTie=id==='civil_servant'||id==='property_agent'||id==='karaoke_host';
-  const open=id==='financial_advisor'||id==='bus_captain';
+  const hasTie=['civil_servant','property_agent','karaoke_host','middle_manager','financial_advisor'].includes(id);
+  const open=id==='bus_captain';
   const tip=medical?.624:open?.563:bow?.505:.482;
   const shade=dinner?flapColour:medical?pearl:tint(main,1.148);
   front(m,dark,main);
