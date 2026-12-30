@@ -1,7 +1,7 @@
 // Kampong Glam street kit. Fronts face +Z and the origin is the centre
 // of the ground footprint. Keep the trim in the static, opaque mesh.
 import { canvasShade, courses, windowLight } from './carpentry.js';
-import { finish as F, surface } from './surfaces.js';
+import { finish as F, surface, illuminated } from './surfaces.js';
 import { pitched } from './roofing.js';
 import { border } from './borders.js';
 
@@ -144,7 +144,8 @@ function prayerBay(m, width, count) {
     const span = width / count, x = (i - (count - 1) / 2) * span;
     opening(m, x, .76, .015, span * .82, 2.1, cornice, true);
     opening(m, x, .78, .032, span * .67, 1.98, recess, true);
-    opening(m, x, .87, .045, span * .52, 1.73, jade, true);
+    surface(m,i%3===2?F.glazing:illuminated.window,
+      ()=>opening(m,x,.87,.045,span*.52,1.73,jade,true));
     for (const d of [-1, 1]) panel(m, x + d * span * .12, 1.56, .054, span * .033, 1.35, gold);
     for (const y of [1.23, 1.85]) panel(m, x, y, .06, span * .55, .052, glint);
     diamond(m, x, 2.26, .064, .11, gold);
@@ -196,7 +197,9 @@ export function mosque(m) {
   ], 16);
   for (let i = 0; i < 16; i++) {
     m.group(0, 0, 0, (i + .5) * PI / 8, () => {
-      for (const x of [-.165, .165]) opening(m, x, 3.69, 1.91, .235, .47, jade, true);
+      surface(m,illuminated.window,()=>{
+        for(const x of [-.165,.165])opening(m,x,3.69,1.91,.235,.47,jade,true);
+      });
     });
   }
   m.group(0, 4.38, 0, 0, () => cupola(m, 32), 1.65);
@@ -283,7 +286,7 @@ function tileRoof(m, width, depth, y, rise, clay) {
 function fanlight(m, x, shutter, trim) {
   opening(m, x, 2.35, 1.859, .97, 1.39, ivory);
   opening(m, x, 2.4, 1.875, .79, 1.22, shutter);
-  opening(m, x, 2.46, 1.883, .68, 1.09, glass);
+  surface(m,x>-.7?illuminated.window:F.glazing,()=>opening(m,x,2.46,1.883,.68,1.09,glass));
   panel(m, x, 3.385, 1.894, .047, .34, ivory);
   m.box(x, 3.223, 1.91, .81, .063, .086, ivory);
   for (const d of [-1, 1]) {
@@ -302,7 +305,21 @@ function fanlight(m, x, shutter, trim) {
 
 function lantern(m, x, y, z, colour) {
   m.frustum(x, y, z, .036, .036, .6, brass, 5);
-  m.ellipsoid(x, y, z, .161, .209, .161, colour, 8, 5);
+  m.group(x,y,z,0,()=>{
+    surface(m,illuminated.lantern,()=>{
+      m.lathe([[-.187,.067,.067,colour],[-.151,.118,.118,colour],
+        [-.074,.162,.162,colour],[0,.173,.173,0xfb5937],
+        [.074,.162,.162,colour],[.151,.118,.118,colour],[.187,.067,.067,colour]],12,true,true);
+    });
+    if(m.coarse!==2){
+      for(let i=0;i<6;i++)m.group(0,0,0,i*PI/3,()=>{
+        m.sweep([[0,-.184,.083,.006,brass],[0,-.121,.143,.007,brass],[0,0,.176,.008,gold],
+          [0,.121,.143,.007,brass],[0,.184,.083,.006,gold]],4,true);
+      });
+      m.sweep([[0,-.202,0,.021,gold],[0,-.269,0,.024,0xb42629],
+        [0,-.324,0,.038,colour],[0,-.362,0,.018,gold]],6,true);
+    }
+  });
   for (const d of [-1, 1]) m.frustum(x, y + d * .187, z, .087, .087, .048, gold, 6);
 }
 
@@ -343,7 +360,7 @@ export function shophouse(m, variant = 0) {
     // Lit display windows with a top transom and panelled kickboard.
     const x = d * 1.061;
     panel(m, x, 1.037, 1.12, 1.016, 1.493, shutter);
-    windowLight(m, x, 1.127, 1.13, .844, .916, variant % 2 ? 0xffcc77 : glass);
+    windowLight(m,x,1.127,1.13,.844,.916,variant%2?0xffcc77:glass,true,x<0||variant===0);
     panel(m, x, 1.269, 1.14, .877, .052, teak);
     panel(m, x, 1.119, 1.15, .043, .917, teak);
     panel(m, x, .46, 1.13, .753, .183, trim);

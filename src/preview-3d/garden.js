@@ -1,6 +1,6 @@
 import { plant } from './models/groves/index.js';
 import { border } from './borders.js';
-import { surface, finish } from './surfaces.js';
+import { surface, finish, illuminated } from './surfaces.js';
 // Kampong Glam street furniture and harvestable trees. All heights are
 // relative to the same ground point, including the cut trunk and regrowth.
 const TAU = Math.PI * 2;
@@ -44,7 +44,19 @@ export function lamp(m) {
   for (const y of [.55, 1.72, 1.84]) band(m, y, .095, .095, .052, gold);
   band(m, 1.92, .09, .235, .17, jade, 6);
   band(m, 2.02, .235, .235, .056, brass, 6);
-  band(m, 2.25, .17, .235, .42, 0xffe994, 6);
+  surface(m,illuminated.lamp,()=>band(m,2.25,.17,.235,.42,0xffe994,6));
+  if(m.coarse!==2)surface(m,finish.bronze,()=>{
+    // Scrolled knee braces under the six faces of the lantern.
+    for(let j=0;j<6;j++)m.group(0,0,0,j*TAU/6,()=>{
+      m.sweep([[0,1.574,.041,.021,brass],[0,1.693,.092,.014,gold],
+        [0,1.797,.176,.014,brass],[0,1.882,.195,.013,gold],
+        [0,1.954,.171,.009,brass]],5,true);
+      m.sweep([[0,2.457,.265,.017,iron],[0,2.535,.255,.013,brass],
+        [0,2.577,.164,.014,gold],[0,2.73,.045,.007,gold]],5,true);
+      if(!m.coarse)m.sweep([[0,.24,.126,.025,iron],[0,.313,.126,.014,gold],
+        [0,.451,.102,.019,brass],[0,.535,.091,.005,gold]],5);
+    });
+  });
   for (let i = 0; i < 6; i++) {
     const a = i * TAU / 6;
     m.rod(...around(a, .179, 2.03), ...around(a, .245, 2.48), .022, iron, 5);

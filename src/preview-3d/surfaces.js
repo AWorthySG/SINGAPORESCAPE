@@ -11,7 +11,7 @@ export const finish = Object.freeze({
 // One flag above the five-bit material index. A lit pane and an unlit
 // pane still share the same glass, UV projection and daylight response.
 export const illuminated=Object.freeze({
-  fire:32+finish.earth, window:32+finish.glazing, lamp:32+finish.crystal, strip:32+finish.glaze, sign:32+finish.matte
+  lantern:32+finish.cloth, fire:32+finish.earth, window:32+finish.glazing, lamp:32+finish.crystal, strip:32+finish.glaze, sign:32+finish.matte
 });
 
 // The printed face and the ivory body have their own soft light response.

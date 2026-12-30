@@ -183,6 +183,10 @@ const fragment=(sun,detail)=>`
           float post=smoothstep(.023,.068,abs(fract(room.x*3.19)-.5));
           vec3 interior=vec3(1.,.646,.284)*(.801+.124*blind)*(.826+.174*post);
           lit=mix(lit,interior+.178*lit,power*(.378+.397*facing));
+        }else if(tag==34.){
+          float centre=smoothstep(.05,.89,facing);
+          vec3 silk=paint*vec3(1.17,1.04,.851)+centre*vec3(.253,.179,.042);
+          lit=mix(lit,max(lit,silk),power);
         }else{
           vec3 source=tag==47.?paint*1.089:tag==42.?vec3(1.,.953,.819):vec3(.751,.936,1.);
           lit=mix(lit,max(lit,source),power*.946);
