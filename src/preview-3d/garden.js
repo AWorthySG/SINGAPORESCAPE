@@ -1,4 +1,6 @@
 import { plant } from './models/groves/index.js';
+import { border } from './borders.js';
+import { surface, finish } from './surfaces.js';
 // Kampong Glam street furniture and harvestable trees. All heights are
 // relative to the same ground point, including the cut trunk and regrowth.
 const TAU = Math.PI * 2;
@@ -72,14 +74,18 @@ export function planter(m, variant = 0) {
   for (const yaw of [0, Math.PI]) m.group(0, 0, 0, yaw, () => {
     for (let i = -2; i <= 2; i++) m.group(i * .235, 0, 0, 0, () => tile(m, .25, .31, .08));
   });
+  for(const d of [-1,1])m.group(0,0,0,d<0?Math.PI:0,()=>{
+    border(m,0,.459,.038,1.081,.381,m.coarse===2,variant?0xffb02a:0xe63e69,d<0?0x568839:0x338959);
+  });
+  if(m.coarse===2)return;
   for (let i = -1; i <= 1; i++) {
-    const y = i ? .566 : .62;
-    m.ellipsoid(.42 * i, y, 0, .335, .246, .34, i ? 0x358858 : 0x69ad45, 8, 4);
+    const y = i ? .526 : .58;
     for (let j = 0; j < 5; j++) {
       const a = j * TAU / 5 + .41 * i;
       const [x, dy, z] = around(a, j % 2 ? .235 : .16, j % 2 ? .18 : .223);
       const warm = (i + j + variant) % 2;
-      m.group(i * .42 + x, y + dy, z, a, () =>
+      m.rod(i*.39,.449,0,i*.412+x,y+dy-.016,z,.018,0x5b833e,4);
+      m.group(i * .412 + x, y + dy, z, a, () =>
         blossom(m, .113, warm ? 0xffa0bf : 0xfff6c3, warm ? 0xec3977 : 0xffb72b), 1, .76);
     }
   }
@@ -111,7 +117,17 @@ export function bench(m) {
 function basin(m, y, radius, colour) {
   const inset = radius * .86;
   band(m, y - .062, radius * .95, radius * .95, .12, colour);
-  band(m, y, inset, inset, .008, 0x53d9d1);
+  // A shallow gradient under the spray, open at the coping stones.
+  surface(m,finish.pool,()=>{
+    const ring=(i,r,c)=>m.vertex(...around(TAU*i/8,inset*r,y+.006),0,1,0,c);
+    for(let j=0;j<8;j++){
+      const mid=j%2?0x4ccecc:0x5addcd,edge=0x258e98;
+      m.vertex(0,y+.004,0,0,1,0,0x39879f);
+      ring(j,.716,mid);ring(j+1,.716,mid);
+      ring(j,.716,mid);ring(j,1,edge);ring(j+1,1,edge);
+      ring(j,.716,mid);ring(j+1,1,edge);ring(j+1,.716,mid);
+    }
+  });
   for (let i = 0; i < 8; i++) {
     const a = i * TAU / 8, b = a + TAU / 8;
     const profile = [[radius * .9, -.144], [radius, -.086], [radius, .035],
@@ -140,11 +156,57 @@ export function fountain(m) {
   m.ellipsoid(0, 1.635, 0, .085, .068, .085, 0xc0fffa, 7, 4);
   // Centre each ornament on a face, halfway between two corners.
   for (let i = 0; i < 8; i++) m.group(0, 0, 0, (i + .5) * TAU / 8, () => {
-    tile(m, .258, 1.298, .079);
-    for (let j = 0; j < 5; j++) {
-      const stream = t => [0, 1.131 + .76 * t - 1.405 * t * t, .48 + .593 * t];
-      m.rod(...stream(j / 5), ...stream((j + 1) / 5), .026, 0xabf8f3, 5);
+    // Place the cartouche on the outside of each face. A thin ledge
+    // breaks up the base and catches reflections below the coping.
+    m.box(0,.194,1.274,1.036,.043,.065,brass);
+    for(let k=-2;k<=2;k++){
+      m.group(k*.197,0,0,0,()=>tile(m,.29,1.312,k%2?.053:.08));
     }
-    m.ellipsoid(0, .486, 1.07, .105, .033, .092, 0xdbfff8, 6, 3);
+    if(m.coarse!==2){
+      m.box(0,.51,1.427,1.13,.049,.026,jade);
+      for(let j=-3;j<=3;j++){
+        const x=j*.159;
+        m.tri([x-.062,.493,1.444],[x+.062,.493,1.444],[x,.525,1.444],j%2?gold:cream);
+      }
+      for(const x of [-.383,.383])m.box(x,.552,1.336,.016,.012,.19,0xb2976e);
+      m.rod(0,1.021,.582,0,1.157,.553,.045,brass,7);
+    }
+    surface(m,finish.pool,()=>{
+      const n=m.coarse===2?4:9;
+      const streak=[];
+      for(let j=0;j<=n;j++){
+        const t=j/n;
+        streak.push([0,1.131+.76*t-1.405*t*t,.48+.593*t,.016+.017*(t-.341)**2,
+          t>.82?0xefffff:t>.34?0x8be3ee:0xc3fffd]);
+      }
+      m.sweep(streak,5,true);
+      m.ellipsoid(0,.491,1.07,.078,.032,.081,0xdbfff8,6,3);
+      if(m.coarse===2)return;
+      for(let j=0;j<16;j++){
+        if((j+2*i)%5===0)continue;
+        const arc=(k,r)=>[Math.sin(k*TAU/16)*r,.491,1.071+Math.cos(k*TAU/16)*r];
+        const r=.138+.019*Math.sin(i*4+j*1.364);
+        m.tri(arc(j,r),arc(j+1,r),arc(j+.6,r-.024),0xb5f7e9);
+      }
+    });
   });
+}
+
+// The town square shares its spray with the old district. Keep the
+// streams in the cached basin and animate only the glints and droplets.
+export function fountainSpray(m,time){
+  function drop(x,y,z,r,h,c){
+    const a=[x,y-h,z],b=[x,y+h,z];
+    m.quad(a,[x+r,y,z],b,[x-r,y,z],c);
+    m.quad(a,[x,y,z+r],b,[x,y,z-r],c);
+  }
+  for(let i=0;i<8;i++){
+    const a=(i+.5)*TAU/8,dx=Math.sin(a),dz=Math.cos(a);
+    const t=(time*1.84+i*.382)%1,r=.48+t*.593;
+    drop(dx*r,1.131+.76*t-1.405*t*t,dz*r,.03,.046,0xf2ffff);
+    const spread=1.066+t*.172;
+    drop(dx*spread,.488+t*(1-t)*.58,dz*spread,.019,.031,0xa6ffff);
+    const lift=(time*1.57+i*.618)%1;
+    drop(dx*.27*lift,1.63+lift*(.92-lift),dz*.27*lift,.022,.038,0xd5ffff);
+  }
 }

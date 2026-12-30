@@ -2,7 +2,7 @@ import { flats, hall, lighthouse, pavilion, stilt } from './city/districtCore.js
 import { anvil,smithy } from './field/smithy.js';
 import { illustrate } from './paint/field.js';
 import { mosque, shophouse, arch } from '../preview-3d/architecture.js';
-import { lamp, planter, fountain } from '../preview-3d/garden.js';
+import { lamp, planter, fountain, fountainSpray } from '../preview-3d/garden.js';
 import { archway, mascot } from './city/gates.js';
 import { marketplace } from './city/market.js';
 import { street, streetFit } from './city/street.js';
@@ -54,6 +54,7 @@ function building(o,lod,game) {
       if(lod&&move)move(m,0);
     },w,h,s,variant,lod?null:move];
   }
+  if(id==='fountain'&&!lod)return [fountain,3,1.66,1,id,fountainSpray];
   if (structures[id]) return structures[id];
   if (t==='anvil') return [anvil,1.36,.98];
   if (t==='furnace'||t==='kiln') return smithy(o,lod);
