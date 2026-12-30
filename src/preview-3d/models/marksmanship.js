@@ -99,7 +99,8 @@ export function bow(m,p) {
 
 export function pistols(m,p) {
   const {t,trim,side,skill,hit,total,stride,tuck}=p;
-  const fan=skill==='fan_the_hammer'||skill==='bullet_hell';
+  const hammer=skill==='fan_the_hammer',spray=skill==='bullet_hell';
+  const fan=hammer||spray;
   const quick=skill==='quickdraw',dive=skill==='dive_roll';
   // Start to re-centre the barrel as the elbow takes up the impulse.
   // On alternating shots the opposite gun is already covering the target.
@@ -107,13 +108,23 @@ export function pistols(m,p) {
   const recoil=phase(t,.53,.579,.713)-.168*phase(t,.691,.761,.843)+.044*phase(t,.823,.883,.953);
   const elbow=phase(t,.553,.633,.819)-.106*phase(t,.798,.861,.933);
   const reset=!!p.recovery;
+  const loaded=(hit?1:ease(t,.046,.316))-(hit+1===total?ease(t,.728,.985):0);
+  const braceLow=hammer&&!p.support?loaded:0;
+  const spread=spray&&!p.support?loaded:0;
+  const rollIn=dive&&total>1?phase(hit+t,.571,1,1.433):0;
   for(const d of [-1,1]){
     if (d>0&&p.kit?.dual===false){freeHand(m,p,d);continue;}
     const firing=!p.support&&(p.both||d===side);
     const off=phase(t,.116,.431,.864)*(firing||p.support?0:1);
-    const aim=p.support?0:lift;
+    // The other revolver clears leather a fraction later. Its barrel is
+    // already above the belt by the time the first one starts to recoil.
+    const draw=quick&&!hit?(firing?phase(t,0,.149,.396):phase(t,0,.238,.64)):0;
+    const lag=quick&&!hit&&!firing?ease(t,0,.295)-ease(t,.317,.751):0;
+    const aim=p.support?0:lift*(1-.433*lag);
     const brace=p.support?(reset?.541:1)*phase(t,.02,.428,.986):0;
-    const impulse=firing?(fan?.527:.718)*recoil:0;
+    const packet=spray?.34*phase(t,.602,.649,.739)+.21*phase(t,.679,.727,.803):
+      hammer?.319*phase(t,.6,.661,.774):0;
+    const impulse=firing?(fan?.527:.718)*(recoil+packet):0;
     const {hand,yaw,pitch,roll}=triggerPose(d,fan,aim,brace,impulse,stride,false,tuck);
     const give=firing?elbow:0;
     // The leading wrist levels first. The following revolver tracks
@@ -126,36 +137,50 @@ export function pistols(m,p) {
     hand[1]+=.122*align+.047*step-trail;
     hand[2]+=.035*align-.066*step-.071*give;
     hand[0]+=d*(.041*step-.051*align);
-    const angle=pitch+.226*rise-.066*step+.047*give;
+    const line=firing?(p.flow?.lean||0)*phase(t,.272,.53,.712):0;
+    const angle=pitch+.226*rise-.066*step+.047*give-line;
     hand[0]+=d*(.049*off+.033*give+.047*phase(t,.074,.207,.389));
     hand[1]+=.024*give-(fan?.07:.048)*off+.041*lift*(1-aim);
     hand[2]-=.068*off+.044*give+.061*(dive?phase(t,.661,.776,.942):0);
+    const lead=firing?phase(t,.073,.471,.929):0;
+    const cover=skill==='pistoler_technique'?brace:0;
+    // Fan the Hammer stays close to the hips. Bullet Hell opens the
+    // elbows and alternates extension without spinning either wrist.
+    hand[0]+=d*(.109*draw-.041*braceLow+.135*spread-.084*lead*spread
+      -.091*rollIn+.106*cover);
+    hand[1]+=-.249*draw-.104*lag-.179*braceLow
+      +(.033+.063*d)*spread-.176*rollIn-.066*cover;
+    hand[2]+=-.182*draw-.138*braceLow+.101*lead*spread-.21*rollIn-.102*cover;
     if(reset){
+      const swing=phase(t,d<0?.01:.17,d<0?.253:.384,d<0?.59:.706);
+      hand[1]-=.237*swing;
+      hand[2]-=.089*swing;
       hand[0]+=d*.132*brace;
       hand[1]+=.169*brace;
     }
-    arm(m,d,hand,trim,[d*(.511-.142*aim+.066*give-.093*brace),
-      .434+.231*aim+.066*give+.143*brace+.072*align-.044*off,.136+.14*aim-.08*give+.108*brace]);
+    arm(m,d,hand,trim,[d*(.511-.142*aim+.066*give-.093*brace+.054*draw-.096*braceLow+.148*spread-.079*rollIn),
+      .434-.173*draw-.12*braceLow+.072*spread-.071*rollIn+.231*aim+.066*give+.143*brace+.072*align-.044*off,.136+.14*aim-.08*give+.108*brace-.119*braceLow-.096*draw-.086*rollIn]);
     const index=firing?ease(t,quick?.146:.303,.502):0;
     const cock=index*(1-ease(t,.509,.537));
     const pat=d>0?p.kit?.otherPattern:p.kit?.pattern;
-    m.group(...hand,yaw+d*(.08*off-.109*rise+.046*give),()=>{
+    m.group(...hand,yaw+d*(.08*off-.109*rise+.046*give+.079*draw-.04*spread+.328*rollIn),()=>{
       revolver(m,pat,index,cock);
       socket(m,p.id,0,bore.height,bore.length,d);
-    },1,angle+.137*off-.57*(reset?brace:0),
-      roll+d*(.105*give-.072*off-.618*(reset?brace:0)));
+    },1,angle+.137*off-.57*(reset?brace:0)+.342*draw-.014*braceLow-.496*rollIn,
+      roll+d*(.105*give-.072*off-.618*(reset?brace:0)+.129*braceLow-.16*spread+.091*draw-.28*rollIn));
   }
 }
 
 export function rifle(m,p) {
   const {t,skill,trim,tuck,stride,kit}=p;
   const brace=skill==='hold_breath'||skill==='collateral';
-  const check=p.support,shoulder=brace?.292:.377;
+  const check=p.support,shoulder=brace?.292:skill==='deadshot'?.335:.377;
+  const zero=!!p.recovery,low=skill==='ghillie',pin=skill==='sniper_technique';
   const first=!p.hit,last=p.hit+1===p.total;
   const pickup=first?phase(t,.014,.197,shoulder+.021):0;
-  const lift=(first?ease(t,.031,shoulder):1)-(last?ease(t,.813,1):0);
-  const seat=(first?ease(t,.067,shoulder+.047):1)-(last?ease(t,.839,1):0);
-  const cheek=(first?ease(t,.189,shoulder+.058):1)-(last?ease(t,.771,.898):0);
+  const lift=((first?ease(t,.031,shoulder):1)-(last?ease(t,.813,1):0))*(zero?.321:1);
+  const seat=((first?ease(t,.067,shoulder+.047):1)-(last?ease(t,.839,1):0))*(zero?.48:1);
+  const cheek=zero?0:(first?ease(t,.189,shoulder+.058):1)-(last?ease(t,.771,.898):0);
   const kick=check?0:phase(t,.53,.577,.704)*(skill==='collateral'?1.206:skill==='sniper_technique'?.814:1);
   const give=check?0:phase(t,.541,.627,.769);
   const settle=check?0:phase(t,.636,.713,.824);
@@ -176,8 +201,8 @@ export function rifle(m,p) {
   const latch=check?0:ease(t,.634,.682)-ease(t,.845,.888);
   const grip=hand(.183+.053*latch-.096*pull,.096-.07*latch-.061*pull,-.137*latch);
   arm(m,-1,grip,trim);
-  const rest=hand(.518-.051*lift+.045*pickup,.094,.041*lift);
-  arm(m,1,rest,trim,[.448-.189*lift,.404+.098*lift+.096*pickup,.271+.243*lift-.055*give]);
+  const rest=hand(.518-.051*lift+.045*pickup+(low?-.087:pin?.075:skill==='collateral'?.093:0)*lift,.094,.041*lift);
+  arm(m,1,rest,trim,[.448-(low?.314:.189)*lift,.404+(pin?.018:.098)*lift+.096*pickup,.271+.243*lift-.055*give]);
   m.group(x,y,z,yaw,()=>{
     scopeRifle(m,kit?.pattern,pull);
     socket(m,'sniper',0,0,bore.rifle);
