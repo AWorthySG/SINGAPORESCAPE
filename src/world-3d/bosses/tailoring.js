@@ -77,6 +77,12 @@ export function pennant(m,p) {
       m.rod(-.069*d,-.117,.01,.067*d,-.058,.022,.009,cream,5);
     }
   });
+  for(let i=0;i<5;i++){
+    const u=(i+.5)*.2,[x,y,z]=at(.974,u);
+    vaneTip(m,[x+.014,y+.059,z],[x-.006,y,z+.017],
+      [x-.053-.012*beat,y-.126-.05*(i%2),z+.046],[.038,0,.012],
+      i%2?0xdf2b2f:0xc31f32,0x8b1428);
+  }
   gem(m,-.416,.721,-.153,.05,cream);
 }
 
@@ -102,7 +108,7 @@ export function epaulette(m,p,s,d,chip){
       if(guard)for(let j=-1;j<=1;j++){
         const x=.061*(j+.3)*d;
         m.curve([[x,.043,.067*j,.039,brass],[x+.031*d,.097,.071*j,.031,gold],
-          [x+.067*d,.142,.05*j-.031,.02,cream],[x+.079*d,.183-.039*j*j,-.064,.002,cream]],7);
+          [x+.097*d,.163,.054*j-.031,.025,cream],[x+.134*d,.217-.051*j*j,-.064,.002,cream]],7);
       }
       if(!m.coarse&&guard)gem(m,d*.027,.033,.136,.036,red);
     });

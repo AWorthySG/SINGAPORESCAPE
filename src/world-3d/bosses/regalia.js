@@ -1,3 +1,4 @@
+import {vapour} from '../hearthLight.js';
 import {vane} from '../creatures/vanes.js';
 import {contour} from '../creatures/contour.js';
 import {heirloom} from './armoury.js';
@@ -32,8 +33,8 @@ function scimitar(m,p,s,d,chip){
   m.frustum(0,-.016,0,.029,.03,.234,wood,9);
   m.ellipsoid(0,-.139,0,.044,.046,.044,gold,10,7);
   m.frustum(0,.083,0,.103,.053,.051,gold,9);
-  const curve=s.goblin?.131:s.bear?.118:.156;
-  const width=s.goblin?.083:s.bear?.046:.056;
+  const curve=s.goblin?.079:s.bear?.171:.156;
+  const width=s.goblin?.082:s.bear?.061:.056;
   const steel=s.reef?ice:s.admiral?0x83c1e3:0xc4ccdf;
   const path=[];
   for(let j=0;j<=(chip?4:9);j++){
@@ -47,7 +48,12 @@ function scimitar(m,p,s,d,chip){
       m.quad(c,b,t,f,cream);
       m.quad(g,e,a,q,steel);
       m.quad(g,t,b,e,slate);
-      if(s.band||s.goblin)m.ellipsoid(...a,.009,.011,.016,ink,7,5);
+      if((s.band||s.goblin)&&j%2===1)m.ellipsoid(a[0]+d*.026,a[1],.011,.01,.012,.006,ink,7,5);
+      if(s.bear){
+        const pair=q=>[q[0]+d*r*.27,q[1],.012];
+        m.rod(...pair(a),...pair(q),.0046,brass,5);
+        if(j===3||j===6)badge(m,...pair(a),.018,gold);
+      }
       if(!m.coarse&&j>1)m.rod(f[0],f[1],.028,c[0],c[1],.028,.004,gleam,5);
     }
   }
@@ -62,7 +68,15 @@ function horn(m,p,chip) {
   m.curve([[.066,-.057,0,.031,brass],[.017,.021,.041,.039,gold],
     [-.041,.069,.103,.054,cream],[0,.116,.216,.084,brass],[.019,.121,.259,.091,rim]],10);
   m.ellipsoid(.019,.121,.264,.067,.064,.013,ink,11,8);
-  if(!chip)loop(m,.018,.121,.268,.077,.077,.013,gold,15);
+  if(!chip) {
+    loop(m,.018,.121,.268,.077,.077,.013,gold,15);
+    for(const d of sides){
+      m.sweep([[.016+.06*d,.095,.25,.021,brass],[.019+.091*d,.141,.241,.017,cream],
+        [.021+.091*d,.192,.21,.009,cream],[.019+.08*d,.234,.197,.001,cream]],6,true);
+    }
+    m.sweep([[.03,.047,.241,.012,red],[.041,-.007,.239,.014,0x931127],
+      [.065+.015*p.beat,-.105,.24,.024,red],[.033+.02*p.beat,-.156,.221,.001,red]],6,true);
+  }
 }
 function barrel(m,p,s,chip){
   if(s.reef){
@@ -163,12 +177,17 @@ function lantern(m,p,chip){
   },1,.251*p.beat+.19*p.drive,-.288*p.prep);
 }
 function smoke(m,p,chip){
-  m.ellipsoid(0,.079,.04,.091,.109,.104,wood,11,7);
-  m.frustum(0,.161,.046,.067,.053,.041,brass,10);
-  if(!chip)for(let i=0;i<6;i++){
-    const u=(i/6+p.t*.673)%1,r=.032+.061*u;
-    m.ellipsoid(-.126*u+.036*Math.sin(u*8),.183+.36*u,.047+.053*u,r,r*.93,r,i%2?0xc4c0bc:0xeadecf,9,6);
-  }
+  // The fuse emerges from the neck, away from the captain's face.
+  m.lathe([[-.014,.033,.037,ink,.054],[.024,.091,.084,wood,.051],
+    [.054,.106,.094,brass,.052],[.069,.104,.095,gold,.052],[.093,.104,.092,wood,.053],
+    [.142,.083,.079,0x5f2b28,.052],[.17,.041,.046,ink,.05],
+    [.193,.054,.057,brass,.05],[.204,.052,.052,gold,.05],[.208,0,0,ink,.05]],12,true);
+  if(chip)return;
+  m.sweep([[0,.196,.05,.011,ink],[.009,.23,.068,.01,brass],[.027,.243,.052,.008,red]],6);
+  m.sweep([[.027,.236,.055,.01,red],[.038,.255,.054,.019,gold],
+    [.052+.012*p.beat,.311,.062,.001,cream]],7,true);
+  badge(m,.027,.243,.055,.034+.011*p.beat,gold,5);
+  m.group(.026,.229,.045,.046,()=>vapour(m,0,0,0,.434,.109,p.t,true),1,-.119,-.368);
 }
 
 function prop(m,p,s,d,chip){
