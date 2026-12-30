@@ -147,6 +147,29 @@ function redChurch(m,p) {
     m.box(d*1.773,1.121,1.111,.167,2.02,.177,brick);
     m.box(d*1.764,.29,1.128,.282,.349,.234,clay);
   }
+  // The Dutch gable faces the square. Continue the side windows and
+  // the colour bands around the plainer rear wall, under the short eave.
+  m.group(0,0,-1.212,Math.PI,()=>{
+    m.box(0,1.16,.001,3.694,2.007,.049,clay);
+    m.box(0,2.116,.016,3.798,.081,.122,plaster);
+    m.box(0,.281,.031,3.711,.233,.083,brick);
+    for(const d of sides){
+      m.box(1.782*d,1.13,.074,.162,2.069,.117,brick);
+      m.box(1.774*d,.297,.084,.244,.263,.173,clay);
+      for(let j=0;j<2;j++){
+        const x=d*(.689+.659*j);
+        archWindow(m,x,.525,.041,.413,1.278,white,cream,false,p.lod);
+        if(!p.lod)for(let k=0;k<8;k++)m.box(x,.606+k*.117,.1,.357,.031,.017,0x91969f);
+      }
+    }
+    archWindow(m,0,.164,.037,.702,1.261,teak,cream,true,p.lod);
+    if(!p.lod){
+      m.box(0,1.61,.081,.753,.07,.136,brick);
+      m.box(0,1.744,.067,.046,.317,.061,white);
+      m.box(0,1.786,.067,.223,.048,.057,white);
+      stairs(m,0,.073,.799,.16,stone,2,.056);
+    }
+  });
   archWindow(m,0,2.286,1.121,.446,.625,teak,cream,true);
   m.frustum(0,2.48,1.187,.154,.078,.236,brass,9);
   bead(m,0,2.36,1.206,.056,gold);
