@@ -47,7 +47,8 @@ function sword(m,p) {
   const {hand,yaw,pitch,roll,arc,lift,block,high,strike,guard}=pose;
   if(!guard)edge(m,p,swordMotion);
   arm(m,-1,hand,trim);
-  m.group(...hand,yaw,()=>axe?woodAxe(m,implement?.colour):blade(m,'swordsman',-1,kit?.pattern),1,pitch,roll);
+  m.group(...hand,yaw,()=>axe?woodAxe(m,implement?.colour):
+    m.group(0,0,0,pose.axial||0,()=>blade(m,'swordsman',-1,kit?.pattern)),1,pitch,roll);
   const [a,b,c,angle,tilt]=shieldArm(p,pose,[.482+.086*arc-.362*block, .583+.19*block+.179*high+.093*lift,
     .267-.111*strike-.078*stride+.36*block,.57+.33*strike-.57*block,-.44*high]);
   const shield=[a,b,c];

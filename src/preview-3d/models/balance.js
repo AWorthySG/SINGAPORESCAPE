@@ -1,3 +1,4 @@
+import {alignEdge} from './clearance.js';
 import {ease} from './joints.js';
 
 const beat=(t,a,b,c)=>ease(t,a,b)-ease(t,b,c);
@@ -89,6 +90,7 @@ export function balance(p,pose){
     pose.roll+=dir*(.117*set-.146*cross+.11*brake);
     if(pole)pose.grip=.242+.119*pass+.07*cross;
   }
+  alignEdge(p,pose,top);
   return pose;
 }
 

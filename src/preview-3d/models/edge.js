@@ -14,9 +14,10 @@ function pigments(id){
   return colours.get(id);
 }
 
-function point({hand,yaw,pitch,roll=0,scale=1,shift=0},tip,portion){
+function point({hand,yaw,pitch,roll=0,scale=1,shift=0,axial=0},tip,portion){
   const [x,y,z]=tip;
-  const h=shift+y*portion,dx=x*portion,dz=z*portion;
+  const h=shift+y*portion,dx=(x*Math.cos(axial)+z*Math.sin(axial))*portion;
+  const dz=(z*Math.cos(axial)-x*Math.sin(axial))*portion;
   const a=dx*Math.cos(roll)-h*Math.sin(roll);
   const b=dx*Math.sin(roll)+h*Math.cos(roll);
   const d=b*Math.sin(pitch)+dz*Math.cos(pitch);
@@ -31,6 +32,7 @@ export function edge(m,p,read,side=-1,pattern=p.kit?.pattern){
   if(!p.trails||p.tuck>.019||p.axe||!(t>.318&&t<.814))return;
   const [base,light]=pigments(p.id);
   const tip=bladePoint(p.id,side,pattern);
+  if(p.id==='berserker'&&p.hit%2)tip[2]*=-1;
   // Sample backwards from the moving edge. The time window alone used
   // to turn a fast overhead swing into a second, full-length blade.
   // Cap the distance travelled by the tip as well as the exposure time.

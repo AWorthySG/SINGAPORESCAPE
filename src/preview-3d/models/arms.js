@@ -33,7 +33,7 @@ function hew(m,p){
     },1,tilt);
   }
   // Move the guard up the handle so the forward hand remains on the grip.
-  m.group(x,y,z,yaw,()=>m.group(0,shift,0,0,()=>heavyWeapon(m,id,p.kit?.pattern)),1,pitch,roll);
+  m.group(x,y,z,yaw,()=>m.group(0,shift,0,pose.axial||0,()=>heavyWeapon(m,id,p.kit?.pattern)),1,pitch,roll);
   if(id==='samurai'&&!m.rack)scabbard(m,check);
 }
 
