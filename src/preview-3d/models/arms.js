@@ -1,5 +1,6 @@
 import {socket} from './contact.js';
 import {scabbard,supportGrip} from './iaido.js';
+import {wieldShield} from './oaths.js';
 import {shieldArm} from './balance.js';
 import {edge} from './edge.js';
 import {carryGuard,starterShield} from './shields.js';
@@ -24,10 +25,11 @@ function hew(m,p){
       y+Math.cos(pitch)*h,z-Math.sin(yaw)*l+Math.cos(yaw)*Math.sin(pitch)*h],trim);
   } else {
     const wall=action==='wall'?k:0;
-    const [a,b,c,angle,tilt]=shieldArm(p,pose,[.52-.366*active-.337*(restore?k:0),
+    const guard=shieldArm(p,pose,[.52-.366*active-.337*(restore?k:0),
       .591+.199*active+.191*wall,.238+.374*active+.169*(restore?k:0),.441*(1-active),-.11*wall]);
-    const hand=[a,b,c];
-    arm(m,1,hand,trim);
+    const free=wieldShield(m,p,guard);
+    const [a,b,c,angle,tilt]=guard,hand=[a,b,c];
+    arm(m,1,free||hand,trim);
     if (p.kit?.shield!==false&&!carryGuard(m,p.kit,hand,angle,tilt)) m.group(...hand,angle,()=>{
       starterShield(m,id,p.kit?.guard);
     },1,tilt);

@@ -195,6 +195,22 @@ export function transfer(id,p,skill,hand,stance,tuck) {
     shift+=position.x;
     pull+=position.z;
   }
+  if(id==='knight'&&skill){
+    if(p.skillId==='shield_wall'){
+      // Strike with the boss of the shield, brace after the rebound.
+      const charge=pulse(t,.278,.526,.786);
+      turn-=.324*charge;
+      pull+=.167*charge;
+      rise-=.046*charge;
+      lean+=.105*charge;
+      shift-=.066*charge;
+    }else if(p.skillId==='knight_technique'){
+      const sip=wave(.356,.521,.644,.779);
+      nod-=.131*sip;
+      gaze*=1-sip;
+      turn*=1-.86*sip;
+    }
+  }
   if(slip){
     shift+=orient*.131*coil;
     pull-=.131*pass;

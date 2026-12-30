@@ -162,6 +162,41 @@ function sweep(p,id,two,rest,act) {
   return track(p.t,frames);
 }
 
+// The mace can meet the same strike on a diagonal, behind a blessing,
+// or after a full shoulder lift. Carry the flanges outside the shield rim.
+function paladinBeat(p,rest){
+  const t=p.t;
+  switch(p.skill){
+    case 'smite':
+      return track(t,[[0,rest],[.217,[-.626,.642,.171,-1.073,.437,.308]],
+        [.348,[-.564,1.069,.303,-1.134,.62,.081]],
+        [.452,[-.387,.954,.526,-.717,1.011,.052]],
+        [.53,[-.151,.807,.63,.013,1.236,-.045],1.294],
+        [.675,[.019,.567,.529,.781,1.677,.036]],[.852,[-.391,.545,.495,.103,1.045,.232]],[1,rest]]);
+    case 'holy_aura':
+      return track(t,[[0,rest],[.174,[-.514,.733,.247,-.924,.511,.404]],
+        [.305,[-.459,1.206,.213,-.481,.107,.062]],
+        [.442,[-.498,.927,.481,-.642,.446,.214]],
+        [.53,[-.314,.85,.623,-.116,1.285,.027],1.24],
+        [.601,[-.213,.793,.671,.125,1.45,-.061]],
+        [.777,[-.518,1.012,.346,-.37,.353,.247]],[1,rest]]);
+    case 'lay_on_hands':
+      return track(t,[[0,rest],[.219,[-.468,.516,.365,-.762,1.334,.122]],
+        [.39,[-.367,.428,.486,-.731,1.676,.152]],
+        [.53,[-.225,.677,.657,-.089,1.331,.008],1.18],
+        [.642,[-.164,.89,.544,.118,.63,-.037]],
+        [.836,[-.5,.749,.396,-.542,.347,.047]],[1,rest]]);
+    case 'divine_hammer':
+      return track(t,[[0,rest],[.186,[-.621,.926,.118,-.883,.429,.262]],
+        [.324,[-.45,1.284,.283,-.467,-.12,.148]],
+        [.441,[-.357,1.081,.569,-.312,.514,.197]],
+        [.53,[-.197,.536,.727,.055,1.563,.018],1.106],
+        [.602,[-.187,.476,.662,.076,1.576,.019]],
+        [.749,[-.336,.548,.643,-.21,1.364,.104]],
+        [.882,[-.537,.59,.373,-.661,.922,.322]],[1,rest]]);
+  }
+}
+
 // Some buffs also land a hit. Use the actual class guard as the
 // preparatory pose, then deliver before settling back into that guard.
 function counterstroke(p,id,act,two,pole,rest){
@@ -194,8 +229,13 @@ export function weaponMotion(p) {
   const support=p.support;
   const hold=support?parried(id,action,p,two,pole,rest):null;
   const wind=!support&&raised.has(action);
-  const result=wind?counterstroke(p,id,action,two,pole,rest):hold?hold.result:drive?thrust(p,id,two,pole,rest,action):
-    high?overhead(p,id,two,pole,rest,action):sweep(p,id,two,rest,action);
+  const oath=id==='knight'&&support&&p.skill==='knight_technique'?
+    track(t,[[0,rest],[.257,[-.427,.633,.413,-.406,.86,.091]],
+      [.558,[-.525,.568,.341,-.608,1.336,.113]],
+      [.762,[-.569,.493,.301,-.519,1.352,.214]],[1,rest]]):
+    id==='paladin'&&!support&&paladinBeat(p,rest);
+  const result=oath|| (wind?counterstroke(p,id,action,two,pole,rest):hold?hold.result:drive?thrust(p,id,two,pole,rest,action):
+    high?overhead(p,id,two,pole,rest,action):sweep(p,id,two,rest,action));
   const [x,y,z,yaw,pitch,roll]=result;
   const loose=(p.hit>0&&t<.53||p.hit+1<p.total&&t>.53)?0:1-p.active;
   const step=stride*.056*loose;
