@@ -1,5 +1,6 @@
 // The panel profile changes along the body. The flare at the wheel arches
 // narrows into the waist and rolls over the bonnet in one continuous skin.
+import {shell} from '../coachwork.js';
 import { finish,surface,tailoring } from '../surfaces.js';
 import { ink,pearl,silver,sides } from './figure.js';
 import {fascia,tread} from './headlamps.js';
@@ -8,41 +9,6 @@ const dark=0x142e41,steel=0x50667b,chrome=0xceecee,glass=0x306089,black=0x171f30
 export const enamel=new Map([...tailoring,[ink,finish.matte],[dark,finish.matte],
   [0x245372,finish.crystal],[0x346184,finish.crystal],[glass,finish.crystal],
   [0xfff9e3,finish.horn],[0xe83935,finish.crystal],[0x19304a,finish.matte]]);
-
-// Each station is [height, half-width, nose, tail, corner radius, enamel].
-// Blend the normals along both curves. Keep a sharp transition at the sills.
-function shell(m,stations){
-  const last=stations.length-1;
-  let prev;
-  for(let i=0;i<=last;i++){
-    const band=stations[i],a=stations[Math.max(i-1,0)],b=stations[Math.min(i+1,last)];
-    const row=[];
-    for(let corner=0;corner<4;corner++){
-      const side=corner<2?1:-1,end=corner===0||corner===3?1:-1;
-      for(let s=0;s<=5;s++){
-        const angle=(corner+s/5)*Math.PI/2,u=Math.sin(angle),v=Math.cos(angle);
-        const x=r=>side*r[1]+r[4]*(u-side),z=r=>end*r[end===1?2:3]+r[4]*(v-end);
-        const slope=((x(a)-x(b))*u+(z(a)-z(b))*v)/(b[0]-a[0]);
-        row.push([x(band),band[0],z(band),u,slope,v,band[5]]);
-      }
-    }
-    if(prev)for(let j=0;j<row.length;j++){
-      const k=(j+1)%row.length;
-      m.vertex(...prev[j]);m.vertex(...prev[k]);m.vertex(...row[k]);
-      m.vertex(...prev[j]);m.vertex(...row[k]);m.vertex(...row[j]);
-    }
-    if(i===0||i===last){
-      const p=i?1:-1;
-      for(let j=0;j<row.length;j++){
-        const k=(j+row.length+p)%row.length;
-        m.vertex(0,band[0],(band[2]-band[3])*.5,0,p,0,band[5]);
-        m.vertex(row[j][0],band[0],row[j][2],0,p,0,band[5]);
-        m.vertex(row[k][0],band[0],row[k][2],0,p,0,band[5]);
-      }
-    }
-    prev=row;
-  }
-}
 
 export function pressedPanels(m,bus,c,end){
   const low=bus?0x559430:0x075d52;

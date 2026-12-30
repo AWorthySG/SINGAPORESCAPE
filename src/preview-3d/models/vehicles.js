@@ -1,5 +1,6 @@
+import {letters} from '../../world-3d/city/letters.js';
 import { cabin,pressedPanels,tyre,enamel } from './bodywork.js';
-import { finish,surface } from '../surfaces.js';
+import { finish,surface,illuminated } from '../surfaces.js';
 import {dashboard,drive,unlean} from './cockpit.js';
 import {track} from './leverage.js';
 import {slingBag,fleetTrim} from './driverGear.js';
@@ -33,6 +34,16 @@ function chassis(m,bus) {
     m.block(0,1.759,-.598,.757,.098,.619,silver,.034);
     m.block(0,.922,-1.206,1.069,.466,.062,windowBlue,.03);
     m.block(0,1.224,-1.248,.454,.109,.045,ink);
+    // Visible from the chase camera. A narrow LED panel below the
+    // roofline keeps the front of the cab open around the mascot.
+    m.group(0,1.408,-1.207,Math.PI,()=>{
+      m.block(0,0,0,.974,.168,.053,0x122233,.025);
+      surface(m,illuminated.sign,()=>letters(m,0,0,.032,.833,.123,'A-WORTHY',0xffbe32));
+      for(const side of sides){
+        m.box(side*.498,.006,.007,.031,.121,.034,cream);
+        m.rod(side*.46,.138,-.012,side*.46,.138,.036,.031,0xff6339,8);
+      }
+    });
     for (const d of sides) {
       for (let j=0;j<3;j++) {
         const z=.001-.387*j;
@@ -65,8 +76,16 @@ function chassis(m,bus) {
     }
     m.ellipsoid(0,.706,.638,.081,.011,.092,pearl);
     m.ellipsoid(0,.715,.638,.052,.009,.065,fleet);
-    m.block(0,1.273,-.462,.397,.131,.172,fleet,.044);
+    m.block(0,1.273,-.462,.397,.131,.172,fleet,.032);
     badge(m,0,1.276,-.373,.057,gold);
+    m.group(0,1.273,-.552,Math.PI,()=>{
+      surface(m,illuminated.sign,()=>letters(m,0,0,.004,.273,.082,'PHV',cream));
+    });
+    for(const d of sides){
+      m.group(.624*d,.635,.044,d*Math.PI*.5,()=>{
+        surface(m,finish.matte,()=>letters(m,0,0,.003,.242,.087,'PHV',0x0b7058));
+      });
+    }
   }
 }
 

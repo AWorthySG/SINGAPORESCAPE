@@ -3,7 +3,10 @@
 import { base,sides,cream,white,red,teak,gold,sea,navy,slate,clay,sand,plaster,wood,
   glass,brick,steel,ink,stone,paver,cedar,brass,jade,archWindow,stairs,panes,roof,pillar,
   corners,loop,bead,blossom,rosette } from '../ports/masonry.js';
-import { facing, windowLight } from '../../preview-3d/carpentry.js';
+import {vehicle,wheels} from './transit.js';
+export {vehicle} from './transit.js';
+import {finish,surface,illuminated} from '../../preview-3d/surfaces.js';
+import { facing,windowLight,mix } from '../../preview-3d/carpentry.js';
 import { cycle } from '../ports/quarters.js';
 import { bank } from './vistas.js';
 import { dragon } from './parks.js';
@@ -184,11 +187,22 @@ export function shelter(m,lod,x,z,w,d,h,tint=glaze) {
     const n=lod?5:9;
     for(let j=0;j<n;j++){
       const arc=(a,i)=>[w*.5*a,h+.373*Math.sin(Math.PI*i/n),(.5-i/n)*d];
-      m.quad(arc(-1,j),arc(1,j),arc(1,j+1),arc(-1,j+1),tint);
+      surface(m,finish.zinc,()=>m.quad(arc(-1,j),arc(1,j),arc(1,j+1),arc(-1,j+1),
+        mix(tint,cream,.137*Math.sin(Math.PI*j/n)+.081*(j%2))));
       for(const s of sides)m.rod(...arc(s,j),...arc(s,j+1),.048,cream,5);
       if(!lod&&j%2===0)m.rod(...arc(-1,j),...arc(1,j),.018,0x8cdbda,5);
     }
-    for(const b of sides)m.box(0,h-.029,b*d*.493,w+.046,.104,.078,teal);
+    for(const b of sides){
+      m.box(0,h-.029,b*d*.493,w+.046,.104,.078,teal);
+      if(lod)continue;
+      for(const a of sides){
+        const z=b*d*.356;
+        m.rod(a*w*.416,h-.316,z,a*w*.294,h-.049,z,.027,cream,6);
+        m.rod(a*w*.416,h-.238,z,a*w*.476,h-.057,z,.021,steel,5);
+        m.box(a*w*.415,.701,z,.091,.062,.091,teal);
+      }
+      surface(m,illuminated.strip,()=>m.box(0,h-.069,b*d*.424,w*.759,.039,.058,0xffedb2));
+    }
   });
 }
 function walkway(m,lod){
@@ -202,49 +216,28 @@ function walkway(m,lod){
   for(const d of sides)m.box(d*.927,.281,-.518,.213,.252,.303,steel);
 }
 
-function wheels(m,lod,width,r) {
-  for(const d of sides)for(const s of sides){
-    m.group(d*width,.161+r,s*.477,0,()=>{
-      m.ellipsoid(0,0,0,r,r,.129,ink,8,5);
-      if(!lod)bead(m,0,0,s*.095,r*.45,steel);
-    });
-  }
-}
-export function vehicle(m,lod,taxi=false,colour=taxi?blue:leaf,line='88') {
-  wheels(m,lod,taxi?.703:.936,.219);
-  m.block(0,.541,0,taxi?2.135:2.86,.554,1.052,colour,.106);
-  m.block(taxi?-.087:0,taxi?.926:1.082,0,taxi?1.261:2.811,taxi?.386:.755,.949,navy,.099);
-  m.block(taxi?-.112:0,taxi?1.145:1.498,0,taxi?1.162:2.849,.141,.977,taxi?blue:colour,.066);
-  for(const d of sides) {
-    const n=taxi?2:5;
-    for(let j=0;j<n;j++)m.box((j-(n-1)*.5)*(taxi?.47:.503)-(taxi?.079:0),taxi?.921:1.071,d*.484,
-      taxi?.413:.451,taxi?.237:.462,.038,glass);
-    m.box(0,.587,d*.536,taxi?1.749:2.516,.053,.031,white);
-    if(!lod&&taxi)letters(m,0,.625,d*.554,.52,.178,'TAXI',gold);
-    for(const s of sides) {
-      m.box((taxi?1.052:1.422)*s,.54,.337*d,.05,.145,.16,s<0?red:cream);
-    }
-  }
-  if(taxi){
-    m.box(-.072,1.265,0,.392,.143,.233,gold);
-    if(!lod)letters(m,-.072,1.263,.121,.352,.104,'TAXI',ink);
-  }else{
-    for(const d of sides)m.group(1.419*d,0,0,Math.PI*.5*d,()=>{
-      m.box(0,1.125,0,.754,.501,.023,glass);
-      m.box(0,1.298,.016,.772,.216,.035,ink);
-      letters(m,0,1.306,.04,.581,.169,line,gold);
-    });
-  }
-}
 function halt(m,lod,taxi=false) {
   base(m,3.611,2.122,slate);
-  m.group(.519,.014,taxi?.389:-.286,-.265,()=>vehicle(m,lod,taxi),taxi?1.023:.901);
+  m.group(taxi?.496:.417,.161*(taxi?-.009:.108),taxi?.389:-.301,-.211,()=>vehicle(m,lod,taxi),taxi?1.009:.891);
   const x=taxi?-.353:-.646,z=taxi?-.464:.573;
   shelter(m,lod,x,z,taxi?2.657:1.944,.826,1.361,taxi?blue:teal);
   m.box(x,.466,z-.106,taxi?2.105:1.445,.11,.236,cedar);
   for(const d of sides)m.box(x+d*.557,.333,z-.106,.079,.315,.111,steel);
-  m.box(-1.343,1.264,z+.319,.637,.256,.072,navy);
-  letters(m,-1.343,1.264,z+.36,.538,.172,taxi?'TAXI':'BUS',cream);
+  m.box(-1.264,1.226,z+.434,.719,.247,.064,navy);
+  surface(m,illuminated.sign,()=>letters(m,-1.264,1.226,z+.469,.531,.161,taxi?'TAXI':'BUS',cream));
+  if(!lod){
+    // Timetable on the sheltered side, kerb and a slatted seat.
+    for(const a of sides){
+      m.box(x,.534,z-.047+.083*a,taxi?2.068:1.42,.041,.064,wood);
+      m.rod(x+.395*a,.497,z+.019,x+.395*a,.662,z+.018,.021,steel,5);
+    }
+    m.box(x,.661,z-.191,taxi?2.104:1.418,.141,.054,cedar);
+    m.box(x-.233,.933,z-.242,.467,.493,.057,navy);
+    facing(m,x-.233,.943,z-.208,.404,.417,cream);
+    for(let j=0;j<3;j++)facing(m,x-.234,1.079-.109*j,z-.204,.315,.053,
+      j===0?teal:j===1?blue:brick);
+    for(let j=-2;j<=2;j++)m.box(j*.596,.166,taxi?-.074:.123,.494,.013,.054,gold);
+  }
   if(!lod)bank(m,-1.436,taxi?.367:-.412,.394,lod);
 }
 
