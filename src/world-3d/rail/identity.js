@@ -2,6 +2,7 @@
 // on the far side of the tracks. The moving carriages stay below these parts.
 import { sides, white, glass, navy, steel, brick, cream, brass, gold, stone, jade, loop, shade,
   pillar, archWindow, lantern, panes, blossom, plank, dial, badge, bead } from '../ports/masonry.js';
+import {border} from '../city/borders.js';
 import { courses, windowLight } from '../../preview-3d/carpentry.js';
 import { surface,finish } from '../../preview-3d/surfaces.js';
 const sky=0x9ddde1, pink=0xe3769c;
@@ -19,14 +20,16 @@ function planting(m,c,s,h=.29) {
   const x=1.19*s,z=.763;
   courses(m,x,z,[[.143,.569,.325,.129,stone],[.275,.67,.376,.155,cream],
     [.308,.68,.394,.153,0x5a5837]],2);
-  for(let i=-1;i<=1;i++){
-    m.ellipsoid(x+i*.172,h+.10,z,.195,.143,.18,i===0?0x54872a:jade,7,4);
-    blossom(m,x+i*.168,h+.216,z+.082,.098,i%2?c:cream);
-  }
+  border(m,x,h,z,.624,.281,false,c,s>0?0x42843c:jade);
 }
-function cycleDeck(m) {
+function cycleDeck(m,lod) {
   courses(m,-.221,-.086,[[1.923,1.892,.693,.066,navy],[1.953,1.973,.781,.1,0x4b7777],
     [1.993,1.918,.741,.114,0x689894]],2);
+  m.group(-.225,1.732,-.501,Math.PI,()=>{
+    for(let j=-3;j<=3;j++)windowLight(m,.241*j,0,.017,.22,.269,j%2?0x589293:glass,false,false);
+    m.box(0,.077,.026,1.749,.021,.021,cream);
+  });
+  if(lod)return;
   for(const a of sides){
     m.rod(-.22+a*.919,1.598,.172,-.22+a*.896,1.948,.193,.021,cream,5);
     m.rod(-.22+a*.916,1.817,.185,-.22+a*.765,1.945,.191,.019,white,5);
@@ -65,11 +68,18 @@ export function identity(m,p) {
     planting(m,id==='bishan'?pink:has('lift')?gold:0xf86f67,has('lift')?1:-1);
     if(!has('lift')&&!has('canopy')&&!has('linkway'))planting(m,0xffac29,1);
   }
-  if(id==='mayflower'&&!lod)cycleDeck(m);
+  if(id==='mayflower')cycleDeck(m,lod);
   if(id==='ang_mo_kio') {
     courses(m,-.603,-.752,[[2.364,1.218,.605,.119,0xf9bd65],[2.438,1.33,.73,.18,cream],
       [2.485,1.283,.684,.131,0xffdaa1],[2.688,1.048,.474,.08,steel],[2.718,1.13,.526,.111,0x967964]],2);
     for(let i=-2;i<=2;i++)windowLight(m,-.603+i*.194,2.59,-.451,.169,.121,0x5286a5,false);
+    if(!lod){
+      for(const s of sides){
+        m.box(-.603,2.732,-.752+.153*s,.868,.045,.029,cream);
+        m.box(-.603+.435*s,2.732,-.752,.033,.045,.332,cream);
+      }
+      for(let j=-2;j<=2;j++)m.box(-.603+.112*j,2.727,-.752,.071,.031,.244,0x526373);
+    }
     if(!lod)for(let i=-1;i<=1;i++) {
       const z=.371*i;
       for(const a of sides){

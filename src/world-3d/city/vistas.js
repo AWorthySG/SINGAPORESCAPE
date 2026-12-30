@@ -13,14 +13,11 @@ import { plaza } from './plaza.js';
 import { chest } from './home.js';
 import { cup } from './shops.js';
 
+import {border} from './borders.js';
 const fern=0x4f8f45,lime=0x86be38,scarlet=0xde3950,turquoise=0x39a8ad;
 
 export function bank(m,x,z,r,lod,c=fern) {
-  m.ellipsoid(x,.131,z,r,.197,r*.692,c,8,5);
-  for(let j=-1;j<=1;j++){
-    m.ellipsoid(x+.49*r*j,.214,z+.034*j,.51*r,.267,.435*r,j%2?lime:jade,7,4);
-    if(!lod)blossom(m,x+j*.471*r,.316,z+.365*r,.085,j?scarlet:cream);
-  }
+  border(m,x,.061,z,1.753*r,.329,lod,scarlet,c);
 }
 
 function deckHouse(m,lod,x,z,w,y) {
