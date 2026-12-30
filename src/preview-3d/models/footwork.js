@@ -1,4 +1,5 @@
 import {effortOf,handTime,phrasing} from './phrasing.js';
+import {bowStance} from './bowStance.js';
 import {serviceStance} from './serviceStance.js';
 import {shootingStance} from './shootingStance.js';
 import {plant} from './plant.js';
@@ -186,8 +187,8 @@ export function transfer(id,p,skill,hand,stance,tuck) {
     gaze=0;
     if(id==='firefighter'){lean=.053*ready-.062*brace;pull-=.056*pressure;}
   }
-  if((pistol||scoped)&&skill&&t){
-    const stanceFor=pistol||id==='sniper'?shootingStance:serviceStance;
+  if(aim&&skill&&t){
+    const stanceFor=bow?bowStance:pistol||id==='sniper'?shootingStance:serviceStance;
     const position=stanceFor(id,p,stance,planted);
     turn+=position.turn;
     rise+=position.y;
@@ -237,10 +238,11 @@ export function transfer(id,p,skill,hand,stance,tuck) {
   stance.hipZ=limit(pull*size,.283);
   stance.lead=hip;
   stance.form=form;
-  if(bow&&driving){
-    const at=handTime(t,form,span);
-    stance.pickArrow=first&&at>.005&&at<.31;
-    stance.drawn=first&&at>=.107&&at<.91;
+  const nocking=bow&&(driving||id==='archer'||p.skillId==='aimed_shot'||p.skillId==='deadeye');
+  if(nocking){
+    const at=handTime(t,form,span),pick=driving?at:Math.min(at,1-at);
+    stance.pickArrow=first&&pick>.005&&pick<.31;
+    stance.drawn=first&&pick>=.107&&pick<.91;
   }
   stance.shoulder=limit((.056*push+.044*pass-.052*wind+.029*follow)*parts,-.072,.089)*size;
   stance.drive=orient;
@@ -248,7 +250,8 @@ export function transfer(id,p,skill,hand,stance,tuck) {
   const drag=orient*size*(.474*coil-.648*push-.234*pass+.679*carry*follow-.214*recover);
   return {form,clock:handTime(t,form,span),weight,open,coil,pass,unwind:follow,bridge,
     turn:stance.turn,x:stance.hipX,y:stance.hipY,z:stance.hipZ,lean:lean*size,bank:bank*size,
-    look:aim?0:limit(.128*turn+gaze*size,-.191,.191),nod:nod*size,
+    look:aim?(p.skillId==='ranger_technique'?.412*turn:0):
+      limit(.128*turn+gaze*size,-.191,.191),nod:nod*size,
     // A headdress follows the face. The hem, case and crest coast
     // through the turn; the second swing opposes the first.
     drag};

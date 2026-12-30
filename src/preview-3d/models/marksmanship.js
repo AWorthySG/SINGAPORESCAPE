@@ -24,9 +24,9 @@ function prepare(m,p,idle) {
   const wind=!!p.recovery&&!archer;
   const look=wind?[-.506,1.272,.414]:camo?[-.401,.617,.374]:high?[-.221,1.208,.43]:[-.263,.795,.395];
   const set=camo?[.341,.616,.402,-.313,.681,1.176]:
-    wind?[.559,.617,.251,-.629,.218,.935]:
-    high?[.478,.781,.347,-.921,-.06,.18]:
-    [-.069,.614,.729,.176,.097,.771];
+    wind?[.559,.69,.251,-.629,.218,.935]:
+    high?[.478,.916,.347,-.921,.017,.236]:
+    [-.069,archer?.614:.728,.729,.176,.097,.771];
   const [x,y,z,yaw,pitch,angle]=track(t,[[0,idle],[.37,set],[.684,set],[1,idle]]);
   const roll=angle+tuck*.69;
   const hold=phase(t,.246,.536,.891);
@@ -35,12 +35,27 @@ function prepare(m,p,idle) {
   const nock=nockPoint(x,y,z,.045,string,yaw,pitch,roll);
   const reach=archer||skill==='steady_aim';
   const blend=ease(t,0,reach?.237:.319)-ease(t,.705,.984);
-  const draw=resting.map((u,i)=>mix(u,(reach?nock:look)[i],blend));
-  draw[2]+=.199*Math.sin(blend*Math.PI)-.047*stride*(1-active);
+  const pick=Math.min(t,1-t);
+  const ready=archer&&pick>=.267;
+  const draw=archer?(ready?nock:collect(m,{...p,t:pick},resting,nock,[yaw,pitch,roll],.921,false)):
+    resting.map((u,i)=>mix(u,(reach?nock:look)[i],blend));
+  if(!archer)draw[2]+=.199*Math.sin(blend*Math.PI)-.047*stride*(1-active);
+  if(camo){
+    // Find the edge of the hood and draw it down towards the shoulder.
+    const hood=phase(t,.038,.295,.793);
+    draw[0]+=(-.302-draw[0])*hood;
+    draw[1]+=(1.24-.231*hold-draw[1])*hood;
+    draw[2]+=(.309-draw[2])*hood;
+  }
+  if(high){
+    draw[0]+=.416*hold;
+    draw[1]+=.074*hold;
+    draw[2]+=.045*hold;
+  }
   arm(m,1,[x,y,z],trim);
   arm(m,-1,draw,trim);
   m.group(x,y,z,yaw,()=>archedBow(m,!archer,strain,.045,string,kit?.pattern,
-    archer&&t>.25&&t<.737?.921:0),1,pitch,roll);
+    ready?.921:0),1,pitch,roll);
 }
 
 export function bow(m,p) {
@@ -55,18 +70,23 @@ export function bow(m,p) {
   const full=long?.648:.534;
   const extent=long?1.009:.913;
   const length=bz-extent+full;
+  const quick=skill==='quick_volley',eagle=skill==='eagle_eye';
+  const disengage=skill==='disengage',bind=skill==='archer_technique';
   const pass=rain?[.298,1.076,.708,-.069,-.357,-.353]:
-    [.025,low+.093,.713,-.082,.098,.473];
-  const reach=[.198,low+.13,.639,-.119,-.042,.615];
-  const cant=skill==='disengage'?.491:skill==='quick_volley'?(hit%2?-.16:.271):skill==='archer_technique'?.093:0;
+    eagle?[.041,low+.266,.777,.071,-.127,-.081]:[.025,low+.093,.713,-.082,.098,.473];
+  const reach=bind||disengage?[.231,.597,.528,-.29,.147,1.046]:
+    eagle?[.195,1.109,.589,-.097,-.302,.207]:[.198,low+.13,.639,-.119,-.042,.615];
+  const cant=disengage?.806:quick?(hit%2?-.317:.459):bind?1.223:eagle?-.127:0;
+  const level=bind?-.154:eagle?.109:disengage?.047:0;
   const anchor=rain?[-.038,1.396,.841,.252,-.817,-.36]:
-    [bx-.067,by-.007,extent,.112,0,cant];
+    [bx-.067,by-.007+level,extent,.112,bind?.041:disengage?.137:eagle?-.019:0,cant];
   // Thrust the bow outward while the drawing elbow goes back. The front
   // wrist drops slightly only AFTER the string has cleared it.
   const aim=skill==='eagle_eye'||skill==='deadeye'?.394:long?.427:.463;
   const follow=anchor.map((v,i)=>v+[.024,.021,-.031,.016,-.057,-.104][i]);
   const drop=rain?[.153,1.188,.846,-.183,-.164,-.183]:
-    [-.106,low+.196,.829,.031,long?.328:.451,-.224];
+    bind||disengage?[.144,.713,.655,-.371,.261,.925]:
+    eagle?[-.126,.948,.78,.196,.129,-.371]:[-.106,low+.196,.829,.031,long?.328:.451,-.224];
   const [x,y,z,yaw,pitch,angle]=!t&&first?idle:track(t,[[0,first?idle:pass],
     [.229,first?reach:pass],[aim,anchor],[.544,anchor],[.607,follow],[.754,drop],[1,last?idle:pass]]);
   const roll=angle+.71*tuck;
@@ -87,9 +107,9 @@ export function bow(m,p) {
   // forearm extends first and holds up the bow as the wrist rolls.
   const brace=(first?ease(t,.018,aim):.594+.406*ease(t,.229,aim))-
     (last?1:.406)*ease(t,.691,1);
-  arm(m,1,[x,y,z],trim,[.497-(rain?.126:.347)*brace,.473+(rain?.586:.357)*brace,.207+.405*brace]);
+  arm(m,1,[x,y,z],trim,[.497-(rain?.126:.347)*brace,.473+(rain?.586:.357+level)*brace,.207+.405*brace]);
   arm(m,-1,hand,trim,[-.547-(rain?.047:.076)*hold-.074*loose-.044*gather,
-    .489+(rain?.394:.531)*hold+.446*gather+.055*loose,
+    .489+(rain?.394:.531+level)*hold+.446*gather+.055*loose,
     .193-(rain?.09:.299)*hold-.239*gather-.109*loose]);
   m.group(x,y,z,yaw,()=>{
     archedBow(m,long,tension,nockY,string,kit?.pattern,t>=.267&&t<.53?length:0);

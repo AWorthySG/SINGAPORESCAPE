@@ -46,20 +46,20 @@ export function sightBow(m,p,idle,rest){
   const {t,trim,kit}=p;
   const prime=p.skill==='deadeye';
   const nock=.045,length=1.127;
-  const line=prime?[-.226,1.005,.984,.119,-.092,-.171]:[-.214,.964,.983,.104,.013,.074];
-  const low=[.133,.923,.704,-.18,.024,.541];
+  const line=prime?[-.228,1.068,1.005,.124,-.036,-.378]:[-.214,.955,.954,.104,.026,.109];
+  const low=prime?[.075,.698,.591,-.089,.124,.824]:[.133,.923,.704,-.18,.024,.541];
   const [x,y,z,yaw,pitch,roll]=track(t,[[0,idle],[.233,low],[.446,line],[.671,line],[.843,low],[1,idle]]);
-  const force=(prime?.944:.817)*(ease(t,.257,.445)-ease(t,.678,.86));
+  const force=(prime?.988:.77)*(ease(t,.267,.453)-ease(t,.626,.733));
   const string=-.207-.441*force;
   const grip=nockPoint(x,y,z,nock,string,yaw,pitch,roll);
-  const touch=ease(t,.045,.236)-ease(t,.84,.971);
-  const draw=rest.map((v,i)=>v+(grip[i]-v)*touch);
-  draw[0]-=.17*Math.sin(touch*Math.PI);
-  draw[2]+=.123*Math.sin(touch*Math.PI);
+  // Do not fire a phantom arrow on a preparation skill. Return the
+  // shaft to the actual quiver by reversing the pick on the let-down.
+  const pick=Math.min(t,1-t),ready=pick>=.267;
+  const draw=ready?grip:collect(m,{...p,t:pick},rest,grip,[yaw,pitch,roll],length,true);
+  const around=arc(pick,0,.132,.267);
   arm(m,1,[x,y,z],trim);
-  arm(m,-1,draw,trim,[-.555-.106*force,.479+.578*force,.171-.287*force]);
-  const ready=t>=.235&&t<=.84;
-  if(!ready&&touch>.44) m.group(...draw,yaw-(1-touch),()=>arrow(m,0,0,kit?.pattern,length,true),1,pitch-.42*(1-touch),roll);
+  arm(m,-1,draw,trim,[-.555-.106*force-.056*around,.479+.578*force+.483*around,
+    .171-.287*force-.311*around]);
   m.group(x,y,z,yaw,()=>archedBow(m,true,force,nock,string,kit?.pattern,ready?length:0),1,pitch,roll);
 }
 

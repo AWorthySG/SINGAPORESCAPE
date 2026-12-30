@@ -110,7 +110,7 @@ export function serviceStance(id,p,stance,flat){
     }
   }
   stance.wide+=width*flat;
-  stance.z+=toe*flat*reach;
-  stance.rearZ+=rear*flat*set;
+  stance.z+=toe*flat*stance.frontWidth;
+  stance.rearZ+=rear*flat*stance.backWidth;
   return {x,y,z,turn,bank,pitch,nod};
 }
