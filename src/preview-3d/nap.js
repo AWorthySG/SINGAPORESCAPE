@@ -5,8 +5,8 @@ import { finish as F } from './surfaces.js';
 // leaves a dark root and a lighter tip after the ridge itself has faded.
 // Everything wraps, including a leaf whose centre lies across a gutter.
 export function brushwork(kind,size){
-  const leaf=kind===F.foliage,quill=kind===F.feather;
-  if(!leaf&&!quill&&kind!==F.fur)return null;
+  const leaf=kind===F.foliage,quill=kind===F.feather,grass=kind===0;
+  if(!grass&&!leaf&&!quill&&kind!==F.fur)return null;
   const height=new Float32Array(size*size),wash=new Float32Array(size*size);
   let seed=kind*13375;
   const next=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
@@ -23,6 +23,13 @@ export function brushwork(kind,size){
       if(edge<=0)continue;
       const cover=Math.min(1,edge*w*1.6);
       const id=((j+size)%size)*size+(i+size)%size;
+      if(grass){
+        // Shadow at the root, bright tips, occasional silver side on
+        // a longer blade. This is read as pigment, never as geometry.
+        const side=.191*u+.219*v+.043;
+        wash[id]+=cover*(side+colour-wash[id]);
+        continue;
+      }
       const crest=1-Math.min(1,Math.abs(u)*1.21);
       const midrib=Math.max(0,1-6*Math.abs(u));
       const barb=Math.cos((quill?31:14)*(v+.43*Math.abs(u)));
@@ -35,6 +42,18 @@ export function brushwork(kind,size){
     }
   }
 
+  if(grass){
+    // Small asymmetrical fans, with bare patches between the drifts.
+    for(let j=0;j<69;j++){
+      const x=size*next(),y=size*next(),a=4.371*next()-2.4;
+      for(let k=-1;k<=1;k++){
+        const yaw=a+k*(.378+next()*.751),length=2.24+next()*3.62;
+        stroke(x-.64*length*Math.sin(yaw),y+.64*length*Math.cos(yaw),
+          yaw,.91+.55*next(),length,1.23*next()-.6,next()*.216-.134);
+      }
+    }
+    return {height,wash};
+  }
   const rows=leaf?4:quill?3:8,columns=leaf?5:quill?5:11;
   for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
     const x=(i+.46*(j%2)+.47*next())*size/columns;

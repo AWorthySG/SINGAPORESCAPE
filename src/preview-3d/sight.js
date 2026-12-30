@@ -4,6 +4,15 @@
 // inverse eye depth, the same value WebGL supplies as gl_FragCoord.w.
 export const sightFragment=`
   uniform vec4 leadWindow, otherWindow;
+  // Match the floor, silhouettes and models at the same eye depth.
+  // A radial distance would bleach the sides of a landscape screen.
+  vec3 throughAir(vec3 paint,vec3 mist,float start){
+    float depth=1./gl_FragCoord.w;
+    float fog=smoothstep(start+1.,start+25.,depth);
+    // Hold the midground a little longer. The far islands then
+    // disappear into the horizon colour before the last patch ends.
+    return mix(paint,mist,fog*(.737+.263*fog));
+  }
   float room(vec4 aperture) {
     if (aperture.z<=0. || gl_FragCoord.w<aperture.w) return 1.;
     vec2 d=(gl_FragCoord.xy-aperture.xy)*aperture.z;

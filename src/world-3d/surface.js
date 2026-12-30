@@ -138,12 +138,24 @@ const fragment=fine=>`
       float paved=step(-3.5,water);
       if(relief>.5&&detail>.03){
         // Height variation on the original paving, boards and earth.
-        float kind=water< -4.5?28.:water< -3.5?0.:water< -2.5?12.:water< -1.5?22.:17.;
-        vec2 scale=kind==22.?vec2(2.32,.82):kind==28.?vec2(1.51):vec2(1.096);
-        vec4 grain=microSample(kind,world*scale);
+        bool meadow=water< -4.5;
+        float kind=water< -3.5?0.:water< -2.5?12.:water< -1.5?22.:17.;
+        vec2 pattern=world*(kind==22.?vec2(2.32,.82):vec2(1.096));
+        // Sample a continuous, oblique field across tiles. Follow the
+        // broad colour underneath to interrupt repetitions in the sward.
+        if(meadow)pattern=mat2(.762,.256,-.256,.762)*world+.26*tex.rb;
+        vec4 grain=microSample(kind,pattern);
         vec2 slope=grain.rg-.5;
         float ridge=dot(slope,sunRay.xz)*sunRay.w;
-        float cavity=(grain.b-.5)*(kind==28.?.273:.394);
+        float cavity=(grain.b-.5)*(meadow?.273:.394);
+        if(meadow){
+          float blade=grain.a-.5;
+          float lawn=smoothstep(.012,.168,tex.g-tex.b);
+          float nearField=1.-smoothstep(11.,21.,depth);
+          vec3 dye=vec3(1.15,.792,.296)*blade;
+          dye+=vec3(-.061,-.017,.042)*(1.-smoothstep(.37,.791,tex.g));
+          lit+=tint*dye*(.681*lawn*nearField);
+        }
         lit*=1.+detail*(cavity+.348*ridge);
         lit+=tint*detail*max(ridge,0.)*.054;
       }
@@ -164,8 +176,7 @@ const fragment=fine=>`
     }
     lit*=1.-shadow*vec3(.298,.259,.18);
     lit+=lanternLight()*(.255+.71*tex.rgb)*(water > 0. ? .64 : 1.);
-    float fog=smoothstep(haze+.5,haze+25.,depth);
-    gl_FragColor=vec4(mix(lit,mist,fog*.93),1.);
+    gl_FragColor=vec4(throughAir(lit,mist,haze),1.);
   }
 `;
 

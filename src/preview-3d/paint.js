@@ -106,7 +106,9 @@ const fragment=(sun,detail)=>`
     // clipping rules, but no texture gradients, relief or lighting.
     if (ink>0.5) {
       ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
-      gl_FragColor=vec4(.105,.091,.168,1.);
+      vec3 pen=vec3(.105,.091,.168);
+      ${sun?'pen=throughAir(pen,mist,haze);':''}
+      gl_FragColor=vec4(pen,1.);
       return;
     }
     vec3 N=n*inversesqrt(max(dot(n,n),.00001)), V=normalize(view);
@@ -189,10 +191,7 @@ const fragment=(sun,detail)=>`
     `:''}
     // Flames keep their own temperature in shadow and in the gallery.
     if(abs(grain.z-60.)<.5)lit=mix(lit,paint,.91);
-    ${sun?`
-      float fog=smoothstep(haze+.5,haze+25.,length(view));
-      lit=mix(lit,mist,fog*.93);
-    `:''}
+    ${sun?'lit=throughAir(lit,mist,haze);':''}
     gl_FragColor=vec4(lit,1.);
   }`;
 

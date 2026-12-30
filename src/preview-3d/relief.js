@@ -109,7 +109,9 @@ export function materialPage() {
         case F.tile:
           h=.121*grain+.037*d;r=.49+.093*a;break;
         // Two spare cells supply sand and ripples on the world floor.
-        case 0:h=.209*grain+.066*d;r=.76+.101*b;break;
+        // The sand shader only uses RGB. Share its texel with the
+        // field pigment, keeping the page size and sample count fixed.
+        case 0:h=.209*grain+.066*d;r=.5+marks.wash[i];break;
         case 31:h=.371*a+.112*b+.027*c;r=.17+.026*a;break;
       }
       heights[i]=h+(marks?marks.height[i]:0);
@@ -122,7 +124,7 @@ export function materialPage() {
       const c=heights[((y+side-1)%side)*side+x],d=heights[((y+1)%side)*side+x];
       const p=4*((top+j)*width+left+i),k=y*side+x;
       data[p]=byte(.5+.5*(a-b));data[p+1]=byte(.5+.5*(c-d));
-      data[p+2]=byte(.5+.41*heights[k]+.34*(4*heights[k]-a-b-c-d)+(marks?marks.wash[k]:0));
+      data[p+2]=byte(.5+.41*heights[k]+.34*(4*heights[k]-a-b-c-d)+(kind&&marks?marks.wash[k]:0));
       data[p+3]=byte(rough[k]);
     }
   }
