@@ -315,8 +315,9 @@ export function characters(scene) {
       frames.set(n,row);
     }
     const {x,z}=locate(n,row);
-    const y=row.y=elevation(game.world,x,z);
     const scale=row.scale=worldCreatureScale(n.def)*(n.champion?1.1:1);
+    if(view.sectors?.outside(x,z,2.14*scale))continue;
+    const y=row.y=elevation(game.world,x,z);
     if(!view.inFrame(view.onScreen(x,y,z,row.pt),2.14*scale))continue;
     const dx=x-px,dz=z-pz;
     row.range2=dx*dx+dz*dz;

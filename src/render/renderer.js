@@ -31,6 +31,7 @@ import { classAccent } from '../data/classColours.js';
 import { drawClassAttack } from './classAttackFx.js';
 import { drawAwakening } from './awakeningFx.js';
 import { drawRoundImpact } from './roundFx.js';
+import { ObjectWindow } from './objectWindow.js';
 import { CombatClarity, combatPressure } from './combatClarity.js';
 import { memoryLimit } from './artCache.js';
 
@@ -576,7 +577,7 @@ export class Renderer {
       casters.length = box.casterCount;
       return box;
     }
-    if (world.objectsIn) world.objectsIn(x0 - 2, y0 - 1, x1 + 2, y1 + 2, casters);
+    if (world.objectsIn) (box.streets ??= new ObjectWindow()).objectsIn(world, x0 - 2, y0 - 1, x1 + 2, y1 + 2, casters);
     else {
       casters.length = 0;
       for (const o of world.objects) {

@@ -182,7 +182,7 @@ export class WorldScene {
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
       gl.bufferData(gl.ARRAY_BUFFER,figures.litBuffer,gl.STREAM_DRAW);
     }
-    this.ground.prepare(view,this.light.wet);
+    this.ground.prepare(view,this.light.wet,this.crowd);
     groundCover(this);
     this.instances.prepare();
     this.sun.cast(this);

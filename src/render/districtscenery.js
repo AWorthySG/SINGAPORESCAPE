@@ -215,12 +215,13 @@ export function districtSceneryTiles(world) {
   return sceneryFor(world).scenery.map(({ x, y }) => ({ x, y }));
 }
 
-// Retain one padded window of placement references per terrain. Panning a
-// few tiles can reuse it. A big zoom-in drops the wider list straight away.
-// The floor pass may run before neighbourhoods are placed on the first frame.
+// Baking a 16-tile ground patch must not evict the camera's much wider
+// street window. Keep just one padded window for each pass. The floor
+// pass may run before neighbourhoods are placed on the first frame.
 const VIEW_PAD = 8;
-function districtWindow(view, x0, y0, x1, y1) {
-  const box = view.window;
+function districtWindow(view, x0, y0, x1, y1, floor = false) {
+  const slot = floor ? 'floorWindow' : 'window';
+  const box = view[slot];
   if (box && box.source === view.places &&
       x0 >= box.left && y0 >= box.top && x1 <= box.right && y1 <= box.bottom &&
       box.right - box.left <= x1 - x0 + 4 * VIEW_PAD &&
@@ -228,15 +229,17 @@ function districtWindow(view, x0, y0, x1, y1) {
   const left = x0 - VIEW_PAD, top = y0 - VIEW_PAD, right = x1 + VIEW_PAD, bottom = y1 + VIEW_PAD;
   const nearby = ({ x, y, span = 0, above = 0 }) =>
     x >= left - span && x <= right + span && y >= top && y <= bottom + above;
-  return view.window = {
-    left, top, right, bottom, source: view.places,
+  const next = view[slot] = { left, top, right, bottom, source: view.places };
+  if (!floor) return Object.assign(next, {
     places: view.places?.filter(nearby),
     scenery: view.scenery.filter(nearby),
     regional: view.regional?.filter(nearby),
+  });
+  return Object.assign(next, {
     floors: view.floors.filter(({ x, y, width }) => x + width >= left && x <= right && y + 1 >= top && y <= bottom),
     // Match the courtyard reach used by drawEstatePaths.
     courts: view.courts?.filter(({ x, y }) => x >= left - 12 && x <= right + 12 && y >= top - 9 && y <= bottom + 9),
-  };
+  });
 }
 
 // Street planting and rendering need the very same rooftops, paths and
@@ -296,7 +299,7 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
 export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage, batchedTiles) {
   if (world.country) return;
   const view = sceneryFor(world);
-  const { floors, courts } = districtWindow(view, ox / TILE, oy / TILE, (ox + vw) / TILE, (oy + vh) / TILE);
+  const { floors, courts } = districtWindow(view, ox / TILE, oy / TILE, (ox + vw) / TILE, (oy + vh) / TILE, true);
   if (courts) drawEstatePaths(ctx, courts, ox, oy, vw, vh);
   // The tile planner reserves every authored strip, including distant ones.
   drawPlaceFloors(ctx, world, ox, oy, vw, vh, view.floors);
