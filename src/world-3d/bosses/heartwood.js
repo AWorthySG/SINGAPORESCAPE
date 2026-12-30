@@ -1,3 +1,4 @@
+import {buttress,knuckle} from './buttress.js';
 import {streamer} from '../creatures/vapours.js';
 import {whorl} from '../creatures/foliage.js';
 import {joint,bead,shade,gem,blossom,rosette,sides,gold,brass,pink,cream,gleam} from './forms.js';
@@ -75,6 +76,14 @@ function face(m,p,s,chip) {
   m.lathe([[-.179,0,0,shade(base,.697)],[-.135,.109,.06,base],[-.071,.184,.088,base],
     [.02,.207,.101,base],[.082,.189,.092,base],[.149,.13,.071,base],[.189,0,0,base]],
     18,true,true);
+  if(s.pink&&!chip){
+    for(const d of sides){
+      m.sweep([[0,.149,.041,.024,0xb3477a],[d*.121,.173,.041,.027,0xed6aaa],
+        [d*.211,.066,.041,.026,0xde4b96],[d*.207,-.055,.032,.024,pink],
+        [d*.158,-.129,.018,.006,0xfcc0ba]],8,true);
+      blossom(m,d*.19,.091,.064,.043,0xffaf62);
+    }
+  }
   if(!s.pink)for(const d of sides){
     m.curve([[.03*d,.142,.046,.019,c],[d*.169,.111,.039,.046,shade(c,1.116)],
       [d*.216,.019,.007,.036,c],[d*.176,-.097,.023,.021,c],[d*.108,-.149,.064,.002,shade(c,1.26)]],7);
@@ -120,7 +129,6 @@ function roots(m,p,s){
       const slam=i===9&&s.bell;
       const h=.061+.091*Math.max(0,step*Math.sin(a))+(slam?.159*prep:0);
       const land=z+(slam?.371*drive:0);
-      const rad=s.pink?.051:.089;
       if(s.pink){
         m.group(x*.878,.055,z*.882,a,()=>whorl(m,5,.117,.042,i%2?0x52952a:0x92b725,.134,.279));
         if(i%3===0)blossom(m,x*.924,.086,z*.924,.036,pink);
@@ -133,17 +141,7 @@ function roots(m,p,s){
           [Math.sin(a),.052,Math.cos(a)]);
         continue;
       }
-      m.curve([[x*.32,.379,z*.31,rad*1.37,c],[x*.526,.216,z*.521,rad,shade(c,1.189)],
-        [x*.764,h+.063,land*.782,rad*.852,c],[x,h,land,rad*.537,c],
-        [x*1.126,.023+Math.max(0,h-.061),land*1.134,.009,shade(c,1.341)]],8);
-      if(m.coarse!==2){
-        const u=.073*Math.cos(a),v=-.073*Math.sin(a);
-        m.curve([[x*.483,.267,z*.488,.017,shade(c,.721)],
-          [x*.619+u,h+.091,land*.602+v,.032,shade(c,1.123)],
-          [x*.819+u,h+.04,land*.859+v,.037,c],
-          [x*.877+u*2,h-.016,land*.967+v*2,.023,shade(c,.822)],
-          [x+u*2.614,h-.024,land+v*2.614,.004,c]],6);
-      }
+      buttress(m,s,c,a,i,x,z,land,h);
     }
   };
   if(s.bell)joint(m,p,1,-.124,.111,.361+.371*drive,.15,draw);
@@ -180,9 +178,11 @@ function bough(m,p,s,d,h){
   const draw=chip=>{
     if(s.ghost)return spectralHand(m,p,x,y,z,d,h,chip);
     const pigment=s.pink?0x539543:c;
-    m.curve([[.139*d,h-.211,0,.097,pigment],[.318*d,h-.161,.019,.078,pigment],
-      [.377*d,y+.043,z*.632,.061,pigment],[x,y,z,.059,pigment]],9);
+    m.curve([[.139*d,h-.211,0,.099,shade(pigment,.692)],[.257*d,h-.217,.045,.085,pigment],
+      [.318*d,h-.161,.019,.081,shade(pigment,1.147)],[.377*d,y+.043,z*.632,.057,pigment],
+      [x,y,z,.047,shade(pigment,.874)]],9);
     if(chip)return;
+    knuckle(m,s,pigment,d,h,x,y,z);
     if(s.hive&&!lead){rosette(m,x-.04,y+.02,z,.124,k,5,.413);return;}
     if(s.banyan){
       rosette(m,x,y+.092,z,.137,p.k,6,.421);
