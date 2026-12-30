@@ -95,6 +95,9 @@ export class Ground {
     this.surface=surface;
     this.gl=surface.gl;
     this.pages=new Map();
+    this.active=[];
+    this.sorted=[];
+    this.spares=[];
     this.mesh=new Mesh();
     this.paint=document.createElement('canvas');
     this.paint.width=this.paint.height=span;
@@ -112,6 +115,8 @@ export class Ground {
       gl.deleteTexture(p.texture);
     }
     this.pages.clear();
+    this.active.length=0;
+    this.camera=null;
   }
   patch(w,x,z) {
     const gl=this.gl;
@@ -159,19 +164,16 @@ export class Ground {
   draw() {
     for(const p of this.active)this.surface.draw(p.buffer,p.texture,p.count);
   }
-  prepare(view,wet) {
-    this.active=[];
-    this.shore=this.street=false;
-    const {renderer:r,pages}=this,w=r.game.world;
-    if (this.world!==w || this.terrain!==w.terrain || this.relief!==w.relief) {
-      this.clear();
-      this.world=w; this.terrain=w.terrain; this.relief=w.relief;
-    }
-    r.tfx ||= new TerrainFx();
-    if (r.groundTex===undefined) r.groundTex=r._loadGroundTextures();
-    const desired=r.groundTex?.ready?2:1;
-    const radius=view.radius+6, limit=r.game.lowFx?22:r.game.deviceProfile?.detected==='phone'?27:36;
-    const chunks=[];
+  select(view,w,radius,limit) {
+    const {sectors}=view;
+    // Standing in a fight rarely changes which terrain we can see. Only
+    // rebuild the ordered patch list when a projection or budget changes.
+    if(sectors?.revision&&this.camera===sectors&&this.revision===sectors.revision&&
+        this.x===view.x&&this.z===view.z&&this.radius===radius&&this.limit===limit)return false;
+    this.camera=sectors;this.revision=sectors?.revision;this.limit=limit;
+    this.x=view.x;this.z=view.z;this.radius=radius;
+    const chunks=this.sorted;
+    chunks.length=0;
     for (let z=Math.max(0,Math.floor((view.z-radius)/N)*N);z<Math.min(w.height,view.z+radius);z+=N)
       for (let x=Math.max(0,Math.floor((view.x-radius)/N)*N);x<Math.min(w.width,view.x+radius);x+=N) {
         const dx=x+N/2-view.x,dz=z+N/2-view.z;
@@ -179,24 +181,21 @@ export class Ground {
         const forward=dx*view.forward[0]+dz*view.forward[2];
         const d=Math.hypot(dx,dz);
         if (d>radius+6 || forward<-view.distance-10 || Math.abs(offset)>(view.distance+forward)*view.width/(2*view.focal)+16) continue;
-        chunks.push({x,z,d});
+        // Pad the entire patch for moving reeds and shoreline geometry.
+        if(sectors?.revision&&sectors.margin(x+N/2,z+N/2,N/2)>2)continue;
+        const row=this.spares[chunks.length]??={};
+        row.x=x;row.z=z;row.d=d;
+        chunks.push(row);
       }
     chunks.sort((a,b)=>a.d-b.d);
-    let painted=0;
-    const lean=r.game.lowFx||r.game.desktopEco||r.game.deviceProfile?.detected==='phone';
-    for (const {x,z,d} of chunks.slice(0,limit)) {
-      const key=z*w.width+x;
+    const {pages,active}=this;
+    active.length=0;
+    for(let i=0;i<Math.min(limit,chunks.length);i++){
+      const {x,z,d}=chunks[i],key=z*w.width+x;
       const p=pages.get(key)||this.patch(w,x,z);
       pages.delete(key); pages.set(key,p);
-      // Leave seven tiles between the two thresholds so orbiting
-      // or taking a few steps back won't keep uploading the same patch.
-      const far=d>(lean?18:27)+(p.quality>0&&!p.far?7:0);
-      if ((p.quality<desired || far!==p.far) && (painted<1 || (d<12 && p.quality<0))) {
-        this.bake(w,p,desired,far); painted++;
-      } else if (p.quality<0) this.bake(w,p,0);
-      this.active.push(p);
-      if(!this.shore&&p.shore)this.shore=visible(view,p,p.shore);
-      if(wet>.039&&!this.street&&p.street)this.street=visible(view,p,p.street);
+      p.distance=d;
+      active.push(p);
     }
     while (pages.size>limit) {
       const [key,stale]=pages.entries().next().value;
@@ -204,6 +203,36 @@ export class Ground {
       this.gl.deleteTexture(stale.texture);
       pages.delete(key);
     }
-    this.cover.refine(this);
+    return true;
+  }
+  prepare(view,wet,crowd=0) {
+    const {renderer:r}=this,w=r.game.world;
+    if (this.world!==w || this.terrain!==w.terrain || this.relief!==w.relief) {
+      this.clear();
+      this.world=w; this.terrain=w.terrain; this.relief=w.relief;
+    }
+    r.tfx ||= new TerrainFx();
+    if (r.groundTex===undefined) r.groundTex=r._loadGroundTextures();
+    const desired=r.groundTex?.ready?2:1;
+    const phone=r.game.deviceProfile?.detected==='phone';
+    const changed=this.select(view,w,view.radius+6,r.game.lowFx?22:phone?27:36);
+    const lean=r.game.lowFx||r.game.desktopEco||phone;
+    if(changed||this.raining!==(wet>.039)){
+      this.raining=wet>.039;
+      this.shore=this.active.some(p=>p.shore&&visible(view,p,p.shore));
+      this.street=this.raining&&this.active.some(p=>p.street&&visible(view,p,p.street));
+    }
+    // Continue painting any pending pages even if the camera is still.
+    let painted=0;
+    for(const p of this.active) {
+      const d=p.distance;
+      // Leave seven tiles between the two thresholds so orbiting
+      // or taking a few steps back won't keep uploading the same patch.
+      const far=d>(lean?18:27)+(p.quality>0&&!p.far?7:0);
+      if ((p.quality<desired || far!==p.far) && (painted<1 || (d<12 && p.quality<0))) {
+        this.bake(w,p,desired,far); painted++;
+      } else if (p.quality<0) this.bake(w,p,0);
+    }
+    if(!crowd||!painted)this.cover.refine(this,crowd);
   }
 }

@@ -160,7 +160,7 @@ export function perfText(f) {
     if (f.longest != null) lines.push(`longest frame ${ms(f.longest)} ms · ${f.hitches} at ${HITCH_MS}+ ms`);
   } else lines.push('measuring…');
   lines.push(`canvas ${f.canvasW}×${f.canvasH} · ${mpx(f.canvasW * f.canvasH)} Mpx · ${f.dpr.toFixed(2)} of ${+f.deviceDpr.toFixed(2)}x`);
-  const quality = f.performanceDepth ? 'Performance 2.5D' : `low gfx ${f.low ? 'on' : 'off'}`;
+  const quality = f.world3d ? '3D' : f.performanceDepth ? 'Performance 2.5D' : `low gfx ${f.low ? 'on' : 'off'}`;
   const step = f.profile === 'automatic' ? ` · auto step ${f.step | 0}` : '';
   lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · ${quality}${step}`);
   if (f.profile && GRAPHICS_PRESETS[f.profile]) {
@@ -169,6 +169,7 @@ export function perfText(f) {
   } else if (f.batteryFrameRate) lines.push('Battery mode · 30 fps world draw cap');
   if (typeof f.webglTerrain === 'boolean') lines.push(f.webglTerrain ? 'Terrain · WebGL' : 'Terrain · Canvas fallback');
   if (f.webglTerrain && f.batchedGroundSprites > 0) lines.push(`Ground artwork · ${f.batchedGroundSprites} tiles batched`);
+  if (f.world3d) lines.push(`3D · ${f.world3d.pages} terrain sections · ${f.world3d.crowd} crowd load`);
   if (f.ground) lines.push(...groundLines(f.ground));
   lines.push(`mobs ${f.drawn} drawn · ${f.alive} alive near`);
   lines.push(`bag ${f.bagUsed}/${f.bagSize} · chat ${f.chat.toFixed(1)} lines/s`);
@@ -183,7 +184,7 @@ export class PerfHud {
    *  ground copy and upload it times while it is on. Without a page (the
    *  tests) it keeps its words in `text` alone. */
   constructor(game, canvas, scale = () => 1, usesWebGLTerrain = () => undefined, groundSpriteCount = () => 0,
-    island = () => null, depth = () => null) {
+    island = () => null, depth = () => null, world3d = () => null) {
     this.game = game;
     this.canvas = canvas;
     this.scale = scale;
@@ -191,6 +192,7 @@ export class PerfHud {
     this.groundSpriteCount = groundSpriteCount;
     this.island = island;
     this.depth = depth;
+    this.world3d = world3d;
     const ground = island();
     if (ground) { ground.timing = true; ground.copyMs = ground.uploadMs = 0; }
     // The last CAP frames, a ring: when each was, its gap, and its timings.
@@ -299,12 +301,14 @@ export class PerfHud {
         copy += this.copy[i]; upload += this.upload[i];
         copyMax = Math.max(copyMax, this.copy[i]);
       }
-      const ground = this._ground(count ? { copy: copy / count, copyMax, upload: upload / count } : null);
+      const scene = this.world3d();
+      const ground = scene ? null : this._ground(count ? { copy: copy / count, copyMax, upload: upload / count } : null);
       this.text = count ? [
         Math.round(1000 * count / interval) + ' FPS · peak ' + ms(peak) + ' ms',
         'Draw ' + ms(draw / count) + ' · update ' + ms(update / count) + ' ms',
         'Input ' + (input == null ? '—' : ms(input)) + ' · save ' + (save == null ? '—' : ms(save)) + ' ms',
-        ...(ground ? groundLines(ground, true) : []),
+        ...(scene ? ['3D · ' + scene.actors + ' actors · ' + scene.pages + ' sections', 'Crowd load · ' + scene.crowd]
+          : ground ? groundLines(ground, true) : []),
       ].join('\n') : 'Measuring…';
     } else {
       this.text = perfText(this.figures(t));
@@ -326,20 +330,21 @@ export class PerfHud {
     }
     const game = this.game, cam = game.camera, c = this.canvas;
     // The renderer has just asked for the same nearby list this frame, so this only reads it.
+    const world3d = this.world3d();
     const counts = creatureCounts(game.nearbyNpcs?.() || [], cam);
     const bag = bagCounts(game.inventory);
     return {
       ...(frameFigures(g.subarray(0, n), u.subarray(0, n), r.subarray(0, n), w.subarray(0, n)) || { frames: 0 }),
       canvasW: c?.width || 0, canvasH: c?.height || 0, dpr: cam?.dpr || 1,
       deviceDpr: typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, autoScale: this.scale(),
-      webglTerrain: this.usesWebGLTerrain(),
-      batchedGroundSprites: this.groundSpriteCount(),
+      world3d, webglTerrain: world3d ? true : this.usesWebGLTerrain(),
+      batchedGroundSprites: world3d ? 0 : this.groundSpriteCount(),
       profile: game.graphicsProfile, step: game.autoRenderStep | 0, targetHz: game.worldFrameTarget,
       trim: !!game.fxTrim, low: !!game.lowFx, performanceDepth: !!game.performanceDepth, batteryFrameRate: !!game.batteryFrameRate,
-      drawn: counts.drawn, alive: counts.alive,
+      drawn: world3d?.actors ?? counts.drawn, alive: counts.alive,
       bagUsed: bag.used, bagSize: bag.size, chat: perSecond(this.chatHist),
       menus: menuFigures(this.menuSamples),
-      ground: this._ground(groundTimes(cp.subarray(0, n), up.subarray(0, n))),
+      ground: world3d ? null : this._ground(groundTimes(cp.subarray(0, n), up.subarray(0, n))),
     };
   }
 

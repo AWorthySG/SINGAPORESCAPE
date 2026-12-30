@@ -137,6 +137,7 @@ export function effectLayer(scene) {
   playerAuras(scene);
   bossSignals(scene);
   let cost=0;
+  const limit=Math.min(game.lowFx?30:84,scene.crowd>1?20:scene.crowd?42:84);
   for (const e of game.effects) {
     if (e.life<=0||e._showAt>now||!e.maxLife||e.type==='hitsplat') continue;
     const t=fxProgress(e);
@@ -145,8 +146,9 @@ export function effectLayer(scene) {
       continue;
     }
     // Never starve a late release or its contact behind particle clutter.
-    const primary=e.type==='classAttack'||e.type==='roundImpact'||e.type==='awakening'||e.type==='classfx';
-    if(!primary&&cost++>=(game.lowFx?30:84))continue;
+    const primary=e.type==='classAttack'||e.type==='roundImpact'||e.type==='awakening'||e.type==='classfx'||
+      e.type==='lootfly'||e.entity===game.player||e.entity&&e.entity===game.player.target;
+    if(!primary&&cost>=limit)continue;
     const anchor=e.type==='roundImpact'||e.stage==='hit'?e.shot?.target||e.anchor:null;
     const mark=anchor?.alive&&scene.locations.get(anchor);
     const ent=mark||e.entity&&position(e.entity);
@@ -155,6 +157,7 @@ export function effectLayer(scene) {
       ent?{...ent,y:elevation(game.world,ent.x,ent.z)}:
       ground(scene,e.x,e.y,e.type==='classAttack'?9:e.type==='slash'?6:0);
     if (!Number.isFinite(pt.x+pt.z+pt.y)||!view.inFrame(view.project(pt.x,pt.z),6)) continue;
+    if(!primary)cost++;
     const colour=pigment(e.color||e.colour,0xff7c32);
     const f=Math.sin(Math.PI*t);
     switch (e.type) {
@@ -217,7 +220,9 @@ export function effectLayer(scene) {
     }
   }
   if (scene.calm||game.lowFx) return;
-  for (const part of game.particles.slice(-108)) {
+  const particles=game.particles, flecks=scene.crowd>1?26:scene.crowd?52:108;
+  for(let i=Math.max(0,particles.length-flecks);i<particles.length;i++){
+    const part=particles[i];
     if(part._showAt>now||part.life<=0)continue;
     const {x,y,z}=ground(scene,part.x,part.y,8);
     if (!Number.isFinite(x+z)||!view.inFrame(view.project(x,z))) continue;

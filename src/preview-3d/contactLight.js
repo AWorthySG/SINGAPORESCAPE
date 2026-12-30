@@ -200,7 +200,7 @@ class Contacts {
 const studioPass=new WeakMap(),worldPass=new WeakMap();
 export function contactLight(gl,cam,stream,end,scene=null,target=scene?.canvas) {
   const {game}=scene||{};
-  if(scene&&(game.lowFx||game.desktopEco||game.fxTrim||
+  if(scene&&(scene.crowd||game.lowFx||game.desktopEco||game.fxTrim||
     !game.photoMode&&(scene.small||game.autoRenderStep>=1||cam.distance>18)))return;
   // Don't render a dense district a second time for a few fading creases.
   // Count repeated instances as well as the unique buffers. Fade gently

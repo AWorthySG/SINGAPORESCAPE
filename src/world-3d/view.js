@@ -1,4 +1,5 @@
 import { followRoute, lookAt } from './follow.js';
+import { CameraSectors } from './sectors.js';
 import { Sightline } from './sightline.js';
 import { introCurve } from '../game/cinematics.js';
 import { motionOK, shakeAllowed } from '../render/juice.js';
@@ -21,6 +22,7 @@ export class IslandView extends Camera {
     super();
     this.game=game;
     this.changed=changed;
+    this.sectors=new CameraSectors();
     this.sight=new Sightline();
     this.clearSight=true;
     this.hits=[];
@@ -164,6 +166,7 @@ export class IslandView extends Camera {
       const a=Math.sin(g.playMs*.11)*amp,b=Math.cos(g.playMs*.137)*amp;
       for(let i=0;i<3;i++)this.eye[i]+=this.right[i]*a+this.up[i]*b;
     }
+    this.sectors.update(this);
     this.interactions.length=this.tickets.length=this.hits.length=this.visitors.length=this.signs.length=0;
     this.actorPoints.clear();
     // Include newly visible streets when widening the lens, without

@@ -63,6 +63,7 @@ export function groundLoot(scene) {
     if (age<0) continue;
     const arc=dropArc(scene.calm?1e6:age,scene.lootArc??={});
     const x=g.x+.5+(g.ox||0)*arc.k/TILE,z=g.y+.62+(g.oy||0)*arc.k/TILE;
+    if(view.sectors?.outside(x,z,1.3))continue;
     const floor=elevation(world,x,z);
     const pt=view.onScreen(x,floor,z);
     if (!view.inFrame(pt,1.3)) continue;

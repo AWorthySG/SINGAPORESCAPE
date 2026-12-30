@@ -3,6 +3,7 @@ import {rockHeight} from './field/minerals/index.js';
 import {harvest,gatheringLabel} from './regrowth.js';
 import { lampAt } from './lanterns.js';
 import { TILE } from '../config.js';
+import { ObjectWindow } from '../render/objectWindow.js';
 import { visibleDistrictScenery } from '../render/districtscenery.js';
 import { groundLoot } from './treasure.js';
 import { objectLabelAlpha } from '../render/worldlabels.js';
@@ -25,13 +26,13 @@ import { worldCollapse } from './ports/fall.js';
 import { siegeDetails, shudder } from './ports/siege.js';
 import { place, fallen } from './places.js';
 
-function flames(m,x,y,z,w,t) {
-  for (let j=0;j<7;j++) {
+function flames(m,x,y,z,w,t,far) {
+  for (let j=0;j<(far?3:7);j++) {
     const p=t*3+j*2.35, height=.3+.16*Math.sin(p);
     const a=x+Math.cos(2.45*j)*w*.33,b=z+Math.sin(2.45*j)*w*.16;
     m.frustum(a,y+height,b,.17,.014,height*2,0xf0582e,6);
     m.frustum(a+.021,y+.18,b+.076,.115,.02,.39,0xffbd2c,6);
-    m.ellipsoid(a+.07*Math.sin(p),y+height*1.8+.14,b,.032,.064,.032,0xffe278,5,3);
+    if(!far)m.ellipsoid(a+.07*Math.sin(p),y+height*1.8+.14,b,.032,.064,.032,0xffe278,5,3);
   }
 }
 
@@ -46,9 +47,11 @@ function drawObject(scene,o,decor) {
   const {game,view,art,instances,shadows,mesh,now,clock,overlay}=scene;
   const def=o.def||{}, type=def.type, id=o.objId, [fw,fd]=def.footprint||[1,1];
   const x=o.x+fw*.5,z=o.y+1-fd*.5;
+  const pad=Math.max(4,fw+1);
+  if(view.sectors?.outside(x,z,pad))return;
   const y=elevation(game.world,x,z);
-  const base=view.onScreen(x,y,z);
-  if (!view.inFrame(base,Math.max(4,fw+1))) return;
+  const base=view.onScreen(x,y,z,scene.objectPoint??={});
+  if (!view.inFrame(base,pad)) return;
   const d=Math.hypot(view.x-x,view.z-z);
   const hover=game.hover?.obj===o, building=o.siege?.target;
   const target=building&&(game.player.target===building||game.worldSelection?.ref===building);
@@ -129,7 +132,7 @@ function drawObject(scene,o,decor) {
     const size=scale*ratio,cx=x+shudder(o,now,scene.calm);
     putSite(instances,lod,close,'place/'+cache,bake,cx,y,z,0,size,0,cut);
     if(motion)animate(motion,cx,size,scene.calm?0:clock);
-    if (o.siege?.burning)flames(scene.covering(cut,mesh),cx,y+h*.613,z,w,scene.calm?0:clock);
+    if (o.siege?.burning)flames(scene.covering(cut,mesh),cx,y+h*.613,z,w,scene.calm?0:clock,scene.crowd&&!hot&&d>5);
     if(!o.offshore)shadows.at(x,z,w*.65,fd*.65);
     if(o.scene==='rift-fixture'||o.scene==='pagoda-gathering')overlay.light(view.project(x,z,h*.717),1.218);
     if (id==='lamp'||id==='heritage_lamp'||id==='bollard_light'||id?.includes('lantern')||id==='home_altar'||type==='gate'||type==='gate_shrine'||type==='furnace'||type==='kiln') overlay.light(view.project(x,z,h*.63),.81);
@@ -164,7 +167,7 @@ function drawObject(scene,o,decor) {
       box=art.stand(pic,x+sway,y+floor,z,w,h,{cut,slope:raised?.72:.81,tint:o.depleted?0xa6a3aa:0xffffff});
       if (!box) return;
       if (raised) h+=floor;
-      if (o.siege?.burning) flames(scene.covering(cut,mesh),x,y+h*.62,z,w,scene.calm?0:clock);
+      if (o.siege?.burning) flames(scene.covering(cut,mesh),x,y+h*.62,z,w,scene.calm?0:clock,scene.crowd&&!hot&&d>5);
       if (type!=='dive'&&!o.waterRoots) shadows.at(x,z,w*.543,raised?fd*.523:w*.207,decor?.21:.321);
       if (type==='fire'||type==='range'||id==='lantern_post') overlay.light(view.project(x,z,h*.5),1.13);
     }
@@ -216,7 +219,8 @@ export function scenery(scene) {
   const {game,bounds}=scene;
   const {world}=game, [l,t,r,b]=bounds;
   const props=visibleDistrictScenery(world,l,t,r,b,scene.decor,game.npcs,game.quests);
-  for (const obj of world.objectsIn(l-4,t-1,r+1,b+4,scene.objects)) drawObject(scene,obj,false);
+  scene.streets??=new ObjectWindow();
+  for (const obj of scene.streets.objectsIn(world,l-4,t-1,r+1,b+4,scene.objects)) drawObject(scene,obj,false);
   for (const prop of props) drawObject(scene,prop,true);
   displays(scene);
   services(scene);

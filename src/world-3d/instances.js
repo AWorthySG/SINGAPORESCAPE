@@ -101,36 +101,52 @@ export class Instances {
   }
   begin(scene) {
     this.list.length=0; this.frame++;
+    this.scene=scene;
     this.view=scene.view;
     this.compact=scene.small||scene.game.lowFx||scene.game.desktopEco;
     this.qty=0;
     this.vertexCount=0;
-    this.bakeSteps=true;
+    this.pendingStride=null;
+    this.newFoes=this.built=0;
   }
   put(key,draw,x,y,z,yaw=0,scale=1,lean=0,cut=0,phase=0,sample=null,reduced=false,close=false) {
-    const {gl,items,bake,view}=this;
+    const {gl,items,view,scene}=this;
     const dx=view.x-x,dz=view.z-z;
-    const far=reduced||dx*dx+dz*dz>(this.compact?88:180);
+    const npc=typeof key==='string'&&key.startsWith('npc/');
+    let far=reduced||dx*dx+dz*dz>(this.compact?88:180);
+    // Give a newly arrived wave its own lighter silhouettes immediately.
+    // Promote the nearest first, without rebaking existing models when
+    // pressure changes. Selected actors are posed outside this cache.
+    if(npc&&!far&&!scene.game.photoMode&&scene.game.graphicsProfile!=='ultra'&&!items.has(key)&&
+        this.newFoes>=(scene.crowd>1?1:scene.crowd||this.compact?2:4))far=true;
     // Give the object under inspection its studio silhouette, without
     // rebuilding the entire district or changing the poses of the crowd.
     const full=close&&!far&&!sample;
-    let id=far?'far/'+key:full?'close/'+key:key;
-    // Limit the cost of turning towards an entire new crowd. Learn one
-    // stride per frame. Reuse the neutral model until a slot is free.
-    if(sample){
-      const walk='walk/'+id;
-      if(this.bakeSteps||items.has(walk))id=walk;
-      else sample=null;
-    }
+    const id=far?'far/'+key:full?'close/'+key:key;
     let model=items.get(id);
+    const coarse=far?2:full?0:1;
     if(!model) {
+      // Keep one matching rest mesh for the next quarter step. All other
+      // uploads can continue to share the ordinary scratch mesh.
+      const learn=sample&&!this.learning&&!this.pendingStride;
+      const bake=learn?this.steps.rest:this.bake;
       bake.reset();
-      bake.coarse=far?2:full?0:1;
+      bake.coarse=coarse;
       draw(bake);
       if(!bake.count)return false;
-      if(sample)this.bakeSteps=false;
-      model=this.packer.upload(gl,bake,sample&&this.steps.capture(bake,sample));
+      if(npc&&!far)this.newFoes++;
+      this.built++;
+      model=this.packer.upload(gl,bake);
       this.bytes+=model.bytes;
+      if(learn){
+        if(this.steps.begin())this.learning=model;
+        else model.learned=true;
+      }
+    }
+    if(sample&&!model.learned&&(!this.pendingStride||model===this.learning)){
+      // Use the live actor only within this frame. Never hold an actor, a
+      // world or its mutable wind-up state in a deferred animation job.
+      this.pendingStride={model,draw,sample,coarse};
     }
     if(model.frame!==this.frame){
       items.delete(id);items.set(id,model);
@@ -138,12 +154,48 @@ export class Instances {
       model.at.length=0;
       this.list.push(model);
     }
-    model.at.push(x,y,z,model.steps?2+phase:1,Math.cos(yaw)*scale,Math.sin(yaw)*scale,lean,1+cut);
+    model.at.push(x,y,z,model.steps&&sample?2+phase:1,Math.cos(yaw)*scale,Math.sin(yaw)*scale,lean,1+cut);
     this.qty++;
     this.vertexCount+=model.count;
     return true;
   }
+  release(model) {
+    const {gl}=this;
+    gl.deleteBuffer(model.buffer);
+    if(model.faces)gl.deleteBuffer(model.faces);
+    if(model.steps)gl.deleteBuffer(model.steps);
+    this.bytes-=model.bytes;
+    if(this.learning===model)this.learning=null;
+  }
+  stride() {
+    const job=this.pendingStride;
+    this.pendingStride=null;
+    if(!job||this.built>(this.scene.crowd?1:3))return;
+    const {model,draw,sample,coarse}=job,{steps}=this;
+    if(this.learning!==model) {
+      const {rest}=steps;
+      rest.reset();rest.coarse=coarse;
+      draw(rest);
+      this.learning=null;
+      if(rest.count===model.count&&steps.begin())this.learning=model;
+      else model.learned=true;
+      return;
+    }
+    const complete=steps.advance(sample);
+    if(complete===null)return;
+    this.learning=null;
+    model.learned=true;
+    if(!complete)return;
+    // Packed vertices that coincide at rest can move independently. Pack
+    // again once, welding only vertices with identical motion. Keep the
+    // queued transforms and share this buffer with resting actors too.
+    const next=this.packer.upload(this.gl,steps.rest,steps);
+    this.release(model);
+    Object.assign(model,next,{frame:model.frame,at:model.at});
+    this.bytes+=model.bytes;
+  }
   prepare() {
+    this.stride();
     const {gl,items,frame,compact}=this;
     // Only discard entries which were not used in this frame. Include
     // modest headroom on either side of a detail transition.
@@ -151,10 +203,7 @@ export class Instances {
     while(this.bytes>budget||items.size>(compact?156:256)){
       const [key,old]=items.entries().next().value;
       if(old.frame===frame)break;
-      gl.deleteBuffer(old.buffer);
-      if(old.faces)gl.deleteBuffer(old.faces);
-      if(old.steps)gl.deleteBuffer(old.steps);
-      this.bytes-=old.bytes;
+      this.release(old);
       items.delete(key);
     }
     if(!this.ext)return;

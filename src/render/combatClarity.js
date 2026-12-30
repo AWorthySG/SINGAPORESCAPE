@@ -15,9 +15,9 @@ function sparkColour(css) {
 
 export function combatPressure(game, crowded) {
   if (game.photoMode || !(game.player.target || game.hazards?.length || game.player.hurt > 0 ||
-      game.player.action?.type === 'attack')) return false;
-  return crowded || game.hazards?.length >= 3 || game.effects.length >= 12 ||
-    game.particles.length >= 40 || game.cfx.live > 42 || game.heatLevel >= 2 || game.autoRenderStep >= 2;
+      game.player.action?.type === 'attack' || game.player.action?.type === 'siege' || game.townRaid?.pillage && crowded)) return false;
+  return crowded || game.hazards?.length >= 3 || game.effects?.length >= 12 ||
+    game.particles?.length >= 40 || game.cfx?.live > 42 || game.heatLevel >= 2 || game.autoRenderStep >= 2;
 }
 
 export class CombatClarity {
@@ -27,6 +27,8 @@ export class CombatClarity {
     this.bounds = {};
     this.rows = [];
     this.copies = [];
+    this.last = new Map();
+    this.previous = [[], []];
     this.small = [];
     this.priority = [];
     this.hero = [];
@@ -80,23 +82,29 @@ export class CombatClarity {
   // Group compatible, contemporaneous hits on the same side of the same
   // target. Distinct damage sources, warnings, and hits taken stay separate.
   labels(game, now) {
-    const { rows, copies, small, priority, hero } = this;
+    const { rows, copies, small, priority, hero, last, previous } = this;
     rows.length = small.length = priority.length = hero.length = 0;
     let count = 0;
     for (const e of game.effects) {
-      if (e.type !== 'hitsplat' || e._showAt > now) continue;
+      if (e.type !== 'hitsplat' || e._showAt > now || e.life <= 0) continue;
       if (e.entity === game.player) { hero.push(e); continue; }
       const list = e.entity === game.player.target || e.entity === game.worldSelection?.ref || e.entity?.def?.boss ? priority : small;
       if (e.text || e.below || e.gatherNotice || e.weak || e.secondary || !(e.dmg > 0)) { list.push(e); continue; }
+      // A large area attack has many targets. Visit only this enemy's
+      // compatible candidates, newest first, keeping the same paint order.
+      const links = previous[list === small ? 0 : 1];
+      const head = last.get(e.entity) ?? -1;
       let index = -1;
-      for (let i = list.length - 1; i >= 0; i--) {
+      for (let i = head; i >= 0; i = links[i]) {
         const p = list[i];
-        if (p.entity === e.entity && !p.text && !p.below && !p.gatherNotice && !p.weak && !p.secondary && p.dmg > 0 &&
-            p.instant === e.instant && p.aoe === e.aoe && p.crit === e.crit && p.critX === e.critX && p.tint === e.tint &&
+        if (p.instant === e.instant && p.aoe === e.aoe && p.crit === e.crit && p.critX === e.critX && p.tint === e.tint &&
             Math.sign(p.fan) === Math.sign(e.fan) && Math.abs(p.life - e.life) < 145) { index = i; break; }
       }
-      if (index === -1) list.push(e);
-      else {
+      if (index === -1) {
+        links[list.length] = head;
+        last.set(e.entity, list.length);
+        list.push(e);
+      } else {
         const p = list[index];
         const copy = Object.assign(copies[count++] ||= {}, e);
         copy.dmg += p.dmg;
@@ -109,6 +117,7 @@ export class CombatClarity {
         list[index] = copy;
       }
     }
+    last.clear();
     // No pooled scratch copy keeps a monster alive across area changes.
     for (let i = count; i < copies.length; i++) copies[i].entity = null;
     rows.push(...small, ...priority, ...hero);
@@ -116,6 +125,7 @@ export class CombatClarity {
   }
 
   clear() {
+    this.last.clear();
     this.picks.length = this.rows.length = this.small.length = this.priority.length = this.hero.length = 0;
     for (const copy of this.copies) copy.entity = null;
   }

@@ -154,15 +154,31 @@ export class NpcIndex {
       setMembership(this.liveAdds, npc, npc.temporary && npc.alive && !npc.ally);
   }
 
-  /** The buckets touching a box, and allies anywhere, in roster order.
-   *  A caller checks live coordinates to get an exact distance or tile. */
-  around(x, y, radius, remember = true) {
+  /** Placement needs a yes/no answer about the current tile, never the
+   *  first NPC in roster order. Stop on the first match, including untracked
+   *  stand-ins. Repeated references cannot change an occupancy answer. */
+  livingAt(x, y, accept) {
+    const bucket = this.cells.get(cell(Math.floor(x / CELL), Math.floor(y / CELL)));
+    if (bucket) for (const { npc } of bucket) {
+      if (npc.x === x && npc.y === y && npc.alive && (!accept || accept(npc))) return true;
+    }
+    for (const { npc } of this.foreign) {
+      if (npc.x === x && npc.y === y && npc.alive && (!accept || accept(npc))) return true;
+    }
+    return false;
+  }
+
+  /** Simulation windows keep whole cells and any distant allies. For a
+   *  single query, filter before sorting so looking for a free doorway
+   *  doesn't sort the entire street for every square tried. */
+  around(x, y, radius, remember = true, exact = false) {
     const x0 = Math.floor((x - radius) / CELL), x1 = Math.floor((x + radius) / CELL);
     const y0 = Math.floor((y - radius) / CELL), y1 = Math.floor((y + radius) / CELL);
     const box = { x0, y0, x1, y1 };
     if (remember) this.candidateBox = box;
-    if (this.duplicates) return this.raw.filter((npc) => npc && (npc.ally
-      || cellInBox(Math.floor(npc.x / CELL), Math.floor(npc.y / CELL), box)));
+    const inside = n => Math.abs(n.x - x) <= radius && Math.abs(n.y - y) <= radius;
+    if (this.duplicates) return this.raw.filter(npc => npc && (exact ? inside(npc) :
+      npc.ally || cellInBox(Math.floor(npc.x / CELL), Math.floor(npc.y / CELL), box)));
     // Stand-in records without observable fields are checked live. They are
     // uncommon and do not require reading the indexed roster again.
     // The roster positions are collected and sorted as plain numbers (a typed
@@ -177,17 +193,19 @@ export class NpcIndex {
       orders = this._orders = more;
     };
     room(this.foreign.length + this.allies.size);
-    for (const record of this.foreign) orders[n++] = record.order;
-    for (const record of this.allies) orders[n++] = record.order;
+    for (const record of this.foreign) if (!exact || inside(record.npc)) orders[n++] = record.order;
+    if (!exact) for (const record of this.allies) orders[n++] = record.order;
     if (Number.isFinite(x) && Number.isFinite(y)) {
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
         const bucket = this.cells.get(cell(cx, cy));
         if (!bucket) continue;
         room(n + bucket.size);
-        for (const record of bucket) if (!record.npc.ally) orders[n++] = record.order;
+        for (const record of bucket) {
+          if (exact ? inside(record.npc) : !record.npc.ally) orders[n++] = record.order;
+        }
       }
     }
-    orders.subarray(0, n).sort();
+    if (n > 1) orders.subarray(0, n).sort();
     // remove() compacts the roster after a summon or wave monster dies.
     // The surviving records' positions point straight into that live array.
     const found = new Array(n), roster = this.raw;
@@ -279,14 +297,17 @@ export class NpcIndex {
     const box = this.actionBox;
     if (box && Math.abs(x - box.x) + reach <= box.radius && Math.abs(y - box.y) + reach <= box.radius) return box.list;
     const radius = Math.max(10, reach) + 2;
-    const list = this.around(x, y, radius, false)
-      .filter(n => Math.abs(n.x - x) <= radius && Math.abs(n.y - y) <= radius);
+    const list = this.around(x, y, radius, false, true);
     if (!this.duplicates && !this.foreign.length) this.actionBox = { x, y, radius, list };
     return list;
   }
 
-  attackerCount(player, permanentOnly = false) {
-    const attacking = (npc) => npc?.alive && npc.target === player && (!permanentOnly || !npc.temporary);
+  attackerCount(player, permanentOnly = false, radius = null) {
+    // The global aggression cap includes faraway attackers. Splash room
+    // and the combat HUD only count the ones in the player's near square.
+    const x = radius == null ? 0 : Math.round(player.x), y = radius == null ? 0 : Math.round(player.y);
+    const attacking = npc => npc?.alive && npc.target === player && (!permanentOnly || !npc.temporary)
+      && (radius == null || (Math.abs(npc.x - x) <= radius && Math.abs(npc.y - y) <= radius));
     let count = 0;
     if (this.duplicates) { for (const npc of this.raw) if (attacking(npc)) count++; }
     else {

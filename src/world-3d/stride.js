@@ -6,33 +6,41 @@ import { Mesh } from '../preview-3d/mesh.js';
 export class Steps {
   constructor(){
     this.pose=new Mesh();
+    this.rest=new Mesh();
   }
-  capture(rest,paint) {
-    const n=rest.count,base=rest.data,pose=this.pose;
-    if(n>38000)return;
+  begin() {
+    const n=this.rest.count;
+    this.frame=this.range=0;
+    if(!n||n>38000)return false;
     if(!this.bytes||this.bytes.length<12*n){
       this.bytes=new Int8Array(n*12);
       this.words=new Uint32Array(this.bytes.buffer);
     }
-    const offsets=this.bytes;
-    let range=0;
-    for(let f=0;f<4;f++){
-      pose.reset();pose.coarse=rest.coarse;
-      paint(pose,f*Math.PI*.5);
-      // A dropped prop or a disappearing face changes the topology.
-      // Keep the unmixed pose whenever a correspondence is uncertain.
-      if(pose.count!==n)return;
-      const frame=pose.data;
-      for(let k=0,j=f;k<n*9;k+=9,j+=12){
-        const x=frame[k]-base[k],y=frame[k+1]-base[k+1],z=frame[k+2]-base[k+2];
-        range=Math.max(range,Math.abs(x),Math.abs(y),Math.abs(z));
-        if(range>.5||frame[k+6]!==base[k+6]||frame[k+7]!==base[k+7]||frame[k+8]!==base[k+8])return;
-        offsets[j]=Math.round(x*254);
-        offsets[j+4]=Math.round(y*254);
-        offsets[j+8]=Math.round(z*254);
-      }
+    return true;
+  }
+  // Never generate a full four-pose cycle in one frame. The calling actor
+  // can change between frames, but the exact model and pose key must match.
+  // null means the next sample is due on a later frame.
+  advance(paint) {
+    const {rest,pose,bytes:offsets}=this;
+    const n=rest.count,base=rest.data,f=this.frame++;
+    pose.reset();pose.coarse=rest.coarse;
+    paint(pose,f*Math.PI*.5);
+    // A dropped prop or a disappearing face changes the topology.
+    // Keep the unmixed pose whenever a correspondence is uncertain.
+    if(pose.count!==n)return false;
+    const frame=pose.data;
+    let range=this.range;
+    for(let k=0,j=f;k<n*9;k+=9,j+=12){
+      const x=frame[k]-base[k],y=frame[k+1]-base[k+1],z=frame[k+2]-base[k+2];
+      range=Math.max(range,Math.abs(x),Math.abs(y),Math.abs(z));
+      if(range>.5||frame[k+6]!==base[k+6]||frame[k+7]!==base[k+7]||frame[k+8]!==base[k+8])return false;
+      offsets[j]=Math.round(x*254);
+      offsets[j+4]=Math.round(y*254);
+      offsets[j+8]=Math.round(z*254);
     }
-    if(range>.009)return this;
+    this.range=range;
+    return this.frame<4?null:range>.009;
   }
   // The geometry packer scans vertices from front to back so these
   // offsets can be compacted into the same scratch array as they arrive.

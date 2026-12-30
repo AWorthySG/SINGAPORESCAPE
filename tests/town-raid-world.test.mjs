@@ -579,6 +579,23 @@ test('a local alarm brings a guard, protection breaks on stun and restitution st
   assert.equal(settlementMemory(g, place).heat, 0);
 });
 
+test('withdrawal retires the street in one pass and leaves unrelated hazards and residents intact', () => {
+  const g = traveller('Indonesia');
+  assert.ok(startTownRaid(g, TOWN_RAIDS[3], 0, true));
+  const { residents, watch, targets, locals } = g.townRaid;
+  const saved = [...locals];
+  const other = { npc: {} };
+  g.hazards.push(other, { npc: watch[0] }, { npc: residents[0] }, { npc: targets[0] });
+  const index = g._npcIndex, remove = index.remove.bind(index);
+  let passes = 0;
+  index.remove = gone => { passes++; remove(gone); };
+  stopTownRaid(g);
+  assert.equal(passes, 1);
+  assert.deepEqual(g.hazards, [other]);
+  assert.ok(saved.every(n => g.hasNpc(n)));
+  assert.ok(!g.npcs.some(n => n.townRaid));
+});
+
 test('watchtower loss delays the pending wave and withdrawal cancels all arrivals', () => {
   const g = traveller('Indonesia'), place = TOWN_RAIDS[3];
   g.ui = null;

@@ -39,7 +39,7 @@ export function impacts(scene) {
   ui.length=0;
   if(game.photoMode)return;
   let count=0;
-  const limit=game.lowFx?20:game.fxTrim||scene.small?52:114;
+  const limit=game.lowFx?20:scene.crowd>1?30:scene.crowd||game.fxTrim||scene.small?52:114;
   for(let i=0;i<pool.live;i++){
     const s=pool.slots[i],kind=s.k;
     if(s.delay>0||s.fresh||s.life<=0)continue;

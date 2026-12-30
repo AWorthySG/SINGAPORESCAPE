@@ -140,7 +140,8 @@ function boardwalk(scene) {
   const [x0,z0,x1,z1]=scene.bounds;
   if(b.x0>x1||b.x1<x0||b.y0>z1||b.y1<z0)return;
   for(const {x,y} of b.tiles) {
-    if(!scene.view.inFrame(scene.view.project(x+.5,y+.5),1.37))continue;
+    if(scene.view.sectors?.outside(x+.5,y+.5,1.37)||
+        !scene.view.inFrame(scene.view.project(x+.5,y+.5),1.37))continue;
     const height=elevation(w,x+.5,y+.5);
     for(const d of sides) {
       if(!w.boardwalkAt(x,y+d))scene.instances.put('buloh/span',rail,x+.5,height,y+.5+d*.473);
@@ -241,7 +242,7 @@ function leaves(scene,t) {
 export function neighbours(scene) {
   const {game,renderer:r,dt,now,view,light,clock,calm}=scene;
   boardwalk(scene);
-  const low=game.lowFx||game.fxTrim||game.desktopEco||game.heatLevel>=2;
+  const low=game.lowFx||game.fxTrim||game.desktopEco||game.heatLevel>=2||scene.crowd>1;
   // Match the local camera footprint rather than the long view frustum.
   // An orbit alone must never dismiss a bird a step from the player.
   const span=Math.max(11,Math.min(37,view.distance*1.237));

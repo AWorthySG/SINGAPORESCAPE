@@ -135,6 +135,19 @@ export class WorldScene {
     painter.begin(view,tint);
     painter.instance(view,0,mesh.count,border,0,0,0,0,1,cut);
   }
+  // Read on demand by the performance overlays, never in the draw loop.
+  performanceView() {
+    const {ground,instances,visibleActors,canvas}=this;
+    return {
+      actors:visibleActors?.length||0,
+      pages:ground.active.length,
+      cached:ground.pages.size,
+      instances:instances.qty,
+      models:instances.list.length,
+      crowd:['Normal','Busy','Heavy'][this.crowd||0],
+      width:canvas.width,height:canvas.height,
+    };
+  }
   draw(ctx,now,dt,frame) {
     const {gl,view,renderer:r,game,art,overlay,surface,mesh,figures,marks,shadows}=this;
     if (gl.isContextLost()) throw Error('Lost the 3D graphics context');
@@ -182,7 +195,7 @@ export class WorldScene {
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
       gl.bufferData(gl.ARRAY_BUFFER,figures.litBuffer,gl.STREAM_DRAW);
     }
-    this.ground.prepare(view,this.light.wet);
+    this.ground.prepare(view,this.light.wet,this.crowd);
     groundCover(this);
     this.instances.prepare();
     this.sun.cast(this);

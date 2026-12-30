@@ -2,6 +2,7 @@ import { safeArea, fit, pointer, wrapped, numberAt } from './plates.js';
 import { impactLabels } from './impact.js';
 import { drawBreathBar } from '../render/diveart.js';
 import { damageNumber } from '../core/utils.js';
+import { CombatClarity } from '../render/combatClarity.js';
 import { splatMotion } from '../render/juice.js';
 import { clamp } from '../preview-3d/camera.js';
 import { position } from './characters.js';
@@ -29,10 +30,19 @@ function fallsIn(pt,view) {
 }
 export class Overlay {
   constructor() {
+    this.clarity=new CombatClarity();
+    this.names=new Map();
+    this.amounts=new Map();
     this.orders=[]; this.labels=[]; this.taken=[]; this.illumination=[]; this.parts=[];
   }
   begin(scene) {
     this.scene=scene;
+    // Drop measurements made with a fallback font once Nunito arrives.
+    const fonts=globalThis.document?.fonts;
+    if(this.fontReady!==fonts?.ready||this.fontStatus!==fonts?.status||this.labelWidth!==scene.view.width){
+      this.names.clear();this.amounts.clear();
+      this.fontReady=fonts?.ready;this.fontStatus=fonts?.status;this.labelWidth=scene.view.width;
+    }
     this.orders.length=this.labels.length=this.illumination.length=this.taken.length=this.parts.length=0;
     this.size=(scene.view.width<590?14:scene.view.height>875?17:15)
       +(scene.game.ui?.panelSize?.bigText?2:0);
@@ -61,20 +71,31 @@ export class Overlay {
     if (!fallsIn(at,this.scene.view)||!text&&ratio==null) return;
     this.labels.push({at,text,priority,style,ratio,sign,badges,action,self});
   }
+  measure(g,text,size,available) {
+    const key=size+'/'+available+'/'+text;
+    let entry=this.names.get(key);
+    if(entry)return entry;
+    g.font=font(size);
+    const width=g.measureText(text).width;
+    const rows=wrapped(g,text,width,available);
+    const measured=rows.length>1?Math.max(...rows.map(t=>g.measureText(t).width)):width;
+    entry={rows,measured};
+    if(this.names.size>=384)this.names.clear();
+    this.names.set(key,entry);
+    return entry;
+  }
   place(g,row) {
     const {at,text,priority,style,ratio,sign,badges}=row, {view}=this.scene;
     const [bg,fg]=styles[style]||styles.friend;
     const bar=Number.isFinite(ratio);
     const size=this.size+(priority>7?1:0);
-    g.font=font(size);
     const maxW=Math.min(view.width*.88,396);
     const badgeW=badges?.length?Math.max(0,Math.min(size*3.04,(maxW-106)/badges.length)):0;
     const inset=badgeW>0?badgeW*badges.length:0;
-    const width=text?g.measureText(text).width:0;
-    const rows=wrapped(g,text,width,maxW-inset-17);
+    const metrics=text?this.measure(g,text,size,maxW-inset-17):null;
+    const rows=metrics?.rows;
     const labelH=text?Math.max(row.action||sign?32:0,(size+2)*rows.length+8):0;
-    const measured=rows.length>1?Math.max(...rows.map(t=>g.measureText(t).width)):width;
-    const labelW=text?Math.min(measured+17+inset,maxW):0;
+    const labelW=text?Math.min(metrics.measured+17+inset,maxW):0;
     const barW=clamp(at.scale*.98,row.self?64:48,93),barH=bar?row.self?10:8:0;
     const h=labelH+(bar?barH+3:0),w=Math.max(labelW,bar?barW:0);
     const box=fit(this,row,w,h);
@@ -93,8 +114,8 @@ export class Overlay {
           g.fillStyle=colourText;
           g.fillText(code,bx+badgeW*.5-1,y+labelH*.5+.5,badgeW-6);
         }
-        g.font=font(size);
       }
+      g.font=font(size);
       g.fillStyle=fg;
       for(let j=0;j<rows.length;j++){
         g.fillText(rows[j],x+inset*.5,y+labelH/2+.56+(j-(rows.length-1)*.5)*(size+2),labelW-inset-11);
@@ -112,7 +133,9 @@ export class Overlay {
   }
   hits(g) {
     const {game,now,view,locations,calm}=this.scene;
-    for (const e of game.effects) {
+    const busy=this.scene.crowd;
+    const effects=busy?this.clarity.labels(game,now):game.effects;
+    for (const e of effects) {
       if (e.type!=='hitsplat'||e._showAt>now||e.life<=0||!e.entity) continue;
       const row=locations.get(e.entity);
       const pos=row||position(e.entity);
@@ -132,7 +155,13 @@ export class Overlay {
       const pop=calm||e.instant?1:clamp(motion.scale+(bump>=0&&bump<160?.244*Math.sin(bump*Math.PI/160):0),.887,1.24);
       const px=Math.round(size*pop);
       g.font=font(px,1000);
-      const width=Math.min(g.measureText(amount).width+5,view.width*.77);
+      const key=px+'/'+amount;
+      let width=this.amounts.get(key);
+      if(width==null){
+        width=Math.min(g.measureText(amount).width+5,view.width*.77);
+        if(this.amounts.size>=512)this.amounts.clear();
+        this.amounts.set(key,width);
+      }
       const dx=e.below?0:side*(Math.max(Math.abs(e.fan||0),1.25)*13+width*.28)+(calm?0:motion.dx);
       const dy=e.below?25:-(other?12:22)-(e.row||0)*18+(calm?0:motion.dy);
       const {x,y}=numberAt(this,top,width,px+4,dx,dy,e.below);
@@ -147,6 +176,7 @@ export class Overlay {
         g.fillStyle='#b9ffb4';g.fillText('Weak!',x,y-px*.5-10);
       }
     }
+    if(busy)this.clarity.clear();
     g.globalAlpha=1;
   }
   draw(g) {

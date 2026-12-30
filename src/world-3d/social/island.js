@@ -18,7 +18,7 @@ export function visiting(scene){
   list.length=0;
   for(const p of visitors){
     const x=p.x+.5,z=p.y+.5;
-    if(!Number.isFinite(x+z))continue;
+    if(!Number.isFinite(x+z)||view.sectors?.outside(x,z,2))continue;
     const y=elevation(game.world,x,z),base=view.onScreen(x,y,z);
     if(!view.inFrame(base,2))continue;
     const friend=party?.players?.some(a=>a.id===p.id);
@@ -28,7 +28,7 @@ export function visiting(scene){
   }
   // A small dedicated allowance makes a friend's gesture visible beside
   // a busy marketplace without dropping the detail of local enemies.
-  const budget=game.lowFx?1:game.fxTrim||scene.small?2:game.photoMode?7:4;
+  const budget=game.lowFx?1:scene.crowd>1||game.fxTrim||scene.small?2:game.photoMode?7:scene.crowd?3:4;
   let animated=0;
   list.sort((a,b)=>a.rank-b.rank);
   for(const {p,x,y,z,base,friend,d2} of list){
@@ -46,7 +46,7 @@ export function visiting(scene){
       // Keep the choice local to this frame, outside the shared kit.
       const width=(base?.scale??0)*s;
       pose.lightCloth=!!(!p.selected&&!game.photoMode&&(
-        game.lowFx||game.fxTrim||width<47||
+        game.lowFx||game.fxTrim||scene.crowd||width<47||
         (scene.small||game.desktopEco)&&animated>1&&width<86));
       figures.group(x,y,z,yaw,()=>hero(figures,pose),s);
     }else{

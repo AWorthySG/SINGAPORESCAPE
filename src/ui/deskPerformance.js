@@ -282,7 +282,13 @@ export function showDesktopPerformance(ui) {
     row('Map painter', drawingWorkerState(mapWorkerStats, 'Offscreen', 'Canvas'));
     if (mapWorkerStats.failures) row('Map failures · recoveries', mapWorkerStats.failures + ' · ' + mapWorkerStats.recoveries);
     row('Map images prepared', mapWorkerStats.painted);
-    if (summary.gpu) row('Sprites batched on GPU', summary.batched ?? 0);
+    if (summary.world3d) {
+      const scene = summary.world3d;
+      row('3D canvas', scene.width + ' × ' + scene.height);
+      row('Terrain sections', scene.pages + ' in view · ' + scene.cached + ' cached');
+      row('3D crowd load', scene.crowd);
+      row('Shared models', scene.models + ' models · ' + scene.instances + ' instances');
+    } else if (summary.gpu) row('Sprites batched on GPU', summary.batched ?? 0);
     row('Visible creatures', summary.drawn);
     if (art) {
       row('Cached graphics', art.entries.toLocaleString());

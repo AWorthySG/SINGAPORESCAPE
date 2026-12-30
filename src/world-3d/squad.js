@@ -56,7 +56,7 @@ function ward(m,t) {
     });
   }
 }
-function pose(game,p,time,calm) {
+function pose(game,p,time,calm,busy) {
   const {classId,u,skillId,hits,walk=0}=p;
   const cls=CLASS_BY_ID[classId];
   const island=game.sharedIsland;
@@ -64,7 +64,7 @@ function pose(game,p,time,calm) {
   const kit=p.kit??(p.mine?gearFor(game,classId):guest?.cls===classId?sharedKit(guest):null);
   // Formation sizes are in screen pixels. Trim distant stitching,
   // preserving the full face, gloves and weapon sockets through a hit.
-  const lightCloth=!game.photoMode&&!p.mine&&(game.lowFx||game.fxTrim||p.size<76);
+  const lightCloth=!game.photoMode&&!p.mine&&(busy||game.lowFx||game.fxTrim||p.size<76);
   return {classId,skillId,walk,strike:p.attack,tool:cls?.weapon,kit,lightCloth,
     x:0,z:0,time,hurt:p.hurt||0,travel:time*2.63,...contactPose(calm||p.down?0:u||0,hits,skillId)};
 }
@@ -128,11 +128,13 @@ export function squad(game,m,s,time,width,height) {
   m.group(bx+Math.sin(yaw)*sway,leap,bz+Math.cos(yaw)*sway,yaw,()=>{
     creature(m,model,n,time,0,calm?0:f.attack,f.hurt||0);
   },scale);
+  const busy=s.raidLayer&&(game.fxTrim||game.lowFx||game.deviceProfile?.detected==='phone'||
+    team.length>=4&&game.graphicsProfile!=='ultra');
   for(const p of team) {
     const [x,z]=point(p.x,p.y);
     const cab=p.classId==='bus_captain'||p.classId==='grab_driver';
     const size=p.size/(unit*(cab?2.424:1.795));
-    const rig=pose(game,p,time,calm);
+    const rig=pose(game,p,time,calm,busy);
     const dir=Math.atan2(bx-x,bz-z);
     rig.reach=Math.max(.1,Math.hypot(bx-x,bz-z)/size);
     rig.trails=!calm;

@@ -50,7 +50,8 @@ export class Portrait {
     }
     if(subject){
       const cam=displayModel(game,this.mesh,subject,time,yaw,tilt,width,height);
-      return !!cam&&this.copy(ctx,cam,subject.floor||0,subject.actorsEnd??this.mesh.count,subject.edge);
+      return !!cam&&this.copy(ctx,cam,subject.floor||0,subject.actorsEnd??this.mesh.count,subject.edge,
+        subject.type==='squad'&&subject.raidLayer);
     }
     const focal=height*zoom;
     const c=Math.cos(tilt),s=Math.sin(tilt);
@@ -81,7 +82,7 @@ export class Portrait {
     if(frame&&range)effects(m,p,frame,range,shot);
     return this.copy(ctx,cam,pre,body);
   }
-  copy(ctx,cam,pre,body,edge) {
+  copy(ctx,cam,pre,body,edge,raidLayer=false) {
     const {width,height}=cam;
     const {width:w,height:h}=ctx.canvas;
     const {gl,canvas,stream}=this.scene;
@@ -95,12 +96,12 @@ export class Portrait {
       gl.bufferData(gl.ARRAY_BUFFER,m.litBuffer,gl.STREAM_DRAW);
       this.painter.draw(cam,0,pre,0);
       this.painter.draw(cam,pre,body-pre,edge??Math.min(2.4,Math.max(1,height*.0065)));
-      if(!this.scene.game.lowFx&&!this.scene.game.desktopEco&&!this.scene.game.fxTrim)contactLight(gl,cam,stream,body);
+      if(!raidLayer&&!this.scene.game.lowFx&&!this.scene.game.desktopEco&&!this.scene.game.fxTrim)contactLight(gl,cam,stream,body);
       this.painter.draw(cam,body,m.count-body,0);
       ctx.save();
       try {
         ctx.setTransform(1,0,0,1,0,0);
-        ctx.clearRect(0,0,w,h);
+        if(!raidLayer)ctx.clearRect(0,0,w,h);
         ctx.drawImage(canvas,0,canvas.height-height,width,height,0,0,w,h);
       } finally {ctx.restore();}
     } finally {

@@ -3704,10 +3704,14 @@ export class Game extends GameFields {
     return index.viewport(left, top, right, bottom, Math.round(this.player.x), Math.round(this.player.y), NEAR_RADIUS);
   }
 
+  /** Current occupants only. npcAt() also reserves the destination of a step. */
+  hasLivingNpcAt(x, y, accept) {
+    return this._npcIndex.sync().livingAt(x, y, accept);
+  }
+
   /** A destination's NPCs without changing the player's nearby cache. */
   npcsNearTile(x, y, radius) {
-    return this._npcIndex.sync().around(x, y, radius, false)
-      .filter((n) => Math.abs(n.x - x) <= radius && Math.abs(n.y - y) <= radius);
+    return this._npcIndex.sync().around(x, y, radius, false, true);
   }
 
   /** Bucket candidates around the player, plus all allies. Read exact live
@@ -3735,9 +3739,17 @@ export class Game extends GameFields {
 
   alliedNpcs() { return this._npcIndex.sync().alliedNpcs(); }
 
+  _nearbyAttackers() {
+    if (Object.hasOwn(this, 'nearbyNpcs')) {
+      let total = 0;
+      for (const n of this.nearbyNpcs()) if (n.alive && n.target === this.player) total++;
+      return total;
+    }
+    return this._npcIndex.sync().attackerCount(this.player, false, NEAR_RADIUS);
+  }
+
   _inCombat() {
-    if (this.player.action && this.player.action.type === 'attack') return true;
-    return this.nearbyNpcs().some((n) => n.alive && n.target === this.player);
+    return this.player.action?.type === 'attack' || this._nearbyAttackers() > 0;
   }
 
   skillHaste() { return skillHaste(this); }
@@ -4686,9 +4698,8 @@ export class Game extends GameFields {
   // Preview only. The real attack records each new aggressor in _aoeSpares.
   _autoSplashRoom() {
     if (this.player.hp < this.maxHp() * CROWD_HURT) return 0;
-    let room = CROWD_BASE + Math.floor(this.skills.hitpoints / CROWD_PER_LIFE);
-    for (const n of this.nearbyNpcs()) if (n.alive && n.target === this.player && --room <= 0) return 0;
-    return room;
+    const room = CROWD_BASE + Math.floor(this.skills.hitpoints / CROWD_PER_LIFE);
+    return Math.max(0, room - this._nearbyAttackers());
   }
 
   /** Area hits (cleave, splash, ricochet, sweeps, pierces) leave alone any boss
@@ -4710,9 +4721,7 @@ export class Game extends GameFields {
     // Counted once a tick, plus whatever this tick's area hits have woken since:
     // counting once a tick alone let one ultimate or cleave wake a whole camp.
     if (!this._crowd || this._crowd.tick !== this.tickCount) {
-      let n = 0;
-      for (const x of this.nearbyNpcs()) if (x.alive && x.target === p) n++;
-      this._crowd = { tick: this.tickCount, n, woken: new Set() };
+      this._crowd = { tick: this.tickCount, n: this._nearbyAttackers(), woken: new Set() };
     }
     const c = this._crowd;
     let crowd = c.n;

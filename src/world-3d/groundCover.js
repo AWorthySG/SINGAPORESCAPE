@@ -48,18 +48,18 @@ export class GroundCover {
     this.job?.return();
     this.job=this.patch=null;
   }
-  refine(ground){
+  refine(ground,crowd=0){
     // Terrain is already painted. If the browser cannot spare another
     // canvas for the finishing layer, keep that texture and keep playing.
     if(!this.ctx||this.ctx.isContextLost?.())return;
-    try{this.refineTiles(ground);}
+    try{this.refineTiles(ground,crowd);}
     catch(error){
       this.clear();
       this.ctx=null;
       console.warn('Using base terrain textures',error);
     }
   }
-  refineTiles(ground){
+  refineTiles(ground,crowd){
     const r=ground.renderer,game=r.game,w=game.world;
     const compact=game.lowFx||game.desktopEco;
     const stamp=r.tfx.signature(compact)+'/'+(r.groundTex?.ready?2:1);
@@ -71,7 +71,7 @@ export class GroundCover {
       this.stamp=stamp;
       this.job=finish(this.ctx,r,w,p,this.size,compact,this.plants=[]);
     }
-    const end=performance.now()+(compact?.565:game.fxTrim?.825:1.541);
+    const end=performance.now()+(crowd>1?.31:crowd||compact?.565:game.fxTrim?.825:1.541);
     do {
       if(this.job.next().done){
         const p=this.patch;
@@ -87,13 +87,14 @@ export class GroundCover {
 export function groundCover(scene){
   const {instances,shadows,view,clock,ground,calm,game}=scene;
   const lean=game.lowFx||game.desktopEco||!instances.ext;
-  const small=scene.small||game.fxTrim;
-  const radius=lean?5.25:small?8.47:12.921;
+  const small=scene.small||game.fxTrim||scene.crowd;
+  const radius=lean||scene.crowd>1?5.25:small?8.47:12.921;
   const edge=radius*radius,wind=calm||lean?0:1;
   const {x:px,z:pz}=scene.heroPos;
   const wet=scene.renderer.weather.state.rain||0;
+  const half=ground.cover.size/2;
   for(const page of ground.active){
-    if(!page.plants)continue;
+    if(!page.plants||Math.abs(page.x+half-view.x)>half+radius+1||Math.abs(page.z+half-view.z)>half+radius+1)continue;
     for(const plant of page.plants){
       const {id,x,y,z,phase:t,scale,water,float,angle,flower,tuft}=plant;
       const d=(x-view.x)**2+(z-view.z)**2;
