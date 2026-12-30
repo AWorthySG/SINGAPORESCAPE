@@ -499,7 +499,8 @@ export function mountLiveBoard(box, { mobile, arena3D, matchCameraButton, thumbC
     stick.y *= speed / (push || 1);
     // Keep the handle under the finger independently of the 25 Hz wire
     // limit. The first push and a return to centre take effect immediately.
-    setStyle(knob, 'transform', 'translate(' + stick.x * 68 + '%, ' + stick.y * 68 + '%)');
+    if (mobile) stick.repaint = true;
+    else setStyle(knob, 'transform', 'translate(' + stick.x * 68 + '%, ' + stick.y * 68 + '%)');
     if ((speed && !stick.pushed) || (!speed && (last.x || last.y))) output();
     stick.pushed = !!speed;
   }
@@ -745,6 +746,10 @@ export function mountLiveBoard(box, { mobile, arena3D, matchCameraButton, thumbC
         drawTime += dt + Math.max(-dt * .25, Math.min(dt * .25, drift));
       }
       renderedAt = stamp;
+      if (stick?.repaint) {
+        setStyle(knob, 'transform', 'translate(' + stick.x * 68 + '%, ' + stick.y * 68 + '%)');
+        stick.repaint = false;
+      }
       const movement = playing() && axes(false);
       motion.draw(view, stamp, movement && (!autoOn || movement.x || movement.y) ? movement : null, rtt);
       const me = state.fighters[seat];

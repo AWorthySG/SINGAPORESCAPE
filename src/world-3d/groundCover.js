@@ -88,7 +88,7 @@ export function groundCover(scene){
   const {instances,shadows,view,clock,ground,calm,game}=scene;
   const lean=game.lowFx||game.desktopEco||!instances.ext;
   const small=scene.small||game.fxTrim||scene.crowd;
-  const radius=lean||scene.crowd>1?5.25:small?8.47:12.921;
+  const radius=lean||scene.crowd>1||scene.renderer?.mobileLevel>=2?5.25:small?8.47:12.921;
   const edge=radius*radius,wind=calm||lean?0:1;
   const {x:px,z:pz}=scene.heroPos;
   const wet=scene.renderer.weather.state.rain||0;

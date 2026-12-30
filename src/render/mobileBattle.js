@@ -9,30 +9,35 @@ export function mobileBattleEnabled(game) {
 export class MobileBattleBudget {
   constructor() { this.reset(); }
   reset() {
-    this.level = this.good = this.age = 0;
+    this.level = this.good = this.age = this.retry = 0;
+    this.restoring = false;
     this.clearWindow();
   }
   clearWindow() {
     this.span = this.frames = this.missed = this.work = 0;
   }
+  interrupt() {
+    this.clearWindow();
+    this.good = 0;
+  }
   // Count time spent drawing active frames only. An isolated asset upload,
   // rotation or return from another app cannot lower the quality on its own.
   sample(elapsed, work, hz, pressure = 0) {
     if (!(elapsed > 0 && elapsed < 250) || !(hz >= 30)) {
-      this.clearWindow();
-      this.good = 0;
+      this.interrupt();
       return;
     }
     // Avoid chasing optional 90/120 Hz all the way down to Minimum.
     const target = Math.min(60, hz);
     if (this.hz !== target) {
       this.hz = target;
-      this.clearWindow();
-      this.good = 0;
+      this.interrupt();
     }
     const period = 1000 / target;
     this.age += elapsed;
-    if (pressure > this.level) {
+    // Avoid two consecutive backing-store reallocations as the first
+    // few members of a wave come into view on adjacent frames.
+    if (pressure > this.level && (!this.level || this.age >= 600)) {
       this.change(pressure);
       return;
     }
@@ -50,14 +55,26 @@ export class MobileBattleBudget {
     const spare = busy < .65 && (late < .09 || capped);
     this.good = spare && this.level > pressure ? this.good + this.span : 0;
     if (strained && this.level < 2 && this.age >= 850) this.change(this.level + 1);
-    else if (this.good >= 3600) this.change(this.level - 1);
+    else if (this.good >= 3600 && this.age >= this.retry) this.change(this.level - 1);
     this.clearWindow();
   }
   change(level) {
+    // If restoring detail immediately brings back missed frames, leave
+    // extra time before probing a second time on a borderline phone.
+    this.retry = this.restoring && level > this.level && this.age < 2200 ? 14000 : 0;
+    this.restoring = level < this.level;
     this.level = level;
-    this.good = this.age = 0;
-    this.clearWindow();
+    this.age = 0;
+    this.interrupt();
   }
+}
+
+// Keep time for the GPU, compositing, touch feedback and warnings. The
+// clock starts before the simulation work so slow ticks also defer polish.
+export function mobileDetailDeadline(game, start) {
+  if (!mobileBattleEnabled(game)) return 0;
+  const hz = Math.min(120, Math.max(30, game.worldFrameTarget || 60));
+  return start + 610 / hz;
 }
 
 // Cap both the density of a handset and the total work on an iPad.

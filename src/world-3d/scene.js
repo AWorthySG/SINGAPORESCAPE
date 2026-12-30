@@ -136,7 +136,7 @@ export class WorldScene {
     if (!mesh.count) return;
     const {gl,painter,stream,view}=this;
     bindMesh(gl,stream);
-    gl.bufferData(gl.ARRAY_BUFFER,mesh.litBuffer,gl.STREAM_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.finishBuffer(),gl.STREAM_DRAW);
     painter.begin(view,tint);
     painter.instance(view,0,mesh.count,border,0,0,0,0,1,cut);
   }
@@ -198,9 +198,12 @@ export class WorldScene {
     effectLayer(this);
     if(figures.count){
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
-      gl.bufferData(gl.ARRAY_BUFFER,figures.litBuffer,gl.STREAM_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,figures.finishBuffer(),gl.STREAM_DRAW);
     }
-    this.ground.prepare(view,this.light.wet,this.crowd);
+    // Leave the first usable surface and all combat geometry in the frame.
+    // Far texture upgrades, fine grass and walk-cycle bakes can wait.
+    const late=this.detailDeadline>0&&performance.now()>=this.detailDeadline;
+    this.ground.prepare(view,this.light.wet,this.crowd,late);
     groundCover(this);
     this.instances.prepare();
     this.sun.cast(this);

@@ -553,7 +553,7 @@ export function createRaidView(parent, send, game = null) {
     if (!w || !h) { layout = null; return; }
     if (!layout || layout.width !== w || layout.height !== h) {
       layout = formation(w, h, raid.players.length);
-      budget?.clearWindow();
+      budget?.interrupt();
       previous = -Infinity;
       nextPaint = 0;
     }

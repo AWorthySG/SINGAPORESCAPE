@@ -101,7 +101,7 @@ export class Portrait {
       gl.viewport(0,0,width,height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
       bindMesh(gl,stream);
-      gl.bufferData(gl.ARRAY_BUFFER,m.litBuffer,gl.STREAM_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,raidLayer?m.finishBuffer():m.litBuffer,gl.STREAM_DRAW);
       this.painter.draw(cam,0,pre,0);
       this.painter.draw(cam,pre,body-pre,edge??Math.min(2.4,Math.max(1,height*.0065)));
       if(!raidLayer&&!this.scene.game.lowFx&&!this.scene.game.desktopEco&&!this.scene.game.fxTrim)contactLight(gl,cam,stream,body);

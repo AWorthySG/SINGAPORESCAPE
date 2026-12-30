@@ -131,6 +131,7 @@ import { ISLAND_WATER_DROP } from './island-mesh.js';
 import { drawGroundMarks } from './groundmarks.js';
 import { drawWarmthAreas } from './firewarmth.js';   // the warm glow round each fire
 import { bakeBudget } from './governor.js';
+import { mobileDetailDeadline } from './mobileBattle.js';
 import { autoLean, phoneBakeBudget } from './phonePerformance.js';
 
 // Gathering actions that show a progress ring over the node, and its colour.
@@ -653,6 +654,7 @@ export class Renderer {
         const pose = game.player.alive ? heroAnimFrame(game, timeMs) : null;
         game.sharedIsland?.recordMotion?.(pose);
         this._holdForStrike(timeMs, game.hitStop > 0 ? fdt * .12 : fdt);
+        this.three.detailDeadline = sampleDepth ? mobileDetailDeadline(game, frameStart) : 0;
         this.three.draw(main, timeMs, fdt, pose);
         return;
       } catch (error) {
@@ -1516,7 +1518,7 @@ export class Renderer {
     const mood = this.atmos.crisp(this.atmos.mood, dayPhase, wx.gloom);
     const effects = accelerated && !game.lowFx ? this.island.effects : null;
     this.island.effects?.begin(!!(effects && game.experimentalWebGPU));
-    if (game.lowFx || !this.lights.ok || leanFrame || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects, lightBosses)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
+    if (game.lowFx || !this.lights.ok || leanFrame || busyPhone || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects, lightBosses)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
     else if (!game.fxTrim) this.cosy.draw(ctx, game, this.lights, night, ox, oy, vw, vh, timeMs, pj, wx, look);
     this.weather.drawAir(ctx, fox, foy, svw, svh, timeMs, fdt, trim || battle, sprites, effects);
     // Frames running slow (governor.js) also skip these two full-screen layers:

@@ -18,7 +18,9 @@ In **Settings**, search for **Graphics**. Start with **Automatic** on a computer
 
 In 3D the camera keeps nearby streets ready as you move. In a crowd it spends more time on your character, your target and incoming attacks. Distant actors can use simpler poses and repeated hits can share a number. Damage, loot, XP, raid timers and movement follow the same rules at every detail level. Photo mode and Ultra keep the normal 3D detail budget.
 
-Turn on **Show performance** in Settings to see frame rate and **Crowd load**. **Busy** cuts extra lighting and reflection work. **Heavy** also reduces distant effects and the number of actors that get a fully animated pose every frame. These limits ease after the fight. The **Performance dashboard** shows how many terrain sections are visible and how many are held ready for the next camera turn.
+On phones and tablets, **Adaptive** responds to crowds and missed frames. It can lower the resolution of the 3D world while keeping the controls, labels and touch positions at their usual size. In 2.5D it lightens distant animations and lighting. A quiet stretch brings the detail back. Shared boss fights and live duels adjust their own drawing surfaces in portrait and landscape. **High** and **Ultra** opt out of this temporary resolution change.
+
+Turn on **Show performance** in Settings to see frame rate and **Crowd load**. On mobile in 3D, the figures beside it show the current width and height of the world image in pixels. **Busy** cuts extra lighting and reflection work. **Heavy** also reduces distant effects and the number of actors that get a fully animated pose every frame. These limits ease after the fight. The **Performance dashboard** shows how many terrain sections are visible and how many are held ready for the next camera turn.
 
 ## World zoom
 

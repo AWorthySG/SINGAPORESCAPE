@@ -103,7 +103,7 @@ function cumulus(m,i,time,rain){
   }
   m.ellipsoid(.315*Math.cos(time*.35+i),-.519,.512,3.381+n*1.33,.733,2.11,c,11,4);
 }
-function city(m,view,world,time) {
+function skylineTowns(view,world,visit) {
   const towns=world.country?world.towns:[world.station('marina_bay')];
   for(const town of towns) {
     if(!town||!Number.isFinite(town.x)||!Number.isFinite(town.y))continue;
@@ -113,18 +113,76 @@ function city(m,view,world,time) {
     const a=Math.atan2(-dx,-dz);
     if(Math.cos(a-view.angle)<.037)continue;
     const size=Math.min(1,clamp((d-view.radius-3)/12,0,1))*(1.612+351/(d+211));
-    m.group(dx*48/d,-1.61,dz*48/d,a,()=>{
-      if(!world.country){
-        sands(m,true);
-        m.group(-3.693,0,0,0,()=>{flyer(m,true);cabins(m,time);},.731);
-        for(let i=0;i<3;i++)m.group(2.542+i*.813,0,.513*i,0,()=>supertree(m,true),i%2?.664:.518);
-      }else{
-        const local=(world.country==='Malaysia'?malaya:riau)[town.id];
-        const p={town:town.id,lod:true,role:'centre'};
-        if(local?.centre)local.centre[0](m,p);
-        if(local?.hall)m.group(-4.404,0,-.264,0,()=>local.hall[0](m,{...p,role:'hall'}),.863);
+    visit(town.id,dx*48/d,dz*48/d,a,size);
+  }
+}
+
+function landmark(m,country,id,time) {
+  if(!country){
+    sands(m,true);
+    m.group(-3.693,0,0,0,()=>{
+      flyer(m,true);
+      if(time!=null)cabins(m,time);
+    },.731);
+    for(let i=0;i<3;i++)m.group(2.542+i*.813,0,.513*i,0,()=>supertree(m,true),i%2?.664:.518);
+  }else{
+    const local=(country==='Malaysia'?malaya:riau)[id];
+    const p={town:id,lod:true,role:'centre'};
+    if(local?.centre)local.centre[0](m,p);
+    if(local?.hall)m.group(-4.404,0,-.264,0,()=>local.hall[0](m,{...p,role:'hall'}),.863);
+  }
+}
+
+// Reuse the same local geometry while the camera moves. The GPU applies
+// each town's current bearing and distance. Only the Flyer cabins and clouds
+// need fresh vertices. Keep at most one country's silhouettes on the phone.
+class MobileSkyline {
+  constructor(gl) {
+    this.gl=gl;
+    this.models=new Map();
+    this.placements=[];
+    this.hills=gl.createBuffer();
+  }
+  prepare(m,view,world,detail) {
+    const {models,placements,gl}=this;
+    if(this.country!==world.country){
+      for(const model of models.values())gl.deleteBuffer(model.buffer);
+      models.clear();
+      this.country=world.country;
+      this.angle=null;
+    }
+    placements.length=0;
+    if(!detail)return;
+    skylineTowns(view,world,(id,x,z,a,size)=>{
+      let model=models.get(id);
+      if(!model){
+        m.reset();
+        landmark(m,world.country,id,null);
+        model={buffer:gl.createBuffer(),count:m.count};
+        gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STATIC_DRAW);
+        models.set(id,model);
       }
-    },size);
+      if(model.count)placements.push({model,x,z,a,size});
+    });
+  }
+  covers(angle,arc,night) {
+    return this.angle!=null&&this.night===night&&this.arc>=arc&&
+      Math.cos(angle-this.angle)>=Math.cos(Math.min(.22,this.arc-arc));
+  }
+  retain(m,angle,arc,night) {
+    const {gl}=this;
+    this.angle=angle;this.arc=arc;this.night=night;this.count=m.count;
+    gl.bindBuffer(gl.ARRAY_BUFFER,this.hills);
+    gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STATIC_DRAW);
+  }
+  draw(painter,cam,tint) {
+    if(!this.placements.length)return;
+    painter.begin(cam,tint);
+    for(const {model,x,z,a,size} of this.placements){
+      bindMesh(this.gl,model.buffer);
+      painter.instance(cam,0,model.count,0,x,-1.61,z,a,size);
+    }
   }
 }
 
@@ -150,7 +208,6 @@ export class Horizon {
       if(this.clouds)this.cloudLight=light;
     }
     const m=this.mesh;
-    m.reset();
     const home=!game.world.country,malay=game.world.country==='Malaysia';
     const time=light.clock;
     const detail=!game.lowFx&&!game.desktopEco;
@@ -159,13 +216,31 @@ export class Horizon {
       if(Math.cos(a-angle)<Math.cos(arc))return;
       m.group(-r*Math.sin(a),y,-r*Math.cos(a),a,fn);
     };
-    for(let i=0;i<56;i++){
-      const a=tau*i/56;
-      const regional=home?i<8||i>38:malay?i<14||i>44:i>9&&i<39;
-      face(a,74,-.127,()=>headland(m,i,!home&&!malay,true));
-      if(regional)face(a+.039,63,-.466,()=>headland(m,i+79,false,false));
-      else for(let j=0;j<3;j++)face(a+.033*j,60+.794*j,-.443,()=>
-        lowRise(m,i*3+j,home||malay&&j===2,light.night>.543));
+    const held=this.held=scene.small?(this.mobile??=new MobileSkyline(gl)):null;
+    held?.prepare(m,view,game.world,detail);
+    m.reset();
+    const nightWindows=light.night>.543;
+    // Cover an extra sliver on both sides of a phone screen. Small turns
+    // can draw the stored skyline immediately without exposing its edges.
+    if(!held?.covers(angle,arc,nightWindows)){
+      const edge=held?arc+.225:arc;
+      const past=Math.cos(Math.min(Math.PI,edge));
+      const hill=(a,r,y,fn)=>{
+        if(Math.cos(a-angle)<past)return;
+        m.group(-r*Math.sin(a),y,-r*Math.cos(a),a,fn);
+      };
+      for(let i=0;i<56;i++){
+        const a=tau*i/56;
+        const regional=home?i<8||i>38:malay?i<14||i>44:i>9&&i<39;
+        hill(a,74,-.127,()=>headland(m,i,!home&&!malay,true));
+        if(regional)hill(a+.039,63,-.466,()=>headland(m,i+79,false,false));
+        else for(let j=0;j<3;j++)hill(a+.033*j,60+.794*j,-.443,()=>
+          lowRise(m,i*3+j,home||malay&&j===2,nightWindows));
+      }
+      if(held){
+        held.retain(m,angle,edge,nightWindows);
+        m.reset();
+      }
     }
     const sky=m.count;
     if(!this.cloudLight)for(let i=0;i<(detail?22:11);i++){
@@ -173,9 +248,15 @@ export class Horizon {
       face(a,69,4.852+noise(86+i)*14.237,()=>cumulus(m,i,time,light.wet>.489));
     }
     const start=m.count;
-    if(detail)city(m,view,game.world,time);
+    if(held){
+      if(home)for(const {x,z,a,size} of held.placements) {
+        m.group(x,-1.61,z,a,()=>m.group(-3.693,0,0,0,()=>cabins(m,time),.731),size);
+      }
+    }else if(detail)skylineTowns(view,game.world,(id,x,z,a,size)=>{
+      m.group(x,-1.61,z,a,()=>landmark(m,game.world.country,id,time),size);
+    });
     gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
-    gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STREAM_DRAW);
+    if(m.count)gl.bufferData(gl.ARRAY_BUFFER,m.buffer,gl.STREAM_DRAW);
     const {night}=light;
     const haze=mix([1,1.05,1.11],[.368,.468,.688],night);
     this.layers=[
@@ -191,8 +272,13 @@ export class Horizon {
     if(this.cloudLight)this.clouds.draw(view,this.cloudLight);
     const cam={width:view.width,height:view.height,eye:[0,0,0],
       right:view.right,forward:view.forward,up:view.up,focal:view.focal};
+    if(this.held){
+      bindMesh(gl,this.held.hills);
+      this.painter.draw(cam,0,this.held.count,0,this.layers[0][2]);
+    }
     bindMesh(gl,this.stream);
     for(const [first,count,tint] of this.layers)this.painter.draw(cam,first,count,0,tint);
+    this.held?.draw(this.painter,cam,this.layers[2][2]);
     gl.clear(gl.DEPTH_BUFFER_BIT);
   }
 }

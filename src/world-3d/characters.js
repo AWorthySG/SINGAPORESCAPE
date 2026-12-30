@@ -212,7 +212,8 @@ function locals(scene,row) {
       else creature(m,model,n,t,walk,swing,hurt,calling,parts,speaking&&!scene.calm?'speak':null);
     };
     if (detail) {
-      figures.coarse=essential?0:scene.crowd>1||scene.small||game.lowFx||game.fxTrim||d>4.35?1:0;
+      const allyAtRange=heroAlly&&!focused&&!speaking&&scene.renderer.mobileLevel&&d>2.5;
+      figures.coarse=essential&&!allyAtRange?0:scene.crowd>1||scene.small||game.lowFx||game.fxTrim||d>4.35?1:0;
       if(!heroAlly)first=figures.count;
       figures.group(x,y,z,yaw,()=>build(figures),s,-hurt*.135,dying*1.35);
       figures.coarse=0;

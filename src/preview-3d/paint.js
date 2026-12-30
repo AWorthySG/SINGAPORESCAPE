@@ -102,6 +102,13 @@ const fragment=(sun,detail)=>`
   ${sun?'varying mediump float cut;'+sightFragment:''}
   ${sun?'uniform vec3 mist; uniform float haze,clipFloor;':''}
   void main() {
+    // Ink is uniform for the whole draw. The silhouette needs the same
+    // clipping rules, but no texture gradients, relief or lighting.
+    if (ink>0.5) {
+      ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
+      gl_FragColor=vec4(.105,.091,.168,1.);
+      return;
+    }
     vec3 N=n*inversesqrt(max(dot(n,n),.00001)), V=normalize(view);
     if (dot(N,V)<0.) N=-N;
     float cavity=1.,roughness=.54;
@@ -116,7 +123,6 @@ const fragment=(sun,detail)=>`
     vec3 shape=N;
     ${detail?'if(smoothOnly<.5)N=reliefNormal(N,cavity,roughness);':''}
     ${sun?'if(sunlight.z<clipFloor) discard; reveal(cut);':''}
-    if (ink>0.5) { gl_FragColor=vec4(.105,.091,.168,1.); return; }
     float key=dot(N,keyLight.xyz);
     // The portraits have an inked seam at a turned cheek or overlapping
     // petal. Bake the soft transition into the normal response, including

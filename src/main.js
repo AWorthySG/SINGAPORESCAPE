@@ -382,6 +382,7 @@ function setTrim(adaptive) {
   game.performanceDepth = profile === 'performance' || (profile === 'automatic' && game.autoRenderStep >= 1);
   const unattended = profile === 'automatic' && game._autoLife && game.player.action && !game.player.target;
   renderer.mobileLevel = mobileBattle && mobileBattleEnabled(game) ? mobileBattle.level : 0;
+  ui.mobileBattleLevel = renderer.mobileLevel;
   game.fxTrim = !!(renderer.mobileLevel || game.desktopEco || game.performanceDepth || profile === 'balanced' || profile === 'battery' || unattended || adaptive || (profile === 'automatic' && stats.hitches.easing('detail')));
 }
 function sceneScale() {
@@ -537,7 +538,7 @@ function refreshViewport(awayMs) {
   viewportChanged = true;
   if (mobileBattle) {
     if (awayMs > 5000) mobileBattle.reset();
-    else mobileBattle.clearWindow();
+    else mobileBattle.interrupt();
   }
   if (typeof awayMs === 'number') pacing.resume(game, awayMs);
   else pacing.reset();
@@ -664,7 +665,7 @@ game.bus.on('pvpscene', (on) => {
 ui.noteActivity = () => loop.noteActivity();   // a match in progress keeps the page awake
 
 let playFrom = -1;
-let nextQuietDraw = 0;
+let nextQuietDraw = 0, lastActiveWorld = 0;
 let previousActiveDraw = false;
 function frame(gameTime, dt, elapsed, stamp) {
   if (background.running) return;
@@ -691,6 +692,10 @@ function frame(gameTime, dt, elapsed, stamp) {
     && !game.story.scene && !game.cine.intro && !game.shakeT && !game.hazards.length && !game.effects.length;
   if (quiet && !sceneNeedsRedraw && gameTime + 1 < nextQuietDraw) return;
   nextQuietDraw = quiet ? gameTime + QUIET_FRAME_MS : 0;
+  // Idle frames deliberately run slowly and are excluded from sampling.
+  // Give back the temporary battle budget after a sustained quiet spell.
+  if (!quiet) lastActiveWorld = gameTime;
+  else if (mobileBattle?.level && gameTime - lastActiveWorld > 4500) mobileBattle.reset();
   const t = now();
   // Only frames of play count toward the trim and the resolution, and not the
   // first few seconds of it (governor.js judgeFrames): the title's loading and
@@ -823,7 +828,7 @@ function frame(gameTime, dt, elapsed, stamp) {
           const crowd = renderer.three?.crowd ?? (renderer._combatBusy ? 1 : 0);
           const pressure = game.heatLevel >= 2 || crowd >= 2 && game.autoRenderStep >= 1 ? 2 : crowd ? 1 : 0;
           mobileBattle.sample(drawInterval, work, rate, pressure);
-        } else mobileBattle.clearWindow();
+        } else mobileBattle.interrupt();
       }
       cadence.record(game, gameTime, drawInterval, work, loadingSpike);
       if (!loadingSpike) {

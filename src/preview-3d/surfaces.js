@@ -101,12 +101,21 @@ export function grain(tag,x,y,z){
 // colours stay available for changes of light, poses and the software path.
 // Only one scratch upload is live at a time. bufferData copies synchronously.
 let stream=new Float32Array(0);
-export function paintedStream(m) {
-  if(!m.marked)return m.buffer;
-  const length=m.count*9;
-  if(stream.length<length)stream=new Float32Array(Math.ceil(length/65536)*65536);
-  const out=stream.subarray(0,length);
-  out.set(m.buffer);
+export function paintedStream(m,final=false) {
+  if(!m.marked||m.uploadReady)return m.buffer;
+  // Animated batches are discarded after their last upload. Pack their
+  // finish in place to avoid retaining and copying a second full mesh.
+  // Reusable models and previews must keep the original paint channels.
+  let out;
+  if(final){
+    out=m.buffer;
+    m.uploadReady=true;
+  }else{
+    const length=m.count*9;
+    if(stream.length<length)stream=new Float32Array(Math.ceil(length/65536)*65536);
+    out=stream.subarray(0,length);
+    out.set(m.buffer);
+  }
   const tags=m.surfaces;
   for(let v=0,i=6;v<m.count;v++,i+=9){
     const tag=tags[v];
