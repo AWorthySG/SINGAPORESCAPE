@@ -3,7 +3,7 @@ import {pelagic,hide,snap} from '../forms/pelagic.js';
 import {sculpture} from '../bosses/finish.js';
 import {surface,finish} from '../../preview-3d/surfaces.js';
 import {boxMedusa,clover} from './medusae.js';
-import {contour,marking} from './contour.js';
+import {contour,marking,rosette} from './contour.js';
 import {vane,vaneTip} from './vanes.js';
 import {dewdrop,puddle} from './dew.js';
 import {dorsal,flipper,tailFin,gills} from './foils.js';
@@ -119,20 +119,30 @@ export function swimmer(m,p) {
       m.group(x,y,z,d*(shark?1.125:1.026),()=>{
         const r=(shark?.032:.039)*(rank===1?1.29:1);
         m.ellipsoid(0,0,-.004,r*1.324,r*1.153,r*.589,shade(fin,.739),10,6);
-        eye(m,0,0,0,r,false,shark?0x739b9c:0x493952);
+        eye(m,0,0,0,r,shark,shark?0x739b9c:0x493952,d);
       });
       if(shark){
         gills(m,body,d,fin);
         marking(m,body,[[-.512,1.509*d,.001],[-.32,1.621*d,.007],
           [-.113,1.736*d,.012],[.033,1.882*d,.005]],0x9ccae3);
-        if(!m.coarse)for(let j=0;j<3;j++){
-          const z=-.317+.09*j;
+        rosette(m,body,.305,d*1.281,.017,.056,0x102e48);
+        if(m.coarse<2)for(let j=0;j<4;j++){
+          const z=-.317+.096*j;
           marking(m,body,[[z,.237*d,.004],[z+.033,.827*d,.017],[z+.028,1.303*d,.001]],shade(c,.699));
         }
+        if(m.coarse<2)for(let j=0;j<7;j++){
+          const z=-.278+.094*j,a=1.056+.149*Math.sin(j*2.68);
+          rosette(m,body,z,d*a,.012+.005*Math.cos(4.51*j),.061,0x86bdd0);
+        }
+        marking(m,body,[[.357,.773*d,.002],[.394,.951*d,.013],[.431,1.139*d,.001]],shade(c,.74));
         marking(m,body,[[.47,1.421*d,.001],[.496,1.607*d,.01],[.512,1.728*d,.002]],0x142837);
         marking(m,body,[[.293,1.81*d,.001],[.356,2.05*d,.013],[.441,2.38*d,.021],
           [.481,3.145*d,.017]],dark);
       }else{
+        // Pale sweeping flank of the Indo-Pacific humpback dolphin.
+        marking(m,body,[[-.422,1.944*d,.002],[-.292,1.712*d,.028],[-.189,1.501*d,.036],
+          [-.036,1.574*d,.029],[.122,1.905*d,.009],[.199,2.087*d,.003]],0xffb4a3);
+        rosette(m,body,.287,d*1.86,.051,.175,0xea536c,0xfa7688);
         marking(m,body,[[.249,1.12*d,.001],[.331,1.379*d,.027],[.424,1.87*d,.002]],shade(fin,.946));
         marking(m,body,[[.241,1.51*d,.001],[.272,1.802*d,.022],[.342,1.932*d,.027],
           [.389,1.902*d,.001]],rose);
@@ -143,7 +153,11 @@ export function swimmer(m,p) {
       contour(m,[[.324,0,-.008,-.008],[.392,.114,-.049,.056],[.456,.089,-.047,.038],
         [.449+(beak-.449)*.469,.071,-.043,.031],[beak-.035,.056,-.048,.023],[beak,0,-.014,-.014]],
         c,{n:16,back:shade(c,1.077),belly:rose});
-      m.ellipsoid(0,-.055,.294+(beak-.294)*.468,.084,.033,(beak-.294)*.47,trim,12,6);
+      m.group(0,-.059,.39,0,()=>{
+        const end=beak-.39;
+        contour(m,[[-.051,0,.002,.002],[0,.093,-.034,.024],
+          [end*.41,.076,-.034,.012],[end*.797,.066,-.021,.014],[end,0,.003,.003]],trim,{n:14,back:0x994358});
+      },1,.031+.2*hit);
       for(const d of sides)m.curve([[.134*w*d,-.034,.392,.011,0xa83960],[.092*d,-.056,.467,.009],[.042*d,-.043,beak-.035,.006]],6);
     }
   },1,.172*Math.sin(t*3+phase)+.177*hit+plan.pitch,plan.roll);

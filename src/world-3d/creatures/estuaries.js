@@ -65,6 +65,13 @@ function pigment(m,p,spec,skin,d){
 function seaCow(m,p,skin,trim,c,fan,s,mode){
   grazers(m,mode,skin,trim,s);
   const open=.018+p.hit*.044;
+  // Continuous upper lip, the broad downturned end of the snout. A
+  // three-quarter view should show the fold beside the eye and a bell
+  // of bristles hanging below the nostrils.
+  const muzzle=contour(m,[[.337,0,-.009,-.009],[.385,.127,-.095,.057],
+    [.434,.146,-.116,.071,.151,shade(c,1.212)],
+    [.491,.141,-.134,.066,.152,0xbc9d81],[.543,.118,-.124,.046,.095],
+    [.572,.067,-.109,.021],[.582,0,-.048,-.048]],trim,{n:18,back:0xceae84,belly:0x8a665f});
   m.ellipsoid(0,-.106-open*.37,.461,.092,.042+open,.072,trim,14,8);
   m.ellipsoid(0,-.085-open*.37,.505,.088,.023+open*.71,.047,dark,14,8);
   m.ellipsoid(0,-.104-open*.53,.535,.047,.014+open*.37,.019,0xf4777f,10,6);
@@ -74,19 +81,22 @@ function seaCow(m,p,skin,trim,c,fan,s,mode){
       m.ellipsoid(0,0,-.009,.042,.045,.023,shade(c,.749),10,6);
       eye(m,0,0,.008,.032,false,0x865131);
     },1,-Math.asin(ny));
-    m.group(d*.061,-.036,.467,d*.107,()=>{
-      contour(m,[[-.107,0,.011,.011],[-.049,.076,-.077,.081],[.014,.087,-.082,.079],
-        [.064,.073,-.081,.056],[.103,.046,-.063,.029],[.121,0,-.016,-.016]],
-        trim,{n:16,back:shade(trim,1.17),belly:shade(trim,.864)});
-      m.ellipsoid(-d*.027,.053,.063,.012,.008,.014,dark,8,5);
-      if(!m.coarse)surface(m,bristle,()=>{
-        for(let i=0;i<4;i++){
-          const a=.008-.013*i;
-          m.curve([[d*.041,a,.089,.004,shade(trim,.52)],[d*.076,a-.007,.098,.002,trim],
-            [d*(.102+.009*i),a-.023,.094-.006*i,.001,trim]],5);
-        }
-      });
+    marking(m,skin,[[.412,.591*d,.002],[.337,.743*d,.009],
+      [.277,1.247*d,.007],[.316,1.91*d,.002]],shade(c,.796));
+    rosette(m,muzzle,.532,d*.368,.017,.132,0x88513f,dark);
+    marking(m,muzzle,[[.428,d*1.164,.004],[.474,d*1.84,.011],[.543,d*2.037,.002]],0x896653);
+    if(m.coarse<2)surface(m,bristle,()=>{
+      for(let i=0;i<(m.coarse?4:8);i++){
+        const u=m.coarse?i*2:i;
+        const [x,y,z]=muzzle(.566-u*.008,d*(1.348+.079*u),-.004);
+        m.sweep([[x,y,z,.004,0x714434],[x+.021*d,y-.013,z+.013,.003,trim],
+          [x+d*.034,y-.044+.008*Math.sin(i*1.81),z+.032,.0008,pearl]],4,true);
+      }
     });
+    for(let j=0;j<3;j++){
+      const a=.7+.27*j;
+      rosette(m,skin,.214-.073*j,d*a,.018-j*.002,.048,0x8fc0b7);
+    }
     const fin=skin(.137,d*1.909,-.024).slice(0,3);
     m.group(...fin,d*(-.538+.326*Math.sin(mode*2.49)),()=>paddle(m,d,c,shade(c,.787)),.696+.208*fan,
       .402-.273*s+.281*p.hit,d*(.534+.281*s-.237*p.hit+.391*Math.sin(1.274*mode)));
