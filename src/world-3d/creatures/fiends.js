@@ -1,4 +1,5 @@
-import {shade,sides,pearl,rose,dark,gold,iris,lock} from './shapes.js';
+import {shade,sides,pearl,rose,dark,gold,iris} from './shapes.js';
+import {surface,finish} from '../../preview-3d/surfaces.js';
 import {vane,vaneTip} from './vanes.js';
 import {contour,marking} from './contour.js';
 import {horns} from '../forms/imps.js';
@@ -83,13 +84,26 @@ export function mischief(m,p,c,imp){
 }
 
 export function browLocks(m,c,k,n,lean=0){
-  for(let i=-n;i<=n;i++){
-    const u=i/n,x=u*.174,twist=Math.sin(i*13.05+.914);
-    const len=.102+.081*(1-u*u)+.03*twist;
-    const z=.051+.059*Math.cos(2.197*i);
-    lock(m,x,.163-.044*u*u,z,lean+x*.233,len,-.124+.071*twist,
-      .057+.014*Math.cos(i),i%2?c:k,shade(k,1.069));
-    if(!m.coarse)vaneTip(m,[x,.161,z],[x-lean*.5,.212+.019*twist,z+.059],
-      [x+.016,.126+u*u*.04,z+.092],[.042,.009,.012],k,c);
-  }
+  // Hair rises from a single ridge and sweeps back into fine tips.
+  // Each lock has a sunlit outside and a recessed parting at the root.
+  surface(m,finish.hair,()=>{
+    for(let i=-n;i<=n;i++){
+      const t=i/n,edge=t*t;
+      const x=.151*t,y=.171-.047*edge,z=.134-.098*edge-.022*Math.abs(i%2);
+      const h=.153-.076*edge+.039*Math.sin(3.93*i+1.54);
+      const w=.067-.007*edge;
+      const dye=i%2?k:0xb85822;
+      const tip=[x+.024*t+lean,y+h,z-.272+.066*Math.sin(2.4*i)];
+      m.sweep([[x,y-.049,z-.048,w*.66,c],[x-.022,y+.017,z,w,k],
+        [x-.022,y+h*.596,z-.042,w*1.097,dye],
+        [x+.014,y+h*.896,z-.152,w*.616,shade(dye,1.29)],
+        [...tip,.001,0xde8437]],m.coarse?6:9,true);
+      if(!m.coarse){
+        vaneTip(m,[x-.038,y+.067,z+.047],[x-.049,y+h*.997,z-.069],
+          tip,[.022,.003,.009],0xdb7932,k);
+        m.sweep([[x+.018,y+.043,z+.032,.009,c],[x+.004,y+h*.639,z+.004,.011,k],
+          [x+.052,y+h*.958,z-.076,.003,0xffae54]],4,true);
+      }
+    }
+  });
 }

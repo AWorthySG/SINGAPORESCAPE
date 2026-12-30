@@ -1,3 +1,4 @@
+import {blade,cowl,flintlock,sling} from '../forms/trailKit.js';
 import {mantle,hat,hoodSeam,swag,grip} from '../forms/highway.js';
 import {buckler,crest,visor} from '../forms/shieldwork.js';
 import {toyol} from '../forms/toyols.js';
@@ -18,16 +19,11 @@ import {bead,badge} from '../../preview-3d/models/figure.js';
 import {leaf} from '../field/details.js';
 
 const wine=0x982734,red=0xdd3941,brass=0xc4782d,leather=0x73402d,cloth=0xa9602d;
-const ink=0x2b2038,bone=0xecd0a4,silver=0xb8cfe4,steel=0x5c7291;
+const ink=0x2b2038,bone=0xecd0a4;
 function weapon(m,key,hit,scale){
   if(key==='outlaw'){
-    m.rod(0,-.096,-.037,0,.11,.032,.039,leather,8);
-    m.rod(0,.069,-.117,0,.078,.34,.048,ink,8);
-    m.rod(0,.082,.036,0,.083,.268,.052,brass,9);
-    m.rod(0,.078,.296,0,.078,.346,.063,gold,9);
-    m.rod(0,.078,.347,0,.078,.356,.037,ink,9);
+    flintlock(m);
     if(hit>.746)m.rod(0,.078,.357,0,.078,.426,.013,0xffce62,6);
-    bead(m,0,.132,-.039,.037,gold);
     if(hit>.746)badge(m,0,.079,.426,.103*(hit-.746)*4,0xffec8e,5);
     return;
   }
@@ -48,12 +44,7 @@ function weapon(m,key,hit,scale){
     const h=spear?.298:.115;
     if(!spear)m.rod(-.097,h,.005,.097,h,.005,.029,brass,7);
     m.frustum(0,h,0,.053,.035,.083,gold,8);
-    const point=key==='bandit'?-.088:0;
-    m.group(0,h+.029,0,0,()=>{
-      m.lathe([[0,.048,.018,steel],[.041,spear?.097:.063,.027,silver],[length*.68,.055,.023],
-        [length,.002,.002,pearl,0,0,point]],4);
-      m.rod(-.019,.02,.016,point*.386,length*.753,.019,.01,pearl,5);
-    },spear?.827:1);
+    blade(m,h,length,key==='bandit',spear);
   }
 }
 function head(m,p,c){
@@ -79,6 +70,7 @@ function head(m,p,c){
       [.193,.246,.201,cloth,-.059,0,-.031],[.274,.161,.169,leather,-.079,0,-.094],
       [.317,.073,.098,cloth,-.11,0,-.18],[.33,0,0,cloth,-.131,0,-.238]],16,true,true);
     hoodSeam(m,p);
+    cowl(m);
     m.ellipsoid(0,-.012,.169,.246,.228,.117,0xf8ad57,14,7);
     m.ellipsoid(0,-.012,.189,.221,.208,.124,0xffefca,14,8);
     for(const d of sides){
@@ -98,7 +90,12 @@ function head(m,p,c){
     for(const d of sides){
       const x=.106*d;
       m.curve([[x-.046,0,.236,.013,dark],[x,.043,.251,.017],[x+.046,0,.237,.012]],6);
-      for(let i=0;i<3;i++)lock(m,d*.191,.061,.073-i*.084,.078*d,-.192-.039*i,-.06,.076,ink,0x51324b);
+      for(let i=0;i<3;i++){
+        m.curve([[d*.143,.106,.105-.066*i,.059,ink],[d*.223,.067,.116-.077*i,.076,0x412036],
+          [d*(.266+.012*i),-.044,.071-.083*i,.065,0x36213a],
+          [d*.258,-.104-.037*i,.045-.136*i,.033,0x4b2943],
+          [d*(.283+.026*i),-.137-.021*i,-.034-.166*i,.002,ink]],7);
+      }
     }
     for(let i=-3;i<=3;i++){
       const z=-.183+.01*i*i;
@@ -190,14 +187,25 @@ export function brute(m,p){
         [.157*d,h,z+.022,.028,bone]],6);
       bead(m,.144*d,.234+.026*d*step,z+.04,.049,bone);
     }
-    const barefoot=skel||imp;
+    const barefoot=skel||imp||guard;
     m.group(.15*d,h,z,.246*d,()=>{
       if(skel)bead(m,0,.016,.018,.041,bone);
       const boot=barefoot?skin:leather;
       contour(m,[[-.093,0,0,0],[-.062,.057,-.052,.061],
         [.013,.082,-.064,.093],[.081,.096,-.064,.042],[.147,.077,-.049,.027],
         [.191,0,-.028,-.028]],boot,{n:10,belly:barefoot?shade(boot,.841):ink});
-      if(barefoot)for(let i=-1;i<=1;i++)m.sweep([[i*.041,-.007,.079,.027,skin],
+      if(guard){
+        for(let i=-1;i<=1;i++){
+          const x=i*d,l=.246-.023*(i+1);
+          m.sweep([[x*.038,-.006,.058,.032,skin],[x*.047,-.014,.116,.036,skin],
+            [x*.053,-.033,l-.04,.031,shade(skin,1.279)],
+            [x*.056,-.048,l,.011,shade(skin,.639)]],6,true);
+          if(!m.coarse)m.sweep([[x*.053,-.019,l-.051,.017,0xbc9e55],
+            [x*.056,-.024,l-.014,.011,0xfedca4],[x*.056,-.033,l+.003,.002,pearl]],6,true);
+        }
+        m.frustum(0,.083,.01,.07,.079,.049,leather,8);
+        m.frustum(0,.103,.011,.081,.08,.017,brass,8);
+      }else if(barefoot)for(let i=-1;i<=1;i++)m.sweep([[i*.041,-.007,.079,.027,skin],
         [i*.053,-.026,.146,.026,skin],[i*.061,-.031,.201-i*i*.027,.021,imp?bone:skin],
         [i*.064,-.059,.222-i*i*.025,imp?.001:.011,bone]],6,true);
       else m.lathe([[.006,.069,.074,dark],[.078,.087,.068,leather],
@@ -250,7 +258,7 @@ export function brute(m,p){
         [.098,waist+.044,.163,dress],[.161,waist+.021,.123,dress,.017],
         [.226,.089,.079,skin,.031],[.261,0,0,skin,.031]],14,true,true);
       if(!imp) {
-        if(guard||outlaw||bandit)m.rod(-.131,.177,.123,.145,-.053,.162,.041,brass,8);
+        if(guard||outlaw||bandit)sling(m,outlaw,guard);
         m.lathe([[-.129,waist+.012,.171,brass,.018],[-.119,waist+.019,.173,leather,.018],
           [-.068,waist+.022,.172,leather,.018],[-.058,waist+.011,.169,brass,.018]],14,true);
         m.block(0,-.094,.193,.093,.068,.027,gold,.011);
