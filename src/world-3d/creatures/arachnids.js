@@ -70,14 +70,14 @@ export function abdomen(m,c,k,spider,fuzz){
   return body;
 }
 export function sting(m,path,c,k,size=1,broken=false){
-  const root=shade(c,.64);
+  const root=shade(c,.464);
   surface(m,finish.horn,()=>{
     for(let i=1;i<path.length;i++){
       const a=path[i-1],b=path[i];
       const knot=(u,r,col)=>[...a.map((v,j)=>v*(1-u)+b[j]*u),r*size,col];
-      m.sweep([knot(-.129,.041,root),knot(.046,.06,root),knot(.17,.073,c),
-        knot(.464,.077,k),knot(.752,.071,c),knot(.87,.067,k),
-        knot(.929,.061,c),knot(1.115,.04,root)],m.coarse?7:11,true);
+      m.sweep([knot(-.109,.043,root),knot(.054,.052,root),knot(.119,.069,c),
+        knot(.372,.077,k),knot(.689,.076,c),knot(.796,.073,shade(c,.801)),
+        knot(.879,.071,k),knot(.935,.057,root),knot(1.079,.04,root)],m.coarse?6:10,true);
     }
     const [x,y,z]=path.at(-1);
     if(broken){

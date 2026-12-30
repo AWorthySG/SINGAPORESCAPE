@@ -27,20 +27,22 @@ export function crab(m,p){
   const y=.283+(wild?.037:feral?-.028:0)+.023*Math.abs(step)+.011*Math.sin(4*t);
   for(const d of sides){
     for(let j=0;j<4;j++){
-      const z=j*.116-.221,a=d*(j%2?-step:step);
-      const x=d*(.524+stance+.04*Math.sin(j*1.079));
-      const knee=y+.037+a*.039;
+      const z=j*.136-.258,a=d*(j%2?-step:step);
+      const x=d*(.501+stance+.072*Math.sin(j*1.079));
+      const knee=y+.05+a*.039;
       if(!m.coarse){
         walkingLeg(m,p,d,[d*.246,y-.029,z*.718],[x,knee+.014,z*1.23],
           [x*1.147,.166+.038*a,z*1.548],[x*1.097+.04*a,.014+.077*Math.max(0,a),z*1.709],c,true);
         continue;
       }
-      m.curve([[d*.236,y-.032,z*.716,.059,c],[x*.809,knee,z,.051,k],
-        [x,knee-.039,z*1.232,.05,c],[x*1.09,.113+.039*a,z*1.511,.044,shade(c,.778)],
-        [x*1.024+.043*a,.022+.079*Math.max(0,a),z*1.618,.006]],7);
+      const flex=.079*Math.max(0,a),deep=shade(back,.557);
+      m.sweep([[d*.236,y-.032,z*.716,.059,deep],[x*.825,knee,z,.063,c],
+        [x,knee+.019,z*1.232,.045,k],[x*1.034,knee-.038,z*1.305,.041,deep],
+        [x*1.116,.169+.039*a,z*1.511,.048,c],[x*1.139,.087+flex,z*1.628,.03,k],
+        [x*1.061+.04*a,.011+flex,z*1.759,.003,deep]],m.coarse===2?4:6,true);
     }
   }
-  m.group(0,y,0,0,()=>carapace(m,giant?c:back,c,dock?0xb1ecf9:pearl,
+  m.group(0,y,0,0,()=>carapace(m,back,c,dock?0xb1ecf9:pearl,
     {tall:giant,spots:!dock,fleck:mud?0xffc862:fiddle?0xa5efff:0}),.899);
   if(p.form?.sections)m.group(0,y,0,0,()=>rigid(m,'tidal/spurs/'+p.form.id,
     q=>spurs(q,p,back,k),m.coarse));
@@ -82,7 +84,7 @@ export function crab(m,p){
     const high=master?.311:crusher?.236:raised?.219:dock?.114:fiddle?.018:-.054;
     const offset=wild?lead?.082:-.07:feral?lead?-.081:.205:young?.013:0;
     const h=y+high+ready*d+(.088-high)*strike+(display+offset)*(1-strike);
-    const z=(giant?.354:mud?.323:.258)+.361*strike;
+    const z=(giant?.393:mud?.346:.281)+.333*strike;
     const elbow=[d*(.401+.062*strike),y-.047+.061*high,.183+.078*strike];
     const inner=shade(c,.581);
     m.sweep([[d*.223,y-.015,.116,.066,inner],[.331*d,y-.017,.132,.088,c],
@@ -90,7 +92,7 @@ export function crab(m,p){
     m.sweep([[...elbow,.046,inner],[elbow[0]*.843+x*.157,elbow[1]+.026,elbow[2]+.022,.073,c],
       [.326*elbow[0]+.674*x,h-.037,z-.031,.085,clamp],[x,h,z,.068,inner]],9,true);
     const size=master?1.42:fiddle?.591:dock?.855:crusher?1.242:mud?.895:giant?1.127:1;
-    const tilt=master?-.19:crusher?-.123:raised?.117:dock?(display>.208?.217:.653):.341;
+    const tilt=master?.127:crusher?.163:raised?.411:dock?(display>.208?.367:.762):.542;
     const turn=feral?lead?-.961:-.419:wild?lead?.119:1.613:master?-.436:crusher?-.314:raised?-.293:dock?.694:.94;
     m.group(x,h,z,-d*(.226+.107*strike),()=>{
       chela(m,d,clamp,mud?0x35243a:dock?pearl:k,strike,feral?.834:low?.298:display>.287?.779:undefined);
@@ -226,7 +228,7 @@ export function bug(m,p){
   if(key==='mosquito')return mosquito(m,p);
   const {reach=1,fan=1,mane=1,stage,habitat}=p.form||{};
   const scorp=key.endsWith('scorpion'),sand=key==='sand_scorpion',fuzz=key==='tarantula';
-  const c=sand?0xf89c23:scorp?0x7a4885:fuzz?0xd5706c:0xc7693e;
+  const c=sand?0xdd7324:scorp?0x7a4885:fuzz?0xd5706c:0xc7693e;
   const k=sand?0xffcc47:scorp?0xc691d6:fuzz?0xffbf8a:0xec935d;
   const stance=footing(p,fuzz,scorp);
   const y=(fuzz?.216:scorp?.218:.262)+.034*Math.abs(step)+.012*Math.sin(5*t);
