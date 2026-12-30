@@ -37,5 +37,5 @@ export function muzzleAxis(actor,id,hit) {
 export function release(actor,id,hit=0) {
   const state=actor&&emitters.get(actor);
   if(state?.id!==id||!state)return;
-  return state[id==='pistoler'&&hit%2?1:-1];
+  return state[(id==='pistoler'||id==='ninja')&&hit%2?1:-1];
 }

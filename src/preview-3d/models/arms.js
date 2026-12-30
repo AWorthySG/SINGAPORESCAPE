@@ -1,3 +1,4 @@
+import {socket} from './contact.js';
 import {scabbard,supportGrip} from './iaido.js';
 import {shieldArm} from './balance.js';
 import {edge} from './edge.js';
@@ -48,6 +49,7 @@ function paired(m,p) {
     }
     const pat=d===1?p.kit?.otherPattern:p.kit?.pattern;
     if (id==='ninja') {
+      socket(m,id,...hand,d);
       if(scale>.01)m.group(...hand,yaw,()=>shuriken(m,.226,pat),scale,pitch,roll);
     } else if (id==='corsair') {
       if(cut)edge(m,p,pairedMotion,d,pat);

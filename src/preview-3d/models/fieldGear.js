@@ -75,7 +75,13 @@ function arrows(m,id,long,p,walk=0,release=0,time=0,sway=0){
   for(let i=-1;i<=1;i++) {
     const spring=Math.sin(9.72*time+i)*.04*walk-.069*release;
     m.group(i*.064,.301,i?0:-.043,0,()=>{
-      rigid(m,'arrow/'+(p?.id||id)+'/'+i,part=>shaft(part,long,i,p));
+      if(!i&&m.stance?.pickArrow){
+        // Read the centre shaft after the coat, strap, case, gait and
+        // spring transforms. The picking hand can now meet the real nock.
+        const a=m.mat,h=(long?.894:.793)-.3;
+        m.stance.nock=[a[9]+h*a[3],a[10]+h*a[4],a[11]+h*a[5],-a[3],-a[4],-a[5]];
+      }
+      if(i||!m.stance?.drawn)rigid(m,'arrow/'+(p?.id||id)+'/'+i,part=>shaft(part,long,i,p));
     },1,-.124+spring,-i*.147+sway+spring*.75);
   }
 }

@@ -208,6 +208,11 @@ export function transfer(id,p,skill,hand,stance,tuck) {
   stance.hipZ=limit(pull*size,.283);
   stance.lead=hip;
   stance.form=form;
+  if(bow&&driving){
+    const at=handTime(t,form,span);
+    stance.pickArrow=first&&at>.005&&at<.31;
+    stance.drawn=first&&at>=.107&&at<.91;
+  }
   stance.shoulder=limit((.056*push+.044*pass-.052*wind+.029*follow)*parts,-.072,.089)*size;
   stance.drive=orient;
   stance.lift=(heavy?.076:form==='cast'?.058:.033)*wind-.034*give;
