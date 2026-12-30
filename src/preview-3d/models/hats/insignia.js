@@ -23,33 +23,53 @@ function swordComb(m,edge,lining){
   }
   m.frustum(0,1.683,-.061,.062,.048,.075,brass,10);
   m.frustum(0,1.716,-.061,.066,.066,.02,gold,10);
-  surface(m,finish.cloth,()=>{
-    for(const d of [-1,0,1]){
-      const r=.065+d*.009;
-      m.curve([[0,1.703,-.061,.038,lining],[d*.043,1.81,-.112,r,0xf33c41],
-        [.114+d*.054,1.827+.027*d,-.279,.075,lining],
-        [.258+d*.063,1.718+.037*d,-.43,.066,0xae193c],
-        [.353+d*.053,1.53+.084*d,-.458,.049,lining],
-        [.412+d*.052,1.49+.091*d,-.442,0,0x78173a]],m.coarse?6:10);
+  // The tail is tied in a single bundle. Spread locks across the comb
+  // and taper the outer ones earlier so they separate in profile.
+  surface(m,finish.hair,()=>{
+    const count=m.coarse?2:4;
+    for(let i=-count;i<=count;i++){
+      const k=i/count,l=k*k,w=m.coarse?.106:.082;
+      const hue=[0x9a1233,0xf72830,0xc9112d,0xec2c2d,0xdd1226][Math.abs(i)];
+      const end=1.326+.123*k+.113*l+.048*Math.cos(i*2.34);
+      const points=[
+        [.022*k,1.712,-.066,.037,0x681332],
+        [.068*k,1.823,.021-.039*l,.058,hue],
+        [.082+.104*k,1.936-.091*l,-.071,w,tint(hue,1.285)],
+        [.174+.134*k,1.877+.078*k-.058*l,-.274,w,lining],
+        [.221+.136*k,1.699+.089*k,-.441-.021*l,w*.81,tint(hue,.791)],
+        [.279+.146*k,1.499+.111*k+.046*l,-.526+.055*l,w*.641,0x971031],
+        [.344+.155*k,end+.044,-.548+.046*l,w*.331,hue],
+        [.419+.166*k,end,-.538+.076*l,0,0xff4c30]
+      ];
+      m.sweep(points,m.coarse?6:9,true);
+      if(!m.coarse){
+        const light=i%2===0?0xfc5958:0xff8369;
+        m.sweep(points.map(([x,y,z,r],j)=>[x-.009*k,
+          y+r*(j===2?.94:j===3?.707:j===4?.358:.107),
+          z+r*(j<2?.947:j===2?.242:j===3?-.612:-.85),
+          r*.129,j<4?light:hue]),5,true);
+      }
     }
   });
   socket(m,1.416,.081,edge,lining);
   badge(m,0,1.418,.41,.043,gleam);
 }
 function wing(m,d,plate){
-  const x=d*.328;
-  for(let j=0;j<4;j++){
-    const size=1-j*.143;
-    const point=(u,v,o=0)=>{
-      const width=.039*Math.sin(Math.PI*u)*(2*v-1);
-      return [x+d*(.216*size*u+.08*Math.sin(u*2.891)-width),
-        1.29-.048*j+.409*size*u*u+width,.181-.173*u-.024*j+o+.028*Math.sin(Math.PI*v)];
+  // Overlapping white-enamel vanes. The spines, scalloped tips and
+  // gilded reverse also give the helmet a readable rear silhouette.
+  for(let j=3;j>=0;j--){
+    const point=(t,v,o=0)=>{
+      const w=4*t*(1-t),h=(2*v-1)*w;
+      const span=.263+.042*j;
+      return [d*(.352+span*t+.043*w-.064*h),
+        1.264-.019*j+(.614-.163*j)*t-.097*w+.053*h,
+        .16-(.305+.022*j)*t-.021*j+o+.034*Math.sin(Math.PI*v)*w];
     };
-    const n=m.coarse?7:13;
-    sheet(m,point,n,5,(u,v)=>tint(pearl,.807+.19*v+.17*u),d<0);
-    sheet(m,(u,v)=>point(u,v,-.023),n,3,plate,d>0);
-    for(const k of [0,1])piping(m,t=>point(t,k),n,.01,gold,5);
-    if(!m.coarse)piping(m,t=>point(t,.5,.004),n,t=>.008*(1-t)+.001,gleam,4);
+    const n=m.coarse?6:11;
+    sheet(m,point,n,4,(u,v)=>tint(pearl,.686+.243*v+.218*u+.13*Math.sin(3.1416*v)),d<0);
+    sheet(m,(u,v)=>point(u,v,-.025),n,2,(u,v)=>tint(plate,.744+.28*u+.096*v),d>0);
+    for(const k of [0,1])piping(m,t=>point(t,k,-.011),n,t=>.016-.01*t*t,gold,5);
+    if(!m.coarse)piping(m,t=>point(t,.5,.004),n,t=>.012*(1-t)+.001,gleam,4);
   }
   m.group(d*.366,1.273,.191,d*1.047,()=>{
     m.ellipsoid(0,0,0,.073,.082,.038,brass);

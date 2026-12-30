@@ -21,6 +21,7 @@ import {surface,finish,tailoring as trimPalette} from '../surfaces.js';
 import {jacketShape,hem} from './apparel.js';
 import {headpiece} from './hats/gear.js';
 import {battleHelmet} from './hats/battle.js';
+import {hatFittings} from './hats/pinions.js';
 import {classHeadwear} from '../../data/classRoster.js';
 import { tailoring } from './tailoring.js';
 import { backQuiver, fieldGear } from './fieldGear.js';
@@ -215,6 +216,7 @@ export function costume(m,id,time,walk,kit,motion={}) {
         headwear(part,id,palette);
         hatTrim(part,id,palette);
       }
+      if(!look)hatFittings(part,id);
       metal(part,0,dye);
     },clothLevel);
     if(!look&&!fitted&&id==='merchant')tassel(m,time,walk,motion);
