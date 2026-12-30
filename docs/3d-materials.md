@@ -14,6 +14,27 @@ Preserve the small-screen path and the WebGL 1 fallback when adding detail.
 An artwork change should not change save data, combat reach, navigation or
 the 2.5D view.
 
+## Designing for the playing camera
+
+Start with a three-quarter view from above at ordinary play size. Give each
+design a shape that still reads when its smaller fittings disappear. Look at
+the back as well as the front, especially for the player.
+
+- On an A-Worthling, keep the ivory face, little cross, curved closed eyes
+  and hatching readable below a hat. Use the shoulder line, hood, back of
+  the coat and equipment to distinguish jobs when facing away.
+- On an animal, separate the head from the shoulders, break up the outline
+  along the direction of growth and give the feet a clear point of contact.
+  Carry the big markings across the different levels of detail.
+- At street level, design a roof, a recessed shop front and a grounded
+  plinth as three distinct planes. Leave the entrance and signs readable.
+  Give every resource a recognisable harvestable part above its base.
+
+For comparisons, keep the model pose, scale, lighting setup and camera
+fixed. Include the lightweight versions alongside close views. Keep
+decorative geometry out of the simulation, including picking, attack
+origins and the set of trees the player can harvest.
+
 ## Model construction
 
 - In `preview-3d/modelling.js`, use `sheet` for a curved patch with two
