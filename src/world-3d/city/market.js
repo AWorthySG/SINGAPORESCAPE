@@ -1,3 +1,4 @@
+import {vapour} from '../hearthLight.js';
 import { base, sides, tau, gold, brass, cream, wood, teak, jade, sea, red, white, glass, plank,
   sand, navy, brick, clay, steel, stone, slate, shade, roof, bead, badge, lantern, loop, crate } from '../ports/masonry.js';
 import { awning, basket, hull, cask } from '../ports/trade.js';
@@ -188,11 +189,12 @@ function kiosk(m,kind,c,lod,empty,stars,active,slats) {
   if(empty)for(let j=0;j<3;j++)m.box(0,.854+j*.071,.081,1.134,.063,.411,j%2?teak:wood);
 }
 function steam(m,t) {
-  for(let j=0;j<4;j++){
-    const k=(t*.864+j/4)%1;
-    const x=-.409+.082*Math.sin(t*3+j);
-    m.ellipsoid(x,1.19+k*.628,.241+k*.346,.068*(1-k),.085*(1-k),.063*(1-k),white,6,4);
-  }
+  vapour(m,-.437,1.145,.147,.302,.114,t);
+  vapour(m,.203,.964,.274,.246,.067,t+.791);
+}
+function grill(m,t){
+  vapour(m,-.338,1.045,.12,.369,.117,t,true);
+  vapour(m,.227,1.03,.036,.383,.129,t+2.437,true);
 }
 
 function safe(m,id,lod,empty) {
@@ -245,7 +247,7 @@ export function marketplace(o,lod,game){
     const smoke=!lod&&!empty&&(kind==='noodles'||kind==='satay'||active);
     const slats=o.def.type==='stall'&&game?.gameHour?Math.round(5*shutterAt(game.gameHour())):0;
     return [m=>kiosk(m,kind,c,lod,empty,stars,active,slats),1.914*scale,(hawk?2.073:1.885)*scale,scale,
-      [id,Number(lod),Number(empty),stars,Number(active),slats].join('/'),smoke?steam:null];
+      [id,Number(lod),Number(empty),stars,Number(active),slats].join('/'),smoke?kind==='satay'?grill:steam:null];
   }
   if(o.def.type==='stall')return [m=>safe(m,id,lod,empty),1.379,1.1,1,[id,Number(lod),Number(empty)].join('/')];
   return null;

@@ -172,7 +172,7 @@ const fragment=(sun,detail)=>`
       // Luminous parts are behind the glass or mounted on the sign. Lift
       // those surfaces after the daylight shadows but before the haze, so
       // the same windows and headlights appear in the water reflection.
-      if(grain.z>31.5&&grain.z<63.5){
+      if(grain.z>31.5&&grain.z<63.5&&abs(grain.z-60.)>=.5){
         float power=smoothstep(.078,.53,climate.y+.143*climate.x);
         float tag=floor(grain.z+.5);
         if(tag==50.){
@@ -186,6 +186,10 @@ const fragment=(sun,detail)=>`
           lit=mix(lit,max(lit,source),power*.946);
         }
       }
+    `:''}
+    // Flames keep their own temperature in shadow and in the gallery.
+    if(abs(grain.z-60.)<.5)lit=mix(lit,paint,.91);
+    ${sun?`
       float fog=smoothstep(haze+.5,haze+25.,length(view));
       lit=mix(lit,mist,fog*.93);
     `:''}

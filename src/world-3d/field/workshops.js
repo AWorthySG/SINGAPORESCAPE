@@ -1,3 +1,5 @@
+import {hearthLight,vapour} from '../hearthLight.js';
+import {arrow,equipBench} from './guildBenches.js';
 import { trimBench, kopitiam, press, sundries, inlay } from './sundries.js';
 import { kite } from '../../preview-3d/models/kite.js';
 import { badge, bead, board, bench, leaf, blossom, loop, plantPot, rosette, sides, sidesOf, stroke, tau,
@@ -35,6 +37,7 @@ function tools(m,o,lod) {
   bench(m,0,y-.069,0,1.224,.746);
   if(!lod)trimBench(m,y-.069,1.224,.746);
   sundries(m,type,lod);
+  equipBench(m,type,lod);
   m.box(0,.179,0,.942,.062,.426,teak);
   if(type==='homebench'){
     board(m,0,.863,-.286,1.104,.501,cedar);
@@ -74,15 +77,9 @@ function tools(m,o,lod) {
   } else if (type==='fletch') {
     plantPot(m,-.433,y,-.062,.155,wood);
     for (let i=-1;i<=1;i++) {
-      m.rod(-.433,y+.119,-.062,-.433+i*.084,y+.492,-.076,.017,jute,5);
-      m.ellipsoid(-.433+i*.076,y+.459,-.076,.042,.081,.024,red,7,4);
-      m.rod(-.094,y+.066,.01+i*.098,.361,y+.066,.012+i*.098,.016,jute,5);
-      m.rod(.261,y+.066,.01+i*.098,.371,y+.066,.012+i*.098,.032,red,5);
+      m.group(-.433+i*.042,y+.203,-.056,0,()=>arrow(m,0,0,0,i?red:ocean,lod),1,0,1.57-.213*i);
+      arrow(m,.203,y+.054,.077+i*.099,i?red:jade,lod);
     }
-    for (const d of sides) m.rod(.151+.339*d,y,-.241,.151+.339*d,y+.387,-.241,.034,wood,6);
-    m.curve([[-.211,.992,-.256,.018,jute],[-.103,.861,-.252,.024,wood],[.053,.808,-.25,.032,cedar],
-      [.238,.808,-.25,.032,cedar],[.406,.869,-.253,.024,wood],[.522,.992,-.256,.018,jute]],8);
-    m.rod(-.211,.992,-.256,.522,.992,-.256,.008,pearl,5);
   } else if (type==='tinker') {
     board(m,.074,.829,-.291,.966,.509,wood);
     vice(m,-.344,y,.146);
@@ -212,21 +209,18 @@ function range(m) {
   m.rod(.342,.762,.087,.579,.833,.085,.032,teak);
 }
 function steam(m,t) {
-  for (let i=0;i<3;i++) {
-    const a=(t*.78+i/3)%1;
-    const r=.024+.038*Math.sin(a*Math.PI);
-    m.ellipsoid(.101+.075*Math.sin(a*4+i),.894+.427*a,.121,r,.046,r,0xffeed9,6,4);
-  }
+  vapour(m,.096,.773,.11,.394,.103,t);
+}
+function steamCups(m,t) {
+  vapour(m,.158,.733,.185,.269,.061,t);
+  vapour(m,.364,.733,.185,.263,.057,t+1.274);
+}
+function steamKueh(m,t){
+  vapour(m,-.243,.827,.109,.247,.089,t);
 }
 function flame(m,t,big=false) {
-  for (let i=-1;i<2;i++) {
-    const h=(big?.41:.212)*(.935+.301*Math.sin(i*4+t*10));
-    m.group(.12*i,big?.093:.146,big?.044:.442,0,()=>{
-      const bend=.084*Math.cos(t*4.1+i);
-      m.sweep([[0,0,0,.082,0xff6922],[bend*.317,h*.266,0,.107,0xff9f24],[-bend*.45,h*.57,0,.063,0xff6922],[-bend*.177,h*.779,.011,.032,0xff7311],[bend,h,.019,.002,0xf33c1b]],8,true);
-      m.sweep([[0,0,.081,.074,gold],[.027,h*.261,.087,.067,0xffdf39],[-bend*.691,h*.622,.064,.003,gold]],7,true);
-    },big?1.383:1,0,i*-.244+.185*Math.sin(t*6.2));
-  }
+  if(big)hearthLight(m,0,.139,.002,.196,.509,t,m.coarse===2,true);
+  else hearthLight(m,0,.116,.411,.154,.271,t,m.coarse===2);
 }
 function saw(m) {
   bench(m,0,.433,0,1.198,.728,cedar);
@@ -355,7 +349,7 @@ export function workshop(o,lod,operating) {
     const pottery=id==='pottery_wheel';
     return [m=>shop(m,id,lod),1.284,pottery?1.394:id==='tea_counter'||id==='kopi_counter'?1.464:1.211,0,lod?null:pottery?(live?(m,t)=>{
       m.group(0,.692,.064,t*4,()=>{ pot(m,0,0,0,terracotta,.175); badge(m,0,.164,.166,.044,pearl,6); });
-    }:null):id!=='paper_press'?steam:null];
+    }:null):id==='kueh_steamer'?steamKueh:id!=='paper_press'?steamCups:null];
   }
   return [m=>tools(m,o,lod),1.263,1.16,0];
 }

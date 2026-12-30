@@ -1,3 +1,4 @@
+import {hearthLight} from '../hearthLight.js';
 import { base, stairs, pillar, sides, tau, navy, white, red, steel, cream, wood, teak, cedar, stone,
   plaster, gold, brass, ink, sand, jade, sea, clay, brick, badge, bead, bench, loop,
   crate, rosette, blossom, plantPot, shade, lantern } from '../ports/masonry.js';
@@ -160,11 +161,7 @@ function altar(m,tier) {
   m.frustum(0,1.011,-.007,.287,.294,.052,brass,10);
 }
 function flame(m,t) {
-  for(let j=0;j<4;j++) {
-    const y=1.279+.069*Math.sin(t*5.023+j*2.387);
-    const x=.111*Math.sin(j*1.571);
-    m.curve([[x,1.031,.024,.098,red],[x*.661,1.142,0,.084,0xff9f25],[x*.556+.037*Math.cos(t*5),y,-.041,.009,gold]],7);
-  }
+  hearthLight(m,0,1.027,0,.144,.263,t,m.coarse===2,true);
 }
 
 const rooms={
