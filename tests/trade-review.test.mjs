@@ -3,13 +3,47 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshGame } from '../tools/balance/common.mjs';
 import { UI } from '../src/ui/ui.js';
-import { chooseTradeAmount, openSaleReview, reviewSale, tradeFilter } from '../src/ui/tradeui.js';
+import { depositJourneyItem, journeyDeposit, chooseTradeAmount, openSaleReview, reviewSale, tradeFilter } from '../src/ui/tradeui.js';
 
 function shopGame() {
   const game = freshGame('archer');
   game.inventory.clear();
   return game;
 }
+
+test('the guided deposit moves one plain item once, never a tool or a replacement for a stale choice', () => {
+  const game = shopGame();
+  game.inventory.add('bronze_sword', 1, 'epic');
+  game.inventory.add('coins', 12);
+  game.inventory.add('logs', 4);
+  const before = game.bank.count('logs');
+  game.firstJourney = { phase: 'bank', route: 'gather', baseline: 0 };
+  assert.equal(journeyDeposit(game), 'logs');
+  game.bankKeep = new Set(['logs']);
+  assert.equal(depositJourneyItem(game, 'logs'), false);
+  assert.equal(journeyDeposit(game), 'coins');
+  assert.equal(game.inventory.count('coins'), 12);
+  game.bankKeep.clear();
+  assert.equal(depositJourneyItem(game, 'bronze_sword'), false);
+  assert.equal(depositJourneyItem(game, 'logs'), true);
+  assert.equal(depositJourneyItem(game, 'logs'), false);
+  assert.equal(game.bank.count('logs'), before + 1);
+  assert.equal(game.inventory.count('logs'), 3);
+  assert.equal(game.inventory.countQ('bronze_sword', 'epic'), 1);
+  assert.equal(game.firstJourney.phase, 'explore');
+});
+
+test('a first combat deposit can use bones, with no automatic choice of equipment or food', () => {
+  const game = shopGame();
+  game.firstJourney = { phase: 'bank', route: 'combat', baseline: 0 };
+  game.inventory.add('kaya_toast', 2);
+  assert.equal(journeyDeposit(game), null);
+  game.inventory.add('bones', 1);
+  assert.equal(journeyDeposit(game), 'bones');
+  assert.ok(depositJourneyItem(game, 'bones'));
+  assert.equal(game.inventory.count('kaya_toast'), 2);
+  assert.equal(journeyDeposit(game), null);
+});
 
 test('sales, bank searches and shop searches distinguish copies by quality', () => {
   const game = shopGame();

@@ -2,7 +2,10 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
-import { chooseFirstDestination, chooseFirstJourney, firstJourneyGoal, skipFirstJourney } from '../src/game/firstjourney.js';
+import { whatNext } from '../src/game/whatnext.js';
+import { runJourneyGoal } from '../src/ui/journeyui.js';
+import { whatNextHTML, whatNextTrackerRows } from '../src/ui/whatnextui.js';
+import { chooseFirstDestination, chooseFirstJourney, firstJourneyGoal, loadFirstJourney, resumeFirstJourney, skipFirstJourney } from '../src/game/firstjourney.js';
 import { captureResumeTask, finishResumeTask } from '../src/game/resumetask.js';
 import { saveGame, snapshot } from '../src/game/save.js';
 import { regionAction, regionDialogue } from '../src/game/regionquests.js';
@@ -42,6 +45,9 @@ test('opening journey tracks gathering, a bank deposit and arrival exactly once 
   assert.equal(resumed.firstJourney.phase, 'done');
   assert.equal(resumed.inventory.count('coins'), before + 250);
   assert.equal(firstJourneyGoal(resumed), null);
+  skipFirstJourney(resumed);
+  assert.equal(resumeFirstJourney(resumed), false, 'a completed quest cannot pay out a second time');
+  assert.equal(resumed.firstJourney.phase, 'done');
 });
 
 test('the combat route counts an actual rat defeat and the journey can be skipped', () => {
@@ -55,6 +61,75 @@ test('the combat route counts an actual rat defeat and the journey can be skippe
   game.deposit('coins', 1);
   assert.equal(game.firstJourney.phase, 'skipped');
   assert.equal(firstJourneyGoal(game), null);
+});
+
+test('a paused first quest resumes at the same step without walking or depositing on reload', () => {
+  const game = fresh();
+  assert.ok(chooseFirstJourney(game, 'gather'));
+  game.skills.addXp('woodcutting', 10);
+  skipFirstJourney(game);
+  assert.ok(saveGame(game));
+  const resumed = new Game();
+  resumed.start();
+  assert.equal(firstJourneyGoal(resumed), null);
+  assert.ok(resumeFirstJourney(resumed));
+  assert.equal(resumed.firstJourney.phase, 'bank');
+  assert.equal(resumed.firstJourney.route, 'gather');
+  assert.equal(firstJourneyGoal(resumed).step, 2);
+  assert.equal(resumeFirstJourney(resumed), false);
+  assert.equal(resumed.player.isMoving, false);
+  assert.equal(resumed.bank.count('coins'), 0);
+  resumed.deposit('coins', 1);
+  assert.equal(firstJourneyGoal(resumed).step, 3);
+  skipFirstJourney(resumed);
+  assert.ok(resumeFirstJourney(resumed));
+  assert.equal(resumed.firstJourney.phase, 'explore');
+  assert.equal(resumed.firstJourney.destination, undefined);
+});
+
+test('a previous skip or invalid checkpoint returns to the offer by explicit request', () => {
+  const game = fresh();
+  for (const record of [{ phase: 'skipped' }, { phase: 'skipped', route: 'combat', paused: 'done' }]) {
+    loadFirstJourney(game, record);
+    assert.equal(firstJourneyGoal(game), null);
+    assert.ok(resumeFirstJourney(game));
+    assert.equal(game.firstJourney.phase, 'offer');
+  }
+  chooseFirstJourney(game, 'gather');
+  skipFirstJourney(game);
+  game.skills.addXp('woodcutting', 12);
+  assert.ok(resumeFirstJourney(game));
+  assert.equal(game.firstJourney.phase, 'field');
+  assert.equal(game.firstJourney.baseline, game.skills.xp.woodcutting);
+  game.skills.addXp('woodcutting', 2);
+  assert.equal(game.firstJourney.phase, 'bank');
+});
+
+test('a first route dismisses an unpinned touch journal only on successful movement', () => {
+  const game = fresh();
+  chooseFirstJourney(game, 'gather');
+  game.inventory.add('iron_dagger', 1);
+  const goal = whatNext(game, 1)[0];
+  assert.equal(goal.kind, 'journey');
+  assert.match(whatNextHTML(game, [goal]), /Step 1 of 3.*Find a tree.*Quest steps/);
+  const calls = [];
+  const ui = { game, _touchLayout: { matches: true }, _collapse: {}, _closeSidePanel() { calls.push('close'); } };
+  let success = false;
+  game.goToNearest = ids => { calls.push(ids[0]); return success; };
+  assert.equal(runJourneyGoal(ui, goal), false);
+  success = true;
+  assert.equal(runJourneyGoal(ui, goal), true);
+  ui._collapse.panelPinned = true;
+  assert.ok(runJourneyGoal(ui, goal));
+  ui._collapse.panelPinned = false;
+  ui._touchLayout.matches = false;
+  assert.ok(runJourneyGoal(ui, goal));
+  game.skills.addXp('woodcutting', 10);
+  assert.equal(runJourneyGoal(ui, goal), false, 'a stale field button cannot start a bank trip');
+  assert.deepEqual(calls, ['tree', 'tree', 'close', 'tree', 'tree']);
+  assert.match(whatNextTrackerRows(ui, firstJourneyGoal(game))[0], /Step 2 of 3.*Go to bank/);
+  game.deposit('coins', 1);
+  assert.doesNotMatch(whatNextHTML(game, [firstJourneyGoal(game)]), /data-wn-journey/);
 });
 
 test('gathering destination resumes after reload and dismissal removes the checkpoint', () => {

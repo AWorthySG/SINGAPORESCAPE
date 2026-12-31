@@ -22,7 +22,15 @@ export function focusedFoe(game) {
 }
 
 /** Identify any focused monster before combat, using the same portrait. */
-export function battleBarFoe(game) {
+export function battleBarFoe(game, guiding = false) {
   if (!game.player.alive) return null;
-  return bossBarOpponent(game) || focusedFoe(game);
+  const engaged = bossBarOpponent(game);
+  if (engaged) return engaged;
+  const nearby = focusedFoe(game);
+  // A passive animal within Interact range shouldn't cover a new player's
+  // next step. Keep deliberate selections and every real encounter intact.
+  if (guiding && nearby && game.worldSelection?.ref !== nearby && game.player.action?.npc !== nearby
+      && !nearby.def?.boss && !nearby.champion && !nearby.windup && !nearby.combatLatch
+      && !game.autoBattle && !game._inCombat?.()) return null;
+  return nearby;
 }

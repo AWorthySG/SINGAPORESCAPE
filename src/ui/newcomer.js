@@ -252,6 +252,10 @@ export function openNewcomer(ui) {
       toggle.setAttribute('aria-pressed', String(state.guided));
     }
     refresh();
+    if (g.firstJourney && g.firstJourney.phase !== 'done') {
+      button(box, g.firstJourney.phase === 'skipped' ? 'Return to the opening quest' : 'Opening quest',
+        () => ui.openFirstJourney());
+    }
     const change = node(box, 'section', 'wc-change');
     node(change, 'h4', '', 'One free class change');
     const status = node(change, 'p', 'wc-reasons', windowLabel(g));

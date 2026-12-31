@@ -301,7 +301,7 @@ body > #photo-mode .pm-btn:focus-visible { outline: 3px solid var(--ho-mint); ou
   font-weight: 800;
 }
 #game-root #modal-body .dialogue-option:not(.class-card, .path-card, .mrt-row)::after,
-#game-root #modal-body > .jr-choice::after {
+#game-root #modal-body .jr-deck > .jr-choice::after {
   content: '';
   flex: none;
   box-sizing: border-box;
@@ -314,27 +314,25 @@ body > #photo-mode .pm-btn:focus-visible { outline: 3px solid var(--ho-mint); ou
   font-size: inherit;
 }
 #game-root #modal-body :is(.dialogue-option.talk-action, .dialogue-option.dlg-main),
-#game-root #modal-body > .jr-choice.dlg-main,
 #game-root #modal-body:has(> .slayer-buffs):not(:has(> .dialogue > b)) > .dialogue-options > .dialogue-option:first-child,
 #game-root #modal-body:has(.pc-row.done) > .dialogue-options > .dialogue-option:first-child {
   background: var(--ho-mint);
 }
 @media (hover: hover) {
   #game-root #modal-body .dialogue-option:not(.class-card, .path-card, .mrt-row):hover,
-  #game-root #modal-body > .jr-choice:hover {
+  #game-root #modal-body .jr-deck > .jr-choice:hover {
     background: var(--ho-hover);
     box-shadow: var(--ho-shadow-sm);
     color: var(--ho-ink);
   }
   #game-root #modal-body :is(.dialogue-option.talk-action, .dialogue-option.dlg-main):hover,
-  #game-root #modal-body > .jr-choice.dlg-main:hover,
   #game-root #modal-body:has(> .slayer-buffs):not(:has(> .dialogue > b)) > .dialogue-options > .dialogue-option:first-child:hover,
   #game-root #modal-body:has(.pc-row.done) > .dialogue-options > .dialogue-option:first-child:hover {
     background: var(--ho-mint-hi);
   }
 }
 #game-root #modal-body .dialogue-option:not(.class-card, .path-card, .mrt-row):active,
-#game-root #modal-body > .jr-choice:active { translate: 0 2px; box-shadow: none; filter: none; }
+#game-root #modal-body .jr-deck > .jr-choice:active { translate: 0 2px; box-shadow: none; filter: none; }
 /* Keyboard focus: the windows' one mint ring (windowkit.css), over these rows' own shadow. */
 #game-root #modal-body :is(.dialogue-option, .jr-choice, .dlg-bye, .pc-hunt):focus-visible {
   outline: 2px solid var(--ho-ink);
@@ -353,29 +351,6 @@ body > #photo-mode .pm-btn:focus-visible { outline: 3px solid var(--ho-mint); ou
 @media (hover: hover) {
   #game-root #modal-body .talk .dlg-bye:hover { border-color: var(--ho-ink); background: var(--ho-hover); }
 }
-
-/* The first quest's ways in (journeyui.js): the way's name in bold navy and
-   what it means under it, the chevron at the end. */
-#game-root #modal-body > .jr-choice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  margin: 10px 0 0;
-  padding: 10px 16px;
-  border: 2px solid var(--ho-ink);
-  border-radius: 16px;
-  background: var(--ho-cream-hi);
-  box-shadow: var(--ho-shadow-sm);
-  color: var(--ho-ink);
-  font: 800 var(--fs-md) / 1.25 var(--font);
-  text-align: start;
-}
-#game-root #modal-body > .jr-choice > b { grid-area: 1 / 1; font-weight: 900; }
-#game-root #modal-body > .jr-choice > span { grid-area: 2 / 1; color: #2f4b4f; font-size: var(--fs-sm); font-weight: 700; }
-#game-root #modal-body > .jr-choice::after { grid-area: 1 / 2 / span 2; }
 
 /* Officer Aziz's contracts (cullingui.js): cream cards, the count as a small
    status pill (mint once done), a mint meter, the reward in gold and Hunt as

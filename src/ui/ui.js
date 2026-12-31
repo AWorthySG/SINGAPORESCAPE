@@ -233,7 +233,7 @@ import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheet
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
 import { battleBarFoe, renderBossBar, watchBossBarSize } from './bossbar.js';
-import { nextTrackerGoal, whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
+import { nextTrackerGoal, startTrackerGoal, whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
 import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from '../game/xptrack.js';
@@ -1332,6 +1332,7 @@ export class UI {
           if (this.game.world.towns.some(t => t.id === countryAction)) return this.openTownRaid(countryAction);
           return;
         }
+        if (e.target.closest?.('.trk-next')) return startTrackerGoal(this);
         const go = e.target.closest?.('.trk-direct-go');
         if (go) {
           const id = go.closest?.('[data-trk-id]')?.dataset.trkId;
@@ -1465,7 +1466,10 @@ export class UI {
     // The main quest follows the character save. Keep the device's other
     // selected objectives intact when this player switches or clears it.
     this._trkVisible = choices.size || lead ? rows.filter(({ id }) => id === mainId || id === lead || choices.has(id)) : rows.slice(0, 1);
-    const starterCard = starter && rows.length === 1;
+    // Bounties are available on day one, even when none have been picked.
+    // Count visible rows so they cannot squeeze the first action off screen.
+    const starterCard = starter && this._trkVisible.length === 1 && this._trkVisible[0].id === `next:${goal.key}`
+      && !this.phoneField?.readingGoals?.();
 
     const folded = this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, starterCard);
     this._trkSnapshot = {
@@ -1588,6 +1592,7 @@ export class UI {
       el.innerHTML = html;
       el.classList.toggle('trk-many', !!el.querySelector?.('.trk-multiple'));
       el.classList.toggle('trk-raid', !!el.querySelector?.('.oq-raid'));
+      el.classList.toggle('journey-active', !!el.querySelector?.('.trk-journey'));
       const list = el.querySelector?.('.trk-rows');
       if (list && scroll) list.scrollTop = scroll;
       if (openedFromPicker) this._modalOpener = el.querySelector('.trk-more') || el.querySelector('.trk-fold');
@@ -6575,7 +6580,10 @@ export class UI {
   // ---------------- Boss battle bar ----------------
   updateBossBar() {
     if (!this.el.bossBar) return;
-    const boss = battleBarFoe(this.game);
+    const phase = this.game.firstJourney?.phase;
+    const starting = this.modal?.kind === 'classpick' || (this._touchLayout?.matches
+      && (phase === 'offer' || phase === 'field' || phase === 'bank' || phase === 'explore'));
+    const boss = battleBarFoe(this.game, starting);
     if (boss && !this._battleCardFoe) this.lane?.onEngage?.();
     this._battleCardFoe = boss;
     this._renderClassPlaystyleCue();

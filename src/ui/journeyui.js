@@ -1,66 +1,151 @@
-import { chooseFirstJourney, chooseFirstDestination, FIRST_JOURNEY_PLACES, FIRST_JOURNEY_TITLE, skipFirstJourney } from '../game/firstjourney.js';
-import { bestSource } from '../game/whatnext.js';
+import {
+  chooseFirstJourney, chooseFirstDestination, firstJourneyGoal, journeyStep,
+  FIRST_JOURNEY_PLACES, FIRST_JOURNEY_REWARD, FIRST_JOURNEY_TITLE, resumeFirstJourney, skipFirstJourney,
+} from '../game/firstjourney.js';
+import { bestSource, runGoal } from '../game/whatnext.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { openBossPractice } from './bosspracticeui.js';
 import { finishResumeTask, resumeTaskText } from '../game/resumetask.js';
 
 const PLACES = {
-  'Bukit Timah': 'Explore the forest trails.',
-  'MacRitchie Reservoir': 'Find fishing spots by the water.',
-  Chinatown: 'Visit the market and meet Madam Tan.',
+  'Bukit Timah': ['bukit-timah', 'Follow the forest trails.'],
+  'MacRitchie Reservoir': ['macritchie-reservoir', 'Look for fishing spots by the water.'],
+  Chinatown: ['chinatown', 'Visit the market and meet Madam Tan.'],
 };
+
+function revealJourney(ui) {
+  if (ui.phoneField?.readingGoals?.()) ui.phoneField.close();
+  if (ui._touchLayout?.matches && !ui._collapse?.panelPinned) ui._closeSidePanel?.();
+}
+
+/** Leave the Journal in place if a route fails or a choice is still open. */
+export function runJourneyGoal(ui, goal) {
+  if (goal?.kind !== 'journey') return runGoal(ui.game, goal);
+  const moving = ['field', 'bank'].includes(ui.game.firstJourney?.phase);
+  const ok = runGoal(ui.game, goal);
+  if (moving && ok) revealJourney(ui);
+  return ok;
+}
+
+function part(parent, tag, style, text) {
+  const child = parent.ownerDocument.createElement(tag);
+  child.className = style;
+  if (text) child.textContent = text;
+  parent.appendChild(child);
+  return child;
+}
+
+function journeyProgress(parent, phase) {
+  const list = part(parent, 'ol', 'jr-progress');
+  list.setAttribute('aria-label', 'Quest progress');
+  const step = phase === 'done' ? 4 : journeyStep(phase);
+  ['Task', 'Bank', 'Explore'].forEach((name, i) => {
+    const stage = part(list, 'li', i + 1 < step ? 'complete' : '');
+    if (i + 1 === step) stage.setAttribute('aria-current', 'step');
+    part(stage, 'span', '', i + 1 < step ? '✓' : String(i + 1));
+    stage.append(name);
+  });
+}
 
 export function openFirstJourney(ui) {
   const game = ui.game;
+  if (!game.jobClass || ui.modal?.locked) return;
   game.firstJourney ||= { phase: 'offer' };
-  const j = game.firstJourney;
-  if (j.phase === 'done' || j.phase === 'skipped') {
-    return game.msg(j.phase === 'done' ? 'You have completed your first journey.' : 'You chose to explore independently.', 'system');
-  }
-  ui.openModal(FIRST_JOURNEY_TITLE, (body) => {
-    const choices = j.phase === 'explore' ? FIRST_JOURNEY_PLACES.map((name) => [name, PLACES[name], () => chooseFirstDestination(game, name)])
-      : j.phase === 'offer' ? [
-        ['Combat', 'Defeat a rat on the slopes, then bank some loot.', () => chooseFirstJourney(game, 'combat'), 'attack'],
-        ['Gathering', 'Chop a tree and take your first logs to the bank.', () => chooseFirstJourney(game, 'gather'), 'woodcutting'],
-      ] : [];
-    const hint = document.createElement('p');
-    hint.className = 'modal-hint';
-    hint.textContent = j.phase === 'explore' ? 'Visit a district of your choice to earn 250 coins for future trips.'
-      : 'Start with whichever sounds fun. You can leave this quest at any time.';
-    body.appendChild(hint);
-    // Each way to start is a mint row (its name bold, what it means under
-    // it); leaving the quest is a plain cream one (hudoverlays.css).
-    for (const [title, detail, choose, skill] of choices) {
-      const button = document.createElement('button');
+  ui.openModal(FIRST_JOURNEY_TITLE, body => {
+    body.replaceChildren();
+    const j = game.firstJourney;
+    const { phase } = j;
+    const box = part(body, 'section', 'jr-window');
+    box.dataset.phase = phase;
+    journeyProgress(box, j.paused || phase);
+    const hint = part(box, 'p', 'jr-hint');
+    const deck = part(box, 'div', 'jr-deck');
+    const error = part(box, 'p', 'jr-error');
+    error.setAttribute('role', 'status');
+    function choice(title, detail, src, go) {
+      const button = part(deck, 'button', 'jr-choice');
       button.type = 'button';
-      button.className = 'set-act jr-choice dlg-main';
-      const name = document.createElement('b'), line = document.createElement('span');
-      name.textContent = title;
-      line.textContent = detail;
-      if (skill) {
-        const art = document.createElement('img');
-        art.src = 'assets/icons/skill-' + skill + '.webp';
-        art.alt = '';
-        art.width = art.height = 54;
-        button.classList.add('jr-illustrated');
-        button.appendChild(art);
-      }
-      button.append(name, line);
-      button.addEventListener('click', () => { ui.closeModal(); choose(); });
-      body.appendChild(button);
+      const art = part(button, 'img', 'jr-picture');
+      art.src = 'assets/' + src + '.webp';
+      art.alt = '';
+      part(button, 'b', '', title);
+      part(button, 'span', '', detail);
+      button.onclick = () => {
+        // A tree can finish or an arrival can count while the sheet is open.
+        if (game.firstJourney !== j || j.phase !== phase) return openFirstJourney(ui);
+        go();
+      };
     }
-    const skip = document.createElement('button');
-    skip.type = 'button';
-    skip.className = 'set-act jr-choice';
-    skip.textContent = 'Explore independently';
-    skip.addEventListener('click', () => { skipFirstJourney(game); ui.closeModal(); });
-    body.appendChild(skip);
+    if (phase === 'done') {
+      hint.textContent = `You finished your first quest and earned ${FIRST_JOURNEY_REWARD} coins. You can find more quests in the Journal.`;
+      return;
+    }
+    if (phase === 'skipped') {
+      hint.textContent = j.paused ? 'Your place is saved. You can carry on from this step.' : 'You can start this quest whenever you like.';
+      choice(j.paused ? 'Resume quest' : 'See the first tasks', 'Check the route before setting off.', 'icons/ui-objective', () => {
+        if (resumeFirstJourney(game)) openFirstJourney(ui);
+      });
+      return;
+    }
+    const start = route => {
+      if (route && !chooseFirstJourney(game, route)) return;
+      const here = ui.modal;
+      if (runJourneyGoal(ui, firstJourneyGoal(game))) {
+        // Fare confirmation, or the bank itself, can already have opened.
+        if (ui.modal === here) ui.closeModal();
+      } else if (ui.modal === here) {
+        if (route) openFirstJourney(ui);
+        const prompt = body.querySelector('.jr-error');
+        if (prompt) prompt.textContent = 'No route is available right now. Try again in a moment.';
+      }
+    };
+    if (phase === 'offer') {
+      hint.textContent = `Pick a task to set off. Bank an item, then visit a district to earn ${FIRST_JOURNEY_REWARD} coins.`;
+      choice('Hunt a rat', 'Walk to a rat and attack it. You can bank the loot.', 'creatures/species/rat', () => start('combat'));
+      choice('Chop a tree', 'Walk to a tree and start cutting. You can bank a log.', 'icons/skill-woodcutting', () => start('gather'));
+    } else if (phase === 'explore') {
+      hint.textContent = `Where would you like to go? You’ll earn ${FIRST_JOURNEY_REWARD} coins when you arrive.`;
+      for (const name of FIRST_JOURNEY_PLACES) {
+        const [file, detail] = PLACES[name];
+        choice(name, detail, 'places/street-district-' + file, () => {
+          const here = ui.modal;
+          if (chooseFirstDestination(game, name)) {
+            if (ui.modal === here) ui.closeModal();
+            revealJourney(ui);
+          } else if (ui.modal === here) error.textContent = 'There’s no route there right now. Try another district.';
+        });
+      }
+    } else if (phase === 'bank') {
+      hint.textContent = 'Deposit one item or a coin. You can take it back out at any bank.';
+      choice('Go to bank', 'Walk to the nearest bank booth and open your backpack.', 'world/obj-bank_booth', () => start());
+    } else {
+      const fight = j.route === 'combat';
+      hint.textContent = fight ? 'Defeat a rat to finish the first step.' : 'Chop a tree to finish the first step.';
+      choice(fight ? 'Hunt a rat' : 'Find a tree', fight ? 'Approach a rat and start fighting.' : 'Walk to a nearby tree and start cutting.',
+        fight ? 'creatures/species/rat' : 'icons/skill-woodcutting', () => start());
+    }
+    const aside = part(box, 'div', 'jr-pause');
+    const pause = part(aside, 'button', '', phase === 'offer' ? 'Explore on my own' : 'Pause quest');
+    pause.type = 'button';
+    part(aside, 'span', '', 'Return in Settings under Opening quest.');
+    pause.onclick = () => {
+      if (game.firstJourney !== j || j.phase !== phase) return openFirstJourney(ui);
+      skipFirstJourney(game);
+      ui.closeModal();
+      revealJourney(ui);
+    };
   });
+  ui.modal.kind = 'first-journey';
 }
 
 const esc = (value) => String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function installJourneyNotices(ui) {
+  ui.game.bus.on('firstjourney', phase => {
+    if (phase !== 'done') return;
+    ui.lane?.push({ kind: 'note', key: 'first-journey-complete', priority: 2, ttl: 9500,
+      html: `<b>First quest complete</b> · You earned ${FIRST_JOURNEY_REWARD} coins.` });
+  });
   const previous = ui.noticeAct;
   ui.noticeAct = (action) => {
     if (action === 'resume-task' || action === 'dismiss-resume') {

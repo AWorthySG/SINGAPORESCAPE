@@ -2,13 +2,24 @@
 export const FIRST_JOURNEY_TITLE = 'A First Day in Kampong Glam';
 export const FIRST_JOURNEY_PLACES = ['Bukit Timah', 'MacRitchie Reservoir', 'Chinatown'];
 const ROUTES = new Set(['combat', 'gather']);
+const STEPS = ['field', 'bank', 'explore'];
+export const FIRST_JOURNEY_REWARD = 250;
+export const journeyStep = phase => Math.max(1, STEPS.indexOf(phase) + 1);
+
+// A pause never stores a reward or an automatic destination. An older
+// skipped save has no checkpoint and can opt into the offer again.
+function pauseRecord(route, step) {
+  return ROUTES.has(route) && STEPS.includes(step)
+    ? { phase: 'skipped', route, paused: step }
+    : { phase: 'skipped' };
+}
 
 export function loadFirstJourney(game, raw) {
   if (!raw || typeof raw !== 'object') return;
   const route = raw.route;
   const phase = raw.phase;
   if (phase === 'skipped') {
-    game.firstJourney = { phase };
+    game.firstJourney = pauseRecord(route, raw.paused);
     return;
   }
   if (!ROUTES.has(route) || !['field', 'bank', 'explore', 'done'].includes(phase)) {
@@ -26,7 +37,7 @@ const progress = (game, route) => route === 'combat' ? game.kills.rat || 0 : gam
 
 function change(game) {
   game.saveSoon = true;
-  game.bus.emit('firstjourney');
+  game.bus.emit('firstjourney', game.firstJourney.phase);
 }
 
 export function chooseFirstJourney(game, route) {
@@ -37,9 +48,21 @@ export function chooseFirstJourney(game, route) {
 }
 
 export function skipFirstJourney(game) {
-  if (game.firstJourney?.phase === 'done') return;
-  game.firstJourney = { phase: 'skipped' };
+  const j = game.firstJourney;
+  if (j?.phase === 'done' || j?.phase === 'skipped') return;
+  game.firstJourney = pauseRecord(j?.route, j?.phase);
   change(game);
+}
+
+export function resumeFirstJourney(game) {
+  const j = game.firstJourney;
+  if (!game.jobClass || j?.phase !== 'skipped') return false;
+  const { route, paused } = pauseRecord(j.route, j.paused);
+  game.firstJourney = paused
+    ? { phase: paused, route, baseline: progress(game, route) }
+    : { phase: 'offer' };
+  change(game);
+  return true;
 }
 
 export function updateFirstJourney(game, banked = false) {
@@ -55,10 +78,10 @@ export function updateFirstJourney(game, banked = false) {
   }
   if (j.phase === 'explore' && j.destination && game.currentZoneName === j.destination) {
     j.phase = 'done';
-    const qty = 250;
+    const qty = FIRST_JOURNEY_REWARD;
     const carried = game.inventory.add('coins', qty);
     if (carried < qty) game.bank.deposit('coins', qty - carried);
-    game.msg(`${FIRST_JOURNEY_TITLE} complete! You earned your first travel purse: ${qty} coins.`, 'level');
+    game.msg(`${FIRST_JOURNEY_TITLE} complete. You earned ${qty} coins.`, 'level');
     change(game);
   }
 }
@@ -81,9 +104,9 @@ export function firstJourneyGoal(game) {
   if (!game.jobClass || !j || j.phase === 'done' || j.phase === 'skipped') return null;
   const detail = {
     offer: ['Choose combat or gathering to help out in Kampong Glam.', 'Pick a task'],
-    field: j.route === 'combat' ? ['Defeat a rat. Loot goes to your bag.', 'Find a rat'] : ['Chop a tree to gather your first logs.', 'Find a tree'],
-    bank: ['Deposit an item or some coins at the bank.', 'Bank'],
-    explore: [j.destination ? `Travel to ${j.destination}.` : 'Choose a district to visit and earn 250 coins.', 'Explore'],
+    field: j.route === 'combat' ? ['Defeat a rat and take the loot to the bank.', 'Hunt a rat'] : ['Chop a tree and take the logs to the bank.', 'Find a tree'],
+    bank: ['Deposit one item or a coin at the bank.', 'Go to bank'],
+    explore: [j.destination ? `Travel to ${j.destination}.` : `Visit a district to earn ${FIRST_JOURNEY_REWARD} coins.`, 'Explore'],
   }[j.phase];
-  return { key: `journey:${j.phase}:${j.destination || ''}`, kind: 'journey', icon: '✦', title: FIRST_JOURNEY_TITLE, text: detail[0], go: detail[1] };
+  return { key: `journey:${j.phase}:${j.destination || ''}`, kind: 'journey', step: journeyStep(j.phase), icon: '✦', title: FIRST_JOURNEY_TITLE, text: detail[0], go: detail[1] };
 }

@@ -55,6 +55,7 @@ test('practice taps land on the drawn tile, with space to see the melee and crow
 function player(id) {
   const g = new Game({ wildTrees: false });
   g.newGame();
+  g.checkAchievements(true); // Same baseline as Game.start, before any class awards.
   g.chooseClass(id);
   return g;
 }

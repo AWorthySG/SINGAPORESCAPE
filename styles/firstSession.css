@@ -260,3 +260,117 @@
   #modal-body .lane-icon :is(img,svg) { width: 40px; height: 40px; }
   #modal-body .class-trial-skills kbd { position: absolute; top: 6px; right: 6px; }
 }
+
+/* The first quest carries the same three steps from the field into the
+   journal and bank. The whole tracker row is a button, including its chip. */
+#game-root #quest-tracker .trk-next.trk-journey {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 5px;
+  align-items: center; white-space: normal; min-height: 44px;
+}
+#game-root #quest-tracker .trk-journey .trk-next-text { line-height: 1.2; text-wrap: balance; }
+#game-root #quest-tracker .trk-journey span.trk-go { margin: 0; padding-inline: 8px; }
+#game-root #modal-window:has(.jr-window) {
+  width: min(890px,96vw); --window-limit: 93dvh; max-height: min(100%,var(--window-limit));
+}
+#game-root #modal-body:has(> .jr-window) { padding: clamp(10px,2.5vw,20px); }
+.jr-window { display: grid; gap: 14px; color: var(--wk-ink); }
+.jr-progress { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; padding: 0; margin: 0; list-style: none; }
+#game-root #modal-body .jr-progress li {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 850 var(--fs-xs)/1.3 var(--font); color: #435453;
+  padding: 6px 2px; background: #ede5d6; border-radius: 11px;
+}
+.jr-progress li span {
+  display: grid; place-items: center; width: 22px; height: 22px;
+  border-radius: 50%; background: #fffdf7; color: #23443d;
+}
+#game-root #modal-body .jr-progress .complete { background: #d5efda; color: #164536; }
+#game-root #modal-body .jr-progress [aria-current] {
+  background: #20524e; color: #fffaf0; box-shadow: 0 2px 0 #162d32;
+}
+.jr-progress [aria-current] span { background: #ffda80; color: #263332; }
+#game-root #modal-body .jr-hint { margin: 0; font: 740 var(--fs-md)/1.38 var(--font); text-wrap: pretty; }
+.jr-deck { display: grid; gap: 12px; }
+#game-root #modal-body .jr-deck > .jr-choice {
+  --jr-paper: #faead1;
+  display: grid; grid-template-columns: clamp(70px, 20vw, 98px) minmax(0,1fr) auto;
+  grid-template-rows: auto auto; align-items: center; gap: 3px 12px;
+  width: 100%; min-height: 44px; padding: 9px 12px 9px 9px;
+  background: linear-gradient(145deg,#fffdf8,#fff6e3);
+  border: 2px solid #244443; border-radius: 16px;
+  color: #192f36; text-align: start; white-space: normal; overflow-wrap: anywhere;
+  box-shadow: inset 0 -3px #d9bb823b, 0 3px #31564f, 0 6px 10px #51411a16;
+}
+#game-root #modal-body .jr-deck > .jr-choice:nth-child(2) { --jr-paper: #daefdf; }
+#game-root #modal-body .jr-deck > .jr-choice:nth-child(3) { --jr-paper: #fae0d2; }
+.jr-picture {
+  grid-area: 1 / 1 / 3; width: 100%; height: 76px; object-fit: contain;
+  padding: 3px; border-radius: 12px; background: radial-gradient(#fffefa, var(--jr-paper));
+  box-shadow: inset 0 0 0 1px #604b211f;
+}
+.jr-choice b { grid-area: 1 / 2; align-self: end; font: 950 var(--fs-lead)/1.15 var(--font); }
+.jr-choice span { grid-area: 2 / 2; align-self: start; color: #354f51; font: 700 var(--fs-sm)/1.32 var(--font); }
+#game-root #modal-body .jr-deck > .jr-choice::after { grid-area: 1 / 3 / 3; }
+#game-root #modal-body .jr-deck > .jr-choice:is(:hover,:focus-visible) { background: #d9f5df; }
+#game-root #modal-body .jr-deck > .jr-choice:active { box-shadow: none; translate: 0 2px; }
+#game-root #modal-body .jr-error { color: #8d332a; margin: 0; font-weight: 750; }
+.jr-window :is(.jr-error,.jr-deck):empty { display: none; }
+.jr-pause { display: flex; align-items: center; gap: 9px; color: #405550; font-size: var(--fs-xs); line-height: 1.3; }
+#game-root #modal-body .jr-pause button {
+  padding: 6px 10px; flex: none; min-height: 44px; color: #194e49;
+  background: #fffcf5; border: 1px solid #65827b; border-radius: 12px;
+  font: 850 var(--fs-xs)/1.2 var(--font); white-space: normal; max-width: 48%;
+}
+#game-root #modal-body .jr-pause button:hover { background: #f9e3b9; }
+@media (min-width: 660px) {
+  .jr-window[data-phase="offer"] .jr-deck { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .jr-window[data-phase="explore"] .jr-deck { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #game-root #modal-body .jr-window[data-phase="explore"] .jr-choice {
+    grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto auto 1fr; gap: 5px;
+    padding: 10px 12px 14px;
+  }
+  .jr-window[data-phase="explore"] .jr-picture { grid-area: 1 / 1 / 2 / -1; height: clamp(78px,20dvh,162px); }
+  .jr-window[data-phase="explore"] b { grid-area: 2 / 1; align-self: center; }
+  .jr-window[data-phase="explore"] .jr-choice span { grid-area: 3 / 1 / 4 / -1; }
+  #game-root #modal-body .jr-window[data-phase="explore"] .jr-choice::after { grid-area: 2 / 2; }
+}
+@media (max-height: 510px) {
+  #game-root #modal-window:has(.jr-window) { --window-limit: 95dvh; }
+  #game-root #modal-window:has(.jr-window) #modal-title { min-height: 46px; padding-block: 9px; }
+  #game-root #modal-body:has(> .jr-window) { padding-block: 7px 14px; }
+  .jr-window { gap: 8px; }
+  #game-root #modal-body .jr-hint { font-size: var(--fs-sm); }
+  #game-root #modal-body .jr-deck > .jr-choice { padding: 6px; gap: 3px 8px; grid-template-columns: 72px minmax(0,1fr) auto; }
+  #game-root #modal-body .jr-window[data-phase="explore"] .jr-choice { padding: 6px 8px; gap: 3px; }
+  .jr-window[data-phase="explore"] .jr-picture { height: 58px; }
+  #game-root #modal-body .jr-choice b { font-size: var(--fs-md); }
+  #game-root #modal-body .jr-choice span { font-size: var(--fs-xs); }
+}
+@media (max-width: 365px) {
+  #game-root #modal-body .jr-deck > .jr-choice { gap: 4px 8px; grid-template-columns: 60px minmax(0,1fr) auto; }
+  .jr-picture { height: 66px; }
+  #game-root #modal-body .jr-progress li { gap: 3px; }
+}
+#game-root #modal-window .jr-bank {
+  display: grid; grid-template-columns: 52px minmax(0,1fr) auto; gap: 8px 10px;
+  align-items: center; margin-bottom: 12px; padding: 12px;
+  background: linear-gradient(135deg,#fff8dc,#ffebbd);
+  border: 2px solid #69502b; border-radius: 15px;
+  color: #242f32; box-shadow: 0 2px #6d563636;
+}
+#game-root #modal-window .jr-bank.ready { background: #ddf5e4; border-color: #24504a; }
+.jr-bank > span { display: grid; place-items: center; }
+.jr-bank > div { display: grid; gap: 2px; line-height: 1.25; }
+.jr-bank b { font-weight: 950; }
+.jr-bank > div span { font-size: var(--fs-sm); }
+#game-root #modal-window .jr-bank button {
+  padding: 7px 14px; min-height: 44px; background: #8fdcac;
+  font: 900 var(--fs-sm)/1.2 var(--font); color: #14202b;
+  border: 2px solid #163639; border-radius: 13px; box-shadow: 0 2px 0 #1d4141;
+}
+#game-root #modal-window .jr-bank button:hover { background: #b0edc8; }
+#game-root #modal-window .jr-bank button:active { translate: 0 2px; box-shadow: none; }
+@media (max-width: 650px) {
+  #game-root #modal-window .jr-bank { grid-template-columns: 52px minmax(0,1fr); padding: 8px 10px 10px; }
+  .jr-bank button { grid-column: 1 / -1; }
+}

@@ -34,6 +34,19 @@ test('focusing an ordinary monster previews its XP bonus before attacking', () =
   assert.equal(model.selectedXp, null);
 });
 
+test('the opening guide can hide passive proximity without hiding a selection or an attacker', () => {
+  const player = { x: 0, y: 0, alive: true };
+  const hen = { x: 1, y: 0, alive: true, attackable: true, def: { level: 1 } };
+  const game = { player, npcs: [hen], interactTarget: { kind: 'npc', ref: hen } };
+  assert.equal(battleBarFoe(game, true), null);
+  assert.equal(battleBarFoe(game), hen);
+  game.worldSelection = game.interactTarget;
+  assert.equal(battleBarFoe(game, true), hen);
+  game.worldSelection = null;
+  hen.target = player;
+  assert.equal(battleBarFoe(game, true), hen);
+});
+
 test('a pinned boss and the selected monster each show their own bonus until the target falls', () => {
   const player = { x: 0, y: 0, alive: true };
   const boss = { x: 1, y: 0, hp: 10, maxHp: 10, alive: true, name: 'Boss', target: player, def: { level: 200, boss: true } };

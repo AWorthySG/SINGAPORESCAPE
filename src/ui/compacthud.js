@@ -238,6 +238,7 @@ export class CompactHud {
    *  automatically fold an untouched tracker while Immersive HUD is on. */
   foldObjectives(rows, starter) {
     if (this.ui.phoneField?.readingGoals()) return false;
+    if (rows.length === 1 && rows[0]?.id?.startsWith('next:journey:')) return false;
     if (!this.ui._touchLayout?.matches || this.game.immersiveHud === false || starter ||
         !rows.length || this.trackerPinned) return false;
     const t = this.clock(), key = objectiveKey(rows);
