@@ -72,7 +72,12 @@ export class MobileBattleBudget {
 // Keep time for the GPU, compositing, touch feedback and warnings. The
 // clock starts before the simulation work so slow ticks also defer polish.
 export function mobileDetailDeadline(game, start) {
-  if (!mobileBattleEnabled(game)) return 0;
+  // Laptops and tablets can heat up too. Reuse the existing automatic
+  // governor's sustained-load signal, without training a second governor
+  // or changing a manually selected detail level.
+  const strained = game?.graphicsProfile === 'automatic' && !game.photoMode &&
+    (game.autoRenderStep >= 1 || game.heatLevel >= 2 || game.performanceStats?.hitches?.easing('detail', start));
+  if (!strained && !mobileBattleEnabled(game)) return 0;
   const hz = Math.min(120, Math.max(30, game.worldFrameTarget || 60));
   return start + 610 / hz;
 }

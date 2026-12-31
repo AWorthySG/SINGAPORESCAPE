@@ -274,18 +274,23 @@ function locals(scene,row) {
       figures.ellipsoid(x,y+h*.5,z,w*.5,h*.5,w*.51,0x64b9ad,9,6);
     }
   }
-  const top=box?.top||view.onScreen(x,y+h,z);
+  const top=box?.top||view.onScreen(x,y+h,z,row.top??={});
   if (!top) return;
   const radius=clamp(Math.max(w,h*.59)*.494,.221,2.62);
-  const loc={x,y,z,yaw,w,h,top,base:pt};
+  // The actor's weakly held row already owns the foot projection. Reuse
+  // the other points too, clearing a boss part selected on the last frame.
+  const loc=row.location??={};
+  loc.x=x;loc.y=y;loc.z=z;loc.yaw=yaw;loc.w=w;loc.h=h;
+  loc.top=top;loc.base=pt;loc.aim=null;
   if(!game.world.country)nightLantern(scene,n,loc);
   if(parts) projectParts(scene,n,parts,loc);
   locations.set(n,loc);
   shadows.at(x,z,radius*1.14,radius*.799,.419);
   if (!n.alive) return;
-  const ground=box?.base||{...pt,y:pt.y+radius*.59*pt.scale};
-  const height=Math.max(ground.y-top.y,pt.scale*radius);
-  view.hit('npc',n,ground,box?.w||w*pt.scale,height);
+  const ground=box?.base||pt;
+  const drop=box?.base?0:radius*.59*pt.scale;
+  const height=Math.max(ground.y+drop-top.y,pt.scale*radius);
+  view.hit('npc',n,ground,box?.w||w*pt.scale,height,-drop,row.hit??={});
   if (game.photoMode) return;
   if (focused) scene.ring(x,z,Math.max(.485,radius*1.23),n.attackable?0xf44438:0xffd053,.063);
   else if (firstDayContract(game,n)) scene.ring(x,z,.39,0x75c9b6,.037);

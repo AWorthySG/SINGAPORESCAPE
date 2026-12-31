@@ -341,6 +341,18 @@ export class DepthView {
     if (this._clip) { this.g.restore(); this._clip = false; }
   }
 
+  releaseForWorld() {
+    this.finish();
+    for (const buf of [this._full?.buf, this._capped?.buf, this._cueCanvas]) {
+      if (buf) buf.width = buf.height = 0;
+    }
+    this._full = this._capped = this._cueCanvas = this._cueContext = null;
+    this.buf = this.g = this.tier = this.relief = null;
+    this._sil = new WeakMap();
+    this._actorArt = {};
+    this._heroArt.clear();
+  }
+
   /** One of the layer's canvases with its 2D context, or null without one. */
   _slot() {
     try {

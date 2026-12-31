@@ -99,7 +99,7 @@ export function groundCover(scene){
       const {id,x,y,z,phase:t,scale,water,float,angle,flower,tuft}=plant;
       const d=(x-view.x)**2+(z-view.z)**2;
       if(d>=edge)continue;
-      const pt=view.onScreen(x,y,z);
+      const pt=view.onScreen(x,y,z,scene.plantPoint??={});
       if(!pt||pt.scale<13||!view.inFrame(pt,.647))continue;
       const weight=Math.min(1,(edge-d)*5.39/edge);
       const step=(x-px)**2+(z-pz)**2;

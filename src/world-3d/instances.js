@@ -1,5 +1,6 @@
 import { Steps, stepsOn, stepsOff } from './stride.js';
 import { Mesh } from '../preview-3d/mesh.js';
+import { ModelCache } from '../preview-3d/modelCache.js';
 import { bindMesh, program, uniforms, viewpoint } from '../preview-3d/paint.js';
 import { elevation } from './view.js';
 
@@ -91,9 +92,10 @@ export class Instances {
     this.bake=new Mesh();
     this.packer=new StationaryMesh(gl);
     this.list=[];
-    this.items=new Map();
+    this.items=new ModelCache();
     this.bytes=0;
     this.frame=0;
+    this.activeMs=this.nextTrim=0;
     this.ext=gl.getExtension('ANGLE_instanced_arrays');
     this.stream=gl.createBuffer();
     this.transforms=new Float32Array(8*512);
@@ -103,6 +105,14 @@ export class Instances {
     this.list.length=0; this.frame++;
     this.scene=scene;
     this.view=scene.view;
+    // A suspended tab shouldn't come back to an empty model cache.
+    const dt=Math.min(100,Math.max(0,scene.dt||0));
+    this.activeMs+=dt;
+    this.bake.reset(dt);
+    if(!this.learning){
+      this.steps.rest.reset(dt);
+      this.steps.pose.reset(dt);
+    }
     this.compact=scene.small||scene.game.lowFx||scene.game.desktopEco;
     this.qty=0;
     this.vertexCount=0;
@@ -145,6 +155,7 @@ export class Instances {
       if(npc&&!far)this.newFoes++;
       this.built++;
       model=this.packer.upload(gl,bake);
+      items.set(id,model);
       this.bytes+=model.bytes;
       if(learn){
         if(this.steps.begin())this.learning=model;
@@ -157,8 +168,8 @@ export class Instances {
       this.pendingStride={model,draw,sample,coarse};
     }
     if(model.frame!==this.frame){
-      items.delete(id);items.set(id,model);
       model.frame=this.frame;
+      model.seen=this.activeMs;
       model.at.length=0;
       this.list.push(model);
     }
@@ -211,10 +222,22 @@ export class Instances {
     // modest headroom on either side of a detail transition.
     const budget=(compact?19:36)*1024*1024;
     while(this.bytes>budget||items.size>(compact?156:256)){
-      const [key,old]=items.entries().next().value;
-      if(old.frame===frame)break;
-      this.release(old);
-      items.delete(key);
+      if(items.oldest.frame===frame)break;
+      this.release(items.shift());
+    }
+    // After leaving a district the old buffers could otherwise stay until
+    // the next crowded area. Retire at most one cold model per interval,
+    // including its optional face and stride data. Hits keep it at the tail.
+    if(this.activeMs>=this.nextTrim){
+      this.nextTrim=this.activeMs+250;
+      const cold=items.oldest;
+      const {game}=this.scene;
+      const pressure=game.graphicsProfile==='automatic'&&!game.photoMode&&
+        (game.heatLevel>=2||game.autoRenderStep>=2||game.performanceStats?.hitches?.easing('memory'));
+      const age=pressure?20000:compact||this.scene.compact?45000:90000;
+      if(cold&&cold.frame!==frame&&this.activeMs-cold.seen>=age){
+        this.release(items.shift());
+      }
     }
     if(!this.ext)return;
     if(this.transforms.length<this.qty*8)this.transforms=new Float32Array(this.qty*10);

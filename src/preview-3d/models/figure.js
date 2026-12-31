@@ -3,6 +3,7 @@ import { portrait, portraitFit } from './atelier/form.js';
 import { mascot } from './mascot.js';
 import { wash } from './wash.js';
 import { Mesh } from '../mesh.js';
+import { ModelCache } from '../modelCache.js';
 
 export const ink=0x211b32, skin=0xffedc2, pearl=0xfff8e5, brass=0xad592c, gold=0xffbd32, gleam=0xffed95;
 export const leather=0x733627, silver=0xc7dcf0, steel=0x577299;
@@ -10,7 +11,11 @@ export const sides=[-1,1], tau=Math.PI*2;
 
 // Ready-to-draw parts live in a bounded LRU. Switching through the entire
 // roster on a phone must not retain 57 highly detailed outfits in RAM.
-const parts=new Map();
+const parts=new ModelCache();
+// The cached copy owns its exact-size arrays. Reuse just two small work
+// meshes, so a new wave of outfits doesn't allocate 288 KiB per part.
+// Taking a builder out of the pool also makes nested parts independent.
+const builders=[];
 let floats=0;
 export function rigid(m,key,draw,detail=0) {
   if(detail)key+='/lod/'+detail;
@@ -21,21 +26,21 @@ export function rigid(m,key,draw,detail=0) {
   if(m.tailored)key+='/wear';
   let data=parts.get(key);
   if (!data) {
-    const part=new Mesh();
-    if(detail)part.coarse=detail;
+    const part=builders.pop()||new Mesh();
+    part.coarse=detail||undefined;
     part.paint=m.paint;part.tailored=m.tailored;
     part.material=m.material;part.swatches=m.swatches;
     draw(part);
     wash(part,key);
     data=part.copy();
-    floats+=data.length;
-    while (floats>3200000 && parts.size) {
-      const oldest=parts.keys().next().value;
-      floats-=parts.get(oldest).length;
-      parts.delete(oldest);
+    if(builders.length<2&&part.data.length<=9*32768){
+      part.reset();
+      builders.push(part);
     }
-  } else parts.delete(key);
-  parts.set(key,data);
+    floats+=data.length;
+    while (floats>3200000 && parts.size) floats-=parts.shift().length;
+    parts.set(key,data);
+  }
   m.append(data);
 }
 

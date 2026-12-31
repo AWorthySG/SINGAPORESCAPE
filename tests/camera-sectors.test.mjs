@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Camera } from '../src/preview-3d/camera.js';
+import { ModelCache } from '../src/preview-3d/modelCache.js';
 import { CameraSectors } from '../src/world-3d/sectors.js';
 import { ObjectWindow } from '../src/render/objectWindow.js';
 import { Ground } from '../src/world-3d/ground.js';
@@ -69,7 +70,7 @@ test('only the current camera keeps its terrain pages and the resident limit sta
   const w = { width: 400, height: 280 }, cam = new Camera();
   cam.sectors = new CameraSectors();
   cam.distance = cam.zoom;
-  const pages = new Map();
+  const pages = new ModelCache();
   const ground = Object.assign(Object.create(Ground.prototype), {
     active: [], pages, sorted: [], spares: [], patch: (_, x, z) => ({ x, z }),
     gl: { deleteBuffer() {}, deleteTexture() {} },

@@ -5,6 +5,7 @@ import { damageNumber } from '../core/utils.js';
 import { CombatClarity } from '../render/combatClarity.js';
 import { splatMotion } from '../render/juice.js';
 import { clamp } from '../preview-3d/camera.js';
+import { ModelCache } from '../preview-3d/modelCache.js';
 import { position } from './characters.js';
 import { drawOrders } from './city/queue.js';
 import { drawParts } from './bossParts.js';
@@ -31,8 +32,8 @@ function fallsIn(pt,view) {
 export class Overlay {
   constructor() {
     this.clarity=new CombatClarity();
-    this.names=new Map();
-    this.amounts=new Map();
+    this.names=new ModelCache();
+    this.amounts=new ModelCache();
     this.orders=[]; this.labels=[]; this.taken=[]; this.illumination=[]; this.parts=[];
   }
   begin(scene) {
@@ -80,7 +81,7 @@ export class Overlay {
     const rows=wrapped(g,text,width,available);
     const measured=rows.length>1?Math.max(...rows.map(t=>g.measureText(t).width)):width;
     entry={rows,measured};
-    if(this.names.size>=384)this.names.clear();
+    if(this.names.size>=384)this.names.shift();
     this.names.set(key,entry);
     return entry;
   }
@@ -159,7 +160,7 @@ export class Overlay {
       let width=this.amounts.get(key);
       if(width==null){
         width=Math.min(g.measureText(amount).width+5,view.width*.77);
-        if(this.amounts.size>=512)this.amounts.clear();
+        if(this.amounts.size>=512)this.amounts.shift();
         this.amounts.set(key,width);
       }
       const dx=e.below?0:side*(Math.max(Math.abs(e.fan||0),1.25)*13+width*.28)+(calm?0:motion.dx);
