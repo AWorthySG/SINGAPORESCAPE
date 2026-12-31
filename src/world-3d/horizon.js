@@ -187,9 +187,9 @@ class MobileSkyline {
 }
 
 export class Horizon {
-  constructor(gl) {
+  constructor(gl,shared=null) {
     // The character and equipment portrait views reuse this painter.
-    this.painter=new Painter(gl);
+    this.painter=shared||new Painter(gl);
     this.stream=gl.createBuffer();
     this.mesh=new Mesh();
     this.mesh.coarse=1;
@@ -200,7 +200,7 @@ export class Horizon {
     this.layers=null;
     if(view.pitch>Math.atan(view.height*.5/view.focal)+.188)return;
     this.cloudLight=null;
-    if(!game.lowFx&&!game.desktopEco&&!game.fxTrim&&!(game.autoRenderStep>=1)&&
+    if(!scene.compact&&!game.lowFx&&!game.desktopEco&&!game.fxTrim&&!(game.autoRenderStep>=1)&&
       (!scene.small||game.photoMode)&&view.forward[1]+view.up[1]*view.height*.5/view.focal>.013){
       if(this.clouds===undefined){
         try{this.clouds=new CloudBank(gl);}catch{this.clouds=null;}
@@ -210,7 +210,7 @@ export class Horizon {
     const m=this.mesh;
     const home=!game.world.country,malay=game.world.country==='Malaysia';
     const time=light.clock;
-    const detail=!game.lowFx&&!game.desktopEco;
+    const detail=!scene.compact&&!game.lowFx&&!game.desktopEco;
     const arc=Math.atan(view.width/(2*view.focal))+.314;
     const face=(a,r,y,fn)=>{
       if(Math.cos(a-angle)<Math.cos(arc))return;

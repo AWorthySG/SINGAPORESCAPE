@@ -49,6 +49,9 @@ export function prepareHero(scene,frame,dt) {
   const step=p.quickStep;
   const classId=frame?.jobClass||game.jobClass||'novice';
   const vehicle=!work&&['grab_driver','bus_captain','delivery_rider'].includes(classId);
+  // The rig and the conversions from tile reach to local tool/hand space
+  // need the same scale, including on the very first idle frame.
+  const scale=vehicle ? .8 : .853;
   const target=work?frame.workTarget||p.action?.obj:fighting?frame.rideTarget||p.swingAim?.target||p.target:step&&p.target?.alive?p.target:p.isMoving?null:scene.speaker||p.target;
   let yaw=yawOf(frame?.look?.facing||p.facing),reach,bank;
   if (!target && !work && !fighting && !frame?.look && !game.aim && !game.casting &&

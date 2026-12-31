@@ -2,6 +2,14 @@
 
 Use [the online adventure](https://adventure.a-worthy.com/) for a shared character. Choose **2.5D** or **3D** on the title screen. For a direct link, open [the 3D view](https://adventure.a-worthy.com/?view=3d) or [the 2.5D view](https://adventure.a-worthy.com/?view=2d). Both use the same account and save.
 
+## Opening 3D on a phone
+
+Choose **3D** and then **Begin adventure**. The title screen shows when the game is downloading the world and when graphics are starting. Choose **2.5D** at any point to cancel. A late download cannot change your view after you cancel.
+
+[Open 3D Lite](https://adventure.a-worthy.com/?view=3d&render=lite) to use the same world, models and controls with simpler lighting, water and shadows. **Low** and **Endurance** use Lite when entering 3D. In the camera menu, **Use detailed 3D** and **Use 3D Lite** switch the renderer for this session.
+
+A stalled download gets a second route after nine seconds. If neither route finishes within 27 seconds, use **Retry 3D Lite**. If it fails again, share the short code shown on the title screen or under **Settings → Display**. For example, **3D-DOWNLOAD** means the scene files could not be fetched, while **3D-PLAYER** points to preparing the player model. There is no need to clear your saved data.
+
 ## While playing
 
 - Use the view control next to the minimap or choose **Settings → Display**. Changing the camera keeps the current character, location, equipment, activities and party. Camera preferences stay on the device.

@@ -167,6 +167,31 @@ function buildPreview(out, dir, sharedEntry = '', browser3D = false) {
   writeFileSync(join(out, dir, 'index.html'), html.replace(tag, `<script type="module" src="${file}"></script>`));
 }
 
+// WebKit can retain a rejected module record for the life of the tab.
+// Give the world a second, independently loadable entry point. Pack only
+// lazy dependencies: the character, data tables and other modules already
+// evaluated by the main page must be the same JS objects in both paths.
+// There is no request for this file until someone chooses a 3D view.
+function worldPack(out, outputs, entryKey, rel) {
+  const world = Object.keys(outputs).find(k => outputs[k].entryPoint === 'src/world-3d/scene.js');
+  if (!world) return '';
+  const shared = new Set();
+  function visit(k) {
+    if (shared.has(k) || !outputs[k]) return;
+    shared.add(k);
+    for (const dep of outputs[k].imports) if (dep.kind === 'import-statement') visit(dep.path);
+  }
+  visit(entryKey);
+  // Every bundle is a sibling in js/. Leave imports of the eager graph
+  // relative so the recovery entry also works under a subdirectory.
+  const externals = [...shared].map(k => '--external:*/' + rel(k).split('/').pop());
+  const packed = esbuild([world, '--bundle', '--format=esm', '--minify', '--target=safari15.4',
+    '--legal-comments=none', '--log-level=warning', ...externals]);
+  const path = 'js/chunk-' + hash8(packed).toUpperCase() + '.js';
+  writeFileSync(join(out, path), packed);
+  return path;
+}
+
 /** Builds the site into `out` and returns what it wrote (paths relative to `out`). */
 export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D = false, online = false, log = console.log } = {}) {
   if (online && browser3D) throw new Error('Choose either --online or --static-3d');
@@ -216,9 +241,12 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D 
   // Chunks the entry imports statically are needed at once: preload them beside it.
   const eager = outputs[entryKey].imports.filter((i) => i.kind === 'import-statement').map((i) => rel(i.path));
   const scripts = Object.keys(outputs).filter((k) => k.endsWith('.js')).map(rel);
+  const directWorld = sharedPages ? worldPack(out, outputs, entryKey, rel) : '';
+  if (directWorld && !scripts.includes(directWorld)) scripts.push(directWorld);
 
   // 2. Stylesheets, joined in the page's order and minified.
   let html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  if (directWorld) html = html.replace('</head>', `  <meta name="aw-world-pack" content="${directWorld}">\n</head>`);
   const sheets = [...html.matchAll(STYLE_LINK)].map((m) => m[1]);
   if (!sheets.length) throw new Error('index.html links no stylesheets in styles/');
   const joined = sheets.map((s) => `/* ${s} */\n${readFileSync(join(ROOT, s), 'utf8')}`).join('\n');

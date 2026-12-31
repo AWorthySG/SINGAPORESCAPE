@@ -214,6 +214,27 @@ export class IslandGround {
     return !!this.gl && !this.gl.isContextLost();
   }
 
+  // A phone can have enough GPU memory for either view by itself. Drop
+  // the inactive terrain context, its sprite atlases and its full-screen
+  // buffers before opening the 3D view. The next 2.5D frame reopens lazily.
+  releaseForWorld() {
+    const {canvas,gl}=this;
+    if (!canvas) return;
+    this._groundSprites?.compression.cancel();
+    this.effects?.retire();
+    this.canvas=this.gl=null;
+    this.attempted=false;
+    this._layers.length=this._drawList.length=0;
+    this.chunks.clear();
+    this.world=this.terrain=this.relief=null;
+    this.ground=this.overlay=this.corners=this.texture=this.meadow=null;
+    this._groundSprites=this._sprites=this._stillGround=null;
+    this.effects=this.timer=null;
+    this.groundSpriteCount=0;
+    if (gl&&!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
+    canvas.width=canvas.height=0;
+  }
+
   _open() {
     this.attempted = true;
     if (typeof document === 'undefined') return;
@@ -221,6 +242,7 @@ export class IslandGround {
       if (!this.canvas) {
         const canvas = this.canvas = document.createElement('canvas');
         canvas.addEventListener('webglcontextlost', (event) => {
+          if (canvas !== this.canvas) return;
           event.preventDefault();
           this._groundSprites?.compression.cancel();
           // After a lost context, restore with a smaller texture budget.
@@ -237,6 +259,7 @@ export class IslandGround {
           this.onContextChange?.(false);
         });
         canvas.addEventListener('webglcontextrestored', () => {
+          if (canvas !== this.canvas) return;
           this._open();
           this.onContextChange?.(!!this.gl);
         });

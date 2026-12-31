@@ -6221,8 +6221,13 @@ export class UI {
     group.appendChild(profiles);
     index('Graphics', profiles.querySelector('select'));
     this.viewSwitch = mk(this.game.camera.view3d ? 'Switch to 2.5D' : 'Play this character in 3D',
-      () => this.setWorldView?.(!this.game.camera.view3d));
+      () => this.toggleWorldView?.());
     this.viewSwitch.classList.add('set-wide');
+    this.viewStatus=group.appendChild(document.createElement('p'));
+    this.viewStatus.className='set-wide set-hint';
+    this.viewStatus.setAttribute('role','status');
+    this.viewStatus.hidden=true;
+    this.syncWorldStatus?.();
     addZoomSetting(this, group, index);
     mk('3D player guide',()=>this.openGuide3D()).classList.add('set-wide');
     mk('Practise all classes in 3D',()=>visitStudio(this,'practice')).classList.add('set-wide');

@@ -2,6 +2,7 @@ import { sightFragment, sightUniforms } from '../preview-3d/sight.js';
 import { bindRelief, grainSample } from '../preview-3d/relief.js';
 import { sampleVertex, sampleFragment } from './sun.js';
 import { program, uniforms, viewpoint, bindMesh } from '../preview-3d/paint.js';
+import { terrainVertex, terrainFragment } from './compact.js';
 
 // The same layout as Mesh, with UV and a per-vertex water weight in place
 // of the surface normal. Geometry is kept in island coordinates.
@@ -185,6 +186,12 @@ const fragment=fine=>`
 export class Surfaces {
   constructor(gl,sun,reflection) {
     this.gl=gl; this.sun=sun; this.reflection=reflection;
+    if(!sun){
+      this.p=program(gl,terrainVertex,terrainFragment);
+      this.u=uniforms(gl,this.p,'eye right up forward focal page illustration clock tint mist haze leadWindow otherWindow');
+      this.stream=gl.createBuffer();
+      return;
+    }
     // Older mobile WebGL 1 drivers only support mediump for fragments.
     const highp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision;
     const shader=s=>highp?s:s.replaceAll('highp','mediump');
@@ -201,16 +208,18 @@ export class Surfaces {
     const {gl,u}=this;
     gl.useProgram(this.p);
     viewpoint(gl,u,view);
-    this.sun.bind(u,view);
-    bindRelief(gl,u);
-    gl.uniform1f(u.relief,this.sun.detail?1:0);
+    if(this.sun){
+      this.sun.bind(u,view);
+      bindRelief(gl,u);
+      gl.uniform1f(u.relief,this.sun.detail?1:0);
+      this.reflection.bind(u);
+      gl.uniform4fv(u.sunRay,light.sunRay);
+      gl.uniform1f(u.wet,light.wet);
+    }
     gl.uniform1f(u.illustration,illustration?1:0);
     sightUniforms(gl,u,view);
-    this.reflection.bind(u);
-    gl.uniform4fv(u.sunRay,light.sunRay);
     gl.uniform1i(u.page,0);
     gl.uniform1f(u.clock,light.clock%12000);
-    gl.uniform1f(u.wet,light.wet);
     gl.uniform1f(u.haze,view.distance*.88);
     gl.uniform3fv(u.tint,light.tint);
     gl.uniform3fv(u.mist,light.mist);
@@ -223,7 +232,8 @@ export class Surfaces {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mipmap?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+    if(canvas.pixels)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,canvas.width,canvas.height,0,gl.RGBA,gl.UNSIGNED_BYTE,canvas.pixels);
+    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
     if (mipmap) gl.generateMipmap(gl.TEXTURE_2D);
     return tex;
   }
