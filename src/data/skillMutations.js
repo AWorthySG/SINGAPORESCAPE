@@ -1,3 +1,19 @@
+// Permanent combat level, in bar order. Every active slot gets its first
+// choice before any second choices open. Passive rides have no branches.
+const levels = {
+  Z: [100, 750, 4000],
+  X: [150, 1000, 5000],
+  C: [200, 1250, 6000],
+  V: [300, 1500, 7000],
+  B: [400, 2000, 8500],
+  technique: [500, 2500, 10000],
+};
+
+export function mutationLevel(skill, index) {
+  const row = skill.alternate ? levels.technique : levels[skill.key];
+  return Math.max(skill.unlock || 1, row?.[index] ?? Infinity);
+}
+
 // Each class gets a named set for its opener. The other slots offer
 // complementary branches according to what the skill actually does.
 // Save effect ids, never labels or positions in this table.

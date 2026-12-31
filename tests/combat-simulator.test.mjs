@@ -102,6 +102,7 @@ test('the trial uses evolved pistol bonuses without awarding kills or changing t
 
 test('Fan the Hammer honours Gunslinger and Executioner without using the equipped rounds', () => {
   const g = character('pistoler');
+  g.skills.combatLevel = () => 5000;
   const [outfit] = trialOutfits(g);
   const rotation = 'fan_the_hammer';
   assert.ok(trialSkills(g, outfit).some(ab => ab.id === rotation));
@@ -119,4 +120,8 @@ test('Fan the Hammer honours Gunslinger and Executioner without using the equipp
   const executioner = run();
   near(executioner.hits, base.hits);
   assert.ok(executioner.dmg > base.dmg);
+  assert.ok(selectMutation(g, rotation, ['crossfire', 'execution']));
+  const together = run();
+  near(together.hits, gunslinger.hits);
+  assert.ok(together.dmg > gunslinger.dmg);
 });
