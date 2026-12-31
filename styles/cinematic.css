@@ -63,13 +63,21 @@
   100% { letter-spacing: .05em; }
 }
 
-/* A portrait phone: keep left of the HUD column down the right (as the canvas
-   cards do, render/postcard.js titleRoom), and a little lower, under the
-   objectives and minimap. */
+/* The portrait map and Travel button now sit above the title. Centre the
+   announcement over the street and keep a longer name on stable lines as
+   the card fades. A little paper behind the lettering separates it from
+   signs and stalls without hiding the character. */
 @media (max-width: 540px) and (orientation: portrait) {
-  #cine-title { right: 150px; padding-left: calc(8px + env(safe-area-inset-left, 0px)); padding-right: 0; top: max(27vh, calc(env(safe-area-inset-top, 0px) + 150px)); }
-  .cine-name { font-size: clamp(26px, 8.4vw, 40px); }
-  .cine-kicker { letter-spacing: .14em; }
+  #cine-title { top: max(25dvh, calc(env(safe-area-inset-top, 0px) + 150px)); text-wrap: balance; }
+  #cine-title::before {
+    width: 118%; height: 160%;
+    background: radial-gradient(ellipse at center, #fffaeced 8%, #fff8e4c9 40%, #fffaec00 72%);
+  }
+  #cine-title.show .cine-name { animation: none; }
+  .cine-name { font-size: clamp(25px, 8vw, 40px); }
+  .cine-kicker { color: #654319; letter-spacing: .14em; }
+  .cine-line { max-width: 23em; line-height: 1.3; }
+  .cine-kicker, .cine-line, .cine-levels { text-shadow: 0 1px 2px #fff9ef, 0 0 6px #fff8e4; }
 }
 /* Landscape phones: short screens, so a smaller card and thinner bars. */
 @media (max-height: 500px) {

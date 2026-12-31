@@ -5,7 +5,7 @@ import { Game } from '../src/game/game.js';
 import { whatNext } from '../src/game/whatnext.js';
 import { runJourneyGoal } from '../src/ui/journeyui.js';
 import { whatNextHTML, whatNextTrackerRows, wireWhatNext } from '../src/ui/whatnextui.js';
-import { chooseFirstDestination, chooseFirstJourney, firstJourneyGoal, loadFirstJourney, resumeFirstJourney, skipFirstJourney } from '../src/game/firstjourney.js';
+import { FIRST_JOURNEY_PLACES, chooseFirstDestination, chooseFirstJourney, firstJourneyGoal, loadFirstJourney, resumeFirstJourney, skipFirstJourney } from '../src/game/firstjourney.js';
 import { captureResumeTask, finishResumeTask } from '../src/game/resumetask.js';
 import { saveGame, snapshot } from '../src/game/save.js';
 import { regionAction, regionDialogue } from '../src/game/regionquests.js';
@@ -88,6 +88,23 @@ test('a paused first quest resumes at the same step without walking or depositin
   assert.ok(resumeFirstJourney(resumed));
   assert.equal(resumed.firstJourney.phase, 'explore');
   assert.equal(resumed.firstJourney.destination, undefined);
+});
+
+test('every district offered after banking has a real route to dry ground in that district', () => {
+  for (const name of FIRST_JOURNEY_PLACES) {
+    const game = fresh();
+    loadFirstJourney(game, { phase: 'explore', route: 'gather' });
+    const travel = game.travelToTile.bind(game);
+    let target;
+    game.travelToTile = tile => {
+      target = tile;
+      return travel(tile);
+    };
+    assert.equal(chooseFirstDestination(game, name), true, name);
+    assert.ok(target && !game.world.isBlocked(target.x, target.y), name);
+    assert.equal(game.world.zoneAt(target.x, target.y)?.name, name);
+    assert.equal(game.firstJourney.destination, name);
+  }
 });
 
 test('only a paused step adds a Journal shortcut and it never starts moving', () => {

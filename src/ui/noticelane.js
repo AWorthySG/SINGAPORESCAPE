@@ -340,7 +340,7 @@ const chipHTML = (x) => {
 export function cardHTML(x, waiting = 0, mini = false) {
   const n = x.count > 1 ? `<span class="nl-count">&times;${x.count}</span>` : '';
   // The "+N" button rides on the showing card's line, so the lane stays one line tall.
-  const more = waiting ? `<button type="button" class="nl-more" aria-label="${waiting} more notices">+${waiting}</button>` : '';
+  const more = waiting ? `<button type="button" class="nl-more" aria-label="${waiting} more ${waiting === 1 ? 'notice' : 'notices'}">+${waiting}</button>` : '';
   if (mini) return `<div class="nl-card nl-mini nl-${x.kind}" data-id="${x.id}" role="status"><div class="nl-text">${x.html}</div>${n}</div>`;
   if (x.kind === 'tip') {
     return `<div class="nl-card nl-tip" data-id="${x.id}" role="status"><span class="nl-ic" aria-hidden="true">&#128161;</span>`

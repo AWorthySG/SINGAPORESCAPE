@@ -90,10 +90,17 @@ export function chooseFirstDestination(game, name) {
   const j = game.firstJourney;
   if (j?.phase !== 'explore' || !FIRST_JOURNEY_PLACES.includes(name)) return false;
   if (game.currentZoneName !== name) {
-    // Keep a failed route out of the tracker and the next save.
     const zone = game.world.zones.find(z => z.name === name);
-    const tile = zone && game._nearestFree(Math.floor((zone.x0 + zone.x1) / 2), Math.floor((zone.y0 + zone.y1) / 2));
-    if (!tile || !game.travelToTile(tile)) return false;
+    if (!zone) return false;
+    // The middle of MacRitchie is deep water, beyond the five-tile
+    // search for dry ground. Its station marks the eastern shore in
+    // both layouts. Use it as a waypoint with the usual travel rules.
+    const point = name === 'MacRitchie Reservoir' ? game.world.station('macritchie') : {
+      x: Math.floor((zone.x0 + zone.x1) / 2), y: Math.floor((zone.y0 + zone.y1) / 2),
+    };
+    const tile = point && game._nearestFree(point.x, point.y);
+    // Never store a failed route or send a new player to the wrong district.
+    if (!tile || game.world.zoneAt(tile.x, tile.y)?.name !== name || !game.travelToTile(tile)) return false;
   }
   j.destination = name;
   change(game);

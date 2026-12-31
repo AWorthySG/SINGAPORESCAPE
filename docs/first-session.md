@@ -8,10 +8,15 @@ then come back to the same choice.
 
 1. Open the browser edition without an existing character. At 390 × 844 and
    360 × 740, look for another class, read a short description and try it.
+   Search for “kopi”, then add letters until nothing matches. The field
+   should stay in place and the previous class should be unavailable.
+   Pick a suggested search, or clear it to see everyone again. Enter should
+   move focus to the trial of the current match, never choose a class.
    Turn to 844 × 390. Keep the current class and other choices in view.
 2. Answer the five questions. Try close combat, a simple opening, damage,
    mining and a mix of play styles. Several classes can match every answer.
-   Check that their different weapons and ways of fighting are easy to compare.
+   Check that each portrait fits from hat to feet and the three weapons
+   and fighting styles are easy to compare.
 3. Try the Corsair. Keep the player and dummy visible together, even with a
    long move name. Check the position of the movement, attack and back buttons.
    Start a combo and return to the same recommendation.
@@ -31,8 +36,11 @@ then come back to the same choice.
    A log or bones can be unavailable, in which case the suggestion can
    offer a coin. If the named item disappears or becomes protected, tapping
    must never move another item. Manual deposits are still available.
-9. Choose a district. If there is no route, stay on the choices. Check for
-   the 250 coins on arrival and make sure a later return does not pay twice.
+9. Try each district with a fresh character. MacRitchie should lead to the
+   eastern shore by the station. If a journey fails, keep all three choices
+   open without recording a destination. On a successful trip, check for
+   the district name centred below the map on a portrait phone and the
+   250 coins on arrival. Make sure a later return does not pay twice.
 
 ## Character and save boundaries
 

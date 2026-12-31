@@ -1,10 +1,11 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { snapshot } from '../src/game/save.js';
 import { trialLane } from '../src/ui/classtrial.js';
-import { classSearch, classSearchText } from '../src/ui/newcomer.js';
+import { CLASS_SEARCH_EXAMPLES, classSearch, classSearchText } from '../src/ui/newcomer.js';
 import { CLASSES, CLASS_BY_ID, starterWeapon } from '../src/data/classes.js';
 import { skillXpForLevel } from '../src/data/xp.js';
 import { CHANGE_WINDOW, changeTime, changeBlock, guideRank, readGuide, recommendClasses } from '../src/game/newcomer.js';
@@ -32,6 +33,15 @@ test('the picker can find every class by name, its weapon, combat attribute or a
   assert.ok(finds('riposte', CLASS_BY_ID.swordsman));
   assert.ok(!finds('wok', CLASS_BY_ID.swordsman));
   assert.ok(!finds('missing class name', CLASS_BY_ID.fisher));
+});
+
+test('every suggested search leads back to a real class and uses an existing illustration', () => {
+  const words = CLASSES.map(cls => classSearchText(cls, ''));
+  assert.ok(CLASS_SEARCH_EXAMPLES.length);
+  for (const [term, icon] of CLASS_SEARCH_EXAMPLES) {
+    assert.ok(words.some(classSearch(term)), term);
+    assert.ok(existsSync(new URL('../assets/icons/' + icon + '.webp', import.meta.url)), icon);
+  }
 });
 
 test('practice taps land on the drawn tile, with space to see the melee and crowd drills', () => {
