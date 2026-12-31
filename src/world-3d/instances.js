@@ -1,5 +1,6 @@
 import { Steps, stepsOn, stepsOff } from './stride.js';
 import { Mesh } from '../preview-3d/mesh.js';
+import { ModelCache } from '../preview-3d/modelCache.js';
 import { bindMesh, program, uniforms, viewpoint } from '../preview-3d/paint.js';
 import { elevation } from './view.js';
 
@@ -91,7 +92,7 @@ export class Instances {
     this.bake=new Mesh();
     this.packer=new StationaryMesh(gl);
     this.list=[];
-    this.items=new Map();
+    this.items=new ModelCache();
     this.bytes=0;
     this.frame=0;
     this.ext=gl.getExtension('ANGLE_instanced_arrays');
@@ -145,6 +146,7 @@ export class Instances {
       if(npc&&!far)this.newFoes++;
       this.built++;
       model=this.packer.upload(gl,bake);
+      items.set(id,model);
       this.bytes+=model.bytes;
       if(learn){
         if(this.steps.begin())this.learning=model;
@@ -157,7 +159,6 @@ export class Instances {
       this.pendingStride={model,draw,sample,coarse};
     }
     if(model.frame!==this.frame){
-      items.delete(id);items.set(id,model);
       model.frame=this.frame;
       model.at.length=0;
       this.list.push(model);
@@ -211,10 +212,8 @@ export class Instances {
     // modest headroom on either side of a detail transition.
     const budget=(compact?19:36)*1024*1024;
     while(this.bytes>budget||items.size>(compact?156:256)){
-      const [key,old]=items.entries().next().value;
-      if(old.frame===frame)break;
-      this.release(old);
-      items.delete(key);
+      if(items.oldest.frame===frame)break;
+      this.release(items.shift());
     }
     if(!this.ext)return;
     if(this.transforms.length<this.qty*8)this.transforms=new Float32Array(this.qty*10);

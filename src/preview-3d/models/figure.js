@@ -3,6 +3,7 @@ import { portrait, portraitFit } from './atelier/form.js';
 import { mascot } from './mascot.js';
 import { wash } from './wash.js';
 import { Mesh } from '../mesh.js';
+import { ModelCache } from '../modelCache.js';
 
 export const ink=0x211b32, skin=0xffedc2, pearl=0xfff8e5, brass=0xad592c, gold=0xffbd32, gleam=0xffed95;
 export const leather=0x733627, silver=0xc7dcf0, steel=0x577299;
@@ -10,7 +11,7 @@ export const sides=[-1,1], tau=Math.PI*2;
 
 // Ready-to-draw parts live in a bounded LRU. Switching through the entire
 // roster on a phone must not retain 57 highly detailed outfits in RAM.
-const parts=new Map();
+const parts=new ModelCache();
 let floats=0;
 export function rigid(m,key,draw,detail=0) {
   if(detail)key+='/lod/'+detail;
@@ -29,13 +30,9 @@ export function rigid(m,key,draw,detail=0) {
     wash(part,key);
     data=part.copy();
     floats+=data.length;
-    while (floats>3200000 && parts.size) {
-      const oldest=parts.keys().next().value;
-      floats-=parts.get(oldest).length;
-      parts.delete(oldest);
-    }
-  } else parts.delete(key);
-  parts.set(key,data);
+    while (floats>3200000 && parts.size) floats-=parts.shift().length;
+    parts.set(key,data);
+  }
   m.append(data);
 }
 

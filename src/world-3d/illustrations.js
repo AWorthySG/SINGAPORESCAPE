@@ -1,5 +1,6 @@
 import { TILE } from '../config.js';
 import { Mesh } from '../preview-3d/mesh.js';
+import { ModelCache } from '../preview-3d/modelCache.js';
 import { drawCreature, drawObjectSprite, drawGroundItem, worldArtMax, worldArtBox, creatureCastArt } from '../render/sprites.js';
 import { drawDistrictScenery } from '../render/districtscenery.js';
 import { partVisual } from '../game/bossParts.js';
@@ -22,7 +23,7 @@ export class Illustrations {
     const cv=document.createElement('canvas');
     cv.width=cv.height=dim;
     this.g=cv.getContext('2d',{willReadFrequently:true});
-    this.slots=new Map();
+    this.slots=new ModelCache();
     const tex=this.texture=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
@@ -43,7 +44,6 @@ export class Illustrations {
     if(!g||g.isContextLost?.())return null;
     let entry=slots.get(key),index;
     if (entry) {
-      slots.delete(key); slots.set(key,entry);
       if (entry.frame===this.frame) return entry;
       entry.frame=this.frame;
       if (entry.stamp===stamp && entry.retry>now || this.budget<=0) return entry;
@@ -51,10 +51,8 @@ export class Illustrations {
     } else if (this.budget<=0) return null;
     else if (slots.size<columns*columns) index=slots.size;
     else {
-      const [k,old]=slots.entries().next().value;
-      if (old.frame===this.frame) return null;
-      index=old.index;
-      slots.delete(k);
+      if (slots.oldest.frame===this.frame) return null;
+      index=slots.shift().index;
     }
     // Include padding for tall plumes, shadows and limbs. Crop transparent
     // margins once on upload rather than guessing every monster's baseline.
