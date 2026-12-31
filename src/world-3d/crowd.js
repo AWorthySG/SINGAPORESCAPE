@@ -11,14 +11,19 @@ export function crowdBudget(scene, visible, threats) {
   scene.crowdWorld = game.world;
   scene.lastCrowdX = x;
   scene.lastCrowdZ = z;
-  const trimmed = small || game.fxTrim || game.lowFx || game.desktopEco;
+  const trimmed = scene.compact || small || game.fxTrim || game.lowFx || game.desktopEco;
   const limited = game.heatLevel >= 2 || game.autoRenderStep >= 1 ||
     game.graphicsProfile === 'automatic' && game.performanceStats?.hitches?.easing('pack');
-  const full = game.photoMode || game.graphicsProfile === 'ultra';
+  const full = game.photoMode || (game.graphicsProfile === 'ultra' && !scene.compact);
   const raid = !!game.townRaid?.pillage;
   const threshold = trimmed || limited || raid ? 12 : 20;
   const crowded = visible >= threshold || threats >= 5;
   const battle = (combatPressure(game, crowded) && (crowded || limited || raid || visible >= 8)) || threats >= 5;
+  // Keep actual combat separate from a busy street and from the existing
+  // effects budget. Even on Ultra, a raid can need temporary relief.
+  if (reset) scene.battleUntil = -Infinity;
+  if (game.townRaid || threats >= 5 || (battle && visible >= 8)) scene.battleUntil = now + 1550;
+  scene.battleLoad = now < scene.battleUntil;
   const busy = battle || visible >= threshold * 2;
   const heavy = busy && (limited || threats >= (trimmed ? 7 : 10) ||
     visible >= threshold * 2 || (raid && crowded && (game.effects?.length >= 10 || threats >= 5)));

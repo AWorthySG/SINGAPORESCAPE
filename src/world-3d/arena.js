@@ -8,6 +8,7 @@ import { bindMesh } from '../preview-3d/paint.js';
 import { hero } from '../preview-3d/actors.js';
 import { skillEffect, projectile } from '../preview-3d/combat-effects.js';
 import { contactPose } from './beats.js';
+import { LITE_PIXELS } from './compact.js';
 import { badge, gold, jute, red, slate, glass, ocean, pearl, teak, jade, sides } from './field/details.js';
 
 const units=49;
@@ -135,7 +136,8 @@ export function arenaLayer(scene,frame) {
   if (gl.isContextLost()||!w||!h) return null;
   // Use the sleeping overworld's context and pooled geometry. Keep a fixed
   // camera in battle so all aim guides share the server's horizontal axes.
-  const density=Math.min(frame.resolution,scene.limit/Math.max(w,h));
+  const density=Math.min(frame.resolution,scene.limit/Math.max(w,h),
+    scene.compact?Math.sqrt(LITE_PIXELS/(w*h)):Infinity);
   const width=Math.round(w*density),height=Math.round(h*density);
   if (canvas.width!==width||canvas.height!==height) {
     if(canvas.width!==width)canvas.width=width;
@@ -153,7 +155,8 @@ export function arenaLayer(scene,frame) {
     painter.draw(camera,0,geometry.count,outline);
   }
   m.reset();effects.reset();
-  m.coarse=frame.mobileLevel?1:0;
+  const lean=scene.compact||frame.mobileLevel;
+  m.coarse=lean?1:0;
   for (const row of rows) {
     if (!row.piece) continue;
     const r=row.piece.rect,{x,z}=at(r.x+r.w*.5,r.y+r.h*.5);
@@ -169,7 +172,7 @@ export function arenaLayer(scene,frame) {
     const f=frame.fighters[i],down=!f.hp||f.outAt;
     const fallen=down?calm?1:sat((now-(f.outAt||now))/300):0;
     const scale=classId==='bus_captain'||classId==='grab_driver'?.778:1;
-    if(frame.mobileLevel&&!actors[i].mine){
+    if(lean&&!actors[i].mine){
       p.lightCloth=true;
       m.coarse=1;
     }

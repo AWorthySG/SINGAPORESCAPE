@@ -651,8 +651,9 @@ body:not(.account-required) #splash.ready .launch-practice,
 }
 #game-root .model-gear.is-fitting canvas { max-height:clamp(189px,39vh,394px); }
 #game-root .model-gear.is-fitting .model-caption { font-size:max(15px,.96em); }
-#view-actions button[data-view=sight] { grid-column:1/-1; }
-#view-actions button[data-view=sight][aria-pressed=true] { background:#a6ebc4; }
+#view-actions button:is([data-view=sight],[data-view=auto-lite]) { grid-column:1/-1; }
+#view-actions button:is([data-view=sight],[data-view=auto-lite])[aria-pressed=true] { background:#a6ebc4; }
+#minimap-panel #view-3d[data-auto-lite] { font-size:15px; padding-inline:2px; }
 /* Vertical flicks should still scroll a short or landscape camera menu. */
 #view-actions button:not(#view-orbit) { touch-action:pan-y; }
 #splash .trial-links,#acct-overlay .trial-links {
