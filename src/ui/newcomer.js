@@ -1,4 +1,7 @@
-import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
+import { abilitiesFor, CLASS_TECHNIQUES } from '../data/abilities.js';
+import { CLASS_PLAY, CLASS_TIPS } from '../data/classRoster.js';
+import { heroArtSrc } from '../render/sprites.js';
+import { CLASS_BY_ID, classWeaponNames, starterWeapon } from '../data/classes.js';
 import { browserEdition } from '../core/privateEdition.js';
 import { itemIconSVG } from '../render/icons.js';
 import { changeBlock, changeTime, guideRank, QUESTIONS, recommendClasses } from '../game/newcomer.js';
@@ -24,12 +27,113 @@ function labelledImage(parent, id) {
   pic.innerHTML = itemIconSVG(starterWeapon(id), 44);
 }
 
+// Match the vocabulary on the cards as well as the internal weapon family.
+// An empty search restores the same buttons, portraits and browsing order.
+const words = text => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+export function classSearchText(cls, attribute) {
+  const style = { dance: 'dance melee', magic: 'magic mage spells', melee: 'melee', ranged: 'ranged range' }[cls.style];
+  const skills = [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]];
+  return words([cls.name, cls.weapon, classWeaponNames(cls.id), style, attribute, CLASS_PLAY[cls.id],
+    CLASS_TIPS[cls.id], cls.desc, ...skills.map(skill => skill?.name)].join(' '));
+}
+
+export function classSearch(query) {
+  const terms = words(query).split(' ');
+  return text => terms.every(term => text.includes(term));
+}
+
+export function installClassFinder(directory, roles, cards, preview) {
+  const tools = node(directory, 'div', 'class-tools');
+  directory.prepend(tools);
+  const bar = node(tools, 'div', 'class-search');
+  const input = node(bar, 'input');
+  input.type = 'search';
+  input.placeholder = 'Class, weapon or move';
+  input.setAttribute('aria-label', 'Search classes by name, weapon or move');
+  input.setAttribute('autocomplete', 'off');
+  input.setAttribute('enterkeyhint', 'search');
+  const count = node(bar, 'span', 'class-count');
+  count.setAttribute('role', 'status');
+  const clear = button(bar, 'Clear', () => { reset(); input.focus({ preventScroll: true }); });
+  tools.appendChild(roles);
+  const empty = node(directory, 'p', 'class-empty', 'No classes found. Try “sword”, “fish” or “kopi”.');
+  const sections = Array.from(roles.children, link => {
+    const section = directory.querySelector(link.getAttribute('href'));
+    const members = Array.from(section.querySelectorAll('.class-card'), card => {
+      const cls = CLASS_BY_ID[card.dataset.cls];
+      return { card, cls, text: classSearchText(cls, link.textContent) };
+    });
+    return { section, link, members };
+  });
+  let first;
+  function filter() {
+    const query = words(input.value);
+    const matches = classSearch(query);
+    let total = 0, selected = false;
+    first = null;
+    for (const { section, link, members } of sections) {
+      let visible = 0;
+      for (const { card, cls, text } of members) {
+        card.hidden = !matches(text);
+        if (card.hidden) continue;
+        first ??= cls;
+        selected ||= card.getAttribute('aria-pressed') === 'true';
+        visible++;
+      }
+      section.hidden = link.hidden = !visible;
+      total += visible;
+    }
+    clear.hidden = !input.value;
+    count.textContent = query ? total + ' of ' + cards.size : cards.size + ' classes';
+    empty.hidden = !!total;
+    roles.hidden = !total;
+    // No stale choice behind the keyboard when the last match disappears.
+    directory.parentElement.classList.toggle('no-matches', !total);
+    if (first && !selected && query) preview(first, false);
+  }
+  function reset() {
+    input.value = '';
+    filter();
+  }
+  input.addEventListener('input', filter);
+  input.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      reset();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (first && !event.repeat) {
+        preview(first, false);
+        directory.parentElement.querySelector('.class-spot-try').focus();
+      }
+    }
+  });
+  filter();
+  return { reset, tools };
+}
+
+// Match the painted skill symbols players will see in the field and Journal.
+const answerArt = {
+  melee: 'skill-attack', ranged: 'skill-ranged', magic: 'skill-magic', any: 'ui-compass',
+  1: 'ui-attack', 2: 'ui-next-target', 3: 'ui-target',
+  damage: 'skill-strength', guard: 'skill-defence', sustain: 'skill-hitpoints',
+  combat: 'ui-arena', mining: 'skill-mining', fishing: 'skill-fishing', hunter: 'skill-hunter',
+  smithing: 'skill-smithing', crafting: 'skill-crafting',
+  active: 'skill-agility', relaxed: 'ui-rested', either: 'ui-compass',
+};
+
 // Leave the mounted class picker and its animated preview intact, including
 // keyboard focus and the player's answers when they come back from a trial.
 export function installMatch(body, current, preview, trial) {
   const panel = node(body, 'details', 'wc-match');
   body.querySelector('.path-intro').after(panel);
-  const launch = node(panel, 'summary', '', 'Find my class · 5 questions');
+  const launch = node(panel, 'summary');
+  const label = node(launch, 'b', '', 'Find my class');
+  node(launch, 'span', '', '5 questions');
   const box = node(panel, 'div', 'wc-box');
   let answers = [];
   function jump(text) {
@@ -40,24 +144,33 @@ export function installMatch(body, current, preview, trial) {
     body.scrollTop = 0;
   }
   function review() {
-    jump('Your three closest matches');
-    node(box, 'p', '', 'The score reflects your preferences. Try a class before choosing it.');
-    for (const { cls: c, score, reasons, complexity } of recommendClasses(answers, current)) {
-      const card = node(box, 'section', 'wc-choice');
-      labelledImage(card, c.id);
+    jump('Your closest matches');
+    launch.lastElementChild.hidden = true;
+    const matches = recommendClasses(answers, current);
+    const shared = matches[0].reasons.filter(reason => matches.every(m => m.reasons.includes(reason)));
+    if (shared.length) node(box, 'p', 'wc-reasons', shared.join(' · '));
+    const deck = node(box, 'div', 'wc-deck');
+    for (const { cls: c, reasons, complexity } of matches) {
+      const card = node(deck, 'section', 'wc-choice');
+      const src = heroArtSrc(c.id);
+      if (src) {
+        const art = node(node(card, 'span', 'wc-art'), 'img');
+        art.alt = '';
+        art.src = src;
+      } else labelledImage(card, c.id);
       const title = node(card, 'div', 'wc-title');
       node(title, 'h4', '', c.name);
-      node(title, 'span', '', ['Easy to learn', 'Intermediate', 'Advanced'][complexity - 1]);
-      node(card, 'strong', 'wc-score', score + '% fit');
-      node(card, 'p', 'wc-reasons', reasons.join(' · '));
-      node(card, 'p', '', c.desc);
+      node(title, 'span', '', ['Easy to learn', 'Intermediate', 'Advanced'][complexity - 1] + ' · ' + classWeaponNames(c.id));
+      node(card, 'p', '', CLASS_PLAY[c.id] || CLASS_TIPS[c.id] || c.desc);
+      const differences = reasons.filter(reason => !shared.includes(reason));
+      if (differences.length) node(card, 'p', 'wc-reasons', differences.join(' · '));
       const actions = node(card, 'div', 'wc-row');
-      button(actions, 'See perks', () => {
-        panel.open = false;
-        launch.textContent = 'See my three matches';
+      const view = button(actions, 'View class', () => {
+        leave();
         preview(c);
-        body.scrollTop = 0;
+        body.querySelector('.class-spot-try').focus({ preventScroll: true });
       });
+      view.setAttribute('aria-label', 'View ' + c.name);
       const tryClass = button(actions, 'Try ' + c.name, () => trial(c.id, () => tryClass.focus({ preventScroll: true })), 'wc-primary');
     }
     const row = node(box, 'div', 'wc-row');
@@ -66,13 +179,15 @@ export function installMatch(body, current, preview, trial) {
   }
   function leave() {
     panel.open = false;
-    if (answers.length === QUESTIONS.length) launch.textContent = 'See my three matches';
+    if (answers.length === QUESTIONS.length) label.textContent = 'My matches';
     launch.focus({ preventScroll: true });
     body.scrollTop = 0;
   }
   function ask() {
     if (answers.length === QUESTIONS.length) return review();
     const [question, ...choices] = QUESTIONS[answers.length];
+    label.textContent = 'Find my class';
+    launch.lastElementChild.hidden = false;
     jump(question);
     node(box, 'p', 'wc-step', 'Question ' + (answers.length + 1) + ' of ' + QUESTIONS.length);
     const meter = node(box, 'progress', '');
@@ -80,12 +195,21 @@ export function installMatch(body, current, preview, trial) {
     meter.max = QUESTIONS.length;
     meter.value = answers.length;
     const grid = node(box, 'div', 'wc-options');
-    for (const [id, name] of choices) button(grid, name, () => { answers.push(id); ask(); });
+    for (const [id, name] of choices) {
+      const choice = button(grid, name, () => { answers.push(id); ask(); });
+      const icon = node(choice, 'img');
+      icon.src = 'assets/icons/' + answerArt[id] + '.webp';
+      icon.alt = '';
+      choice.prepend(icon);
+    }
     const row = node(box, 'div', 'wc-row');
     if (answers.length) button(row, 'Previous', () => { answers.pop(); ask(); });
     button(row, 'See all classes', leave);
   }
-  panel.addEventListener('toggle', () => { if (panel.open) ask(); });
+  panel.addEventListener('toggle', () => {
+    if (panel.open) ask();
+    else if (answers.length === QUESTIONS.length) label.textContent = 'My matches';
+  });
 }
 
 const steps = [

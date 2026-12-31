@@ -57,17 +57,12 @@
   padding: 12px;
 }
 #modal-body .wc-box .wc-change { background: #e2f6e6; border-color: #649f86; }
-#modal-body .wc-box .wc-choice { grid-template-columns: auto minmax(0,1fr) auto; align-items: center; }
 #modal-body .wc-box .wc-choice > :is(p,.wc-row) { grid-column: 1/-1; }
 #modal-body .wc-art { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 12px; background: #fceac1; }
 #modal-body .wc-art :is(img,svg) { width: 44px; height: 44px; }
-#modal-body .wc-box :is(.wc-score,.wc-stage) {
+#modal-body .wc-box .wc-stage {
   display: inline-block; padding: 3px 9px; border-radius: 9px; background: #e8e4db;
   font-size: .91em; white-space: nowrap; font-weight: 900;
 }
 #modal-body .wc-box .wc-stage { margin-right: 8px; }
-#modal-body .wc-box :is(.wc-reached,.wc-score) { background: #ccf1d8; color: #185943; }
-@media (max-width: 450px) {
-  #modal-body .wc-box .wc-choice { grid-template-columns: minmax(0,1fr) auto; }
-  #modal-body .wc-box .wc-choice .wc-art { display: none; }
-}
+#modal-body .wc-box .wc-reached { background: #ccf1d8; color: #185943; }

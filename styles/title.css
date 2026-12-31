@@ -342,9 +342,8 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
 .class-card[aria-pressed="true"] .class-preview-mark { display: grid; }
 .class-role-nav a:focus-visible, .class-card:focus-visible, .class-spot button:focus-visible { outline: 2px solid #1c5e53; outline-offset: 2px; }
 
-/* Keep the first choices visible on a phone. The preview and confirmation
-   stay together while browsing, with the character import on its own line. */
-@media (max-width: 590px), (max-height: 560px) {
+/* The compact preview is also used in one pane on short screens. */
+@media (max-width: 699px), (max-height: 560px) {
   #game-root #modal-window #modal-body:has(.class-picker) {
     --class-small: .875rem;
     --class-reading: 1rem;
@@ -391,7 +390,7 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
   .class-spot-sig { grid-area: signature; margin: 0; min-height: 0; font-size: var(--class-small); }
   .class-spot-perks { grid-area: stats; flex-wrap: wrap; gap: 3px; min-width: 0; }
   .class-spot-perks li { padding: 1px 4px; font-size: var(--class-small); }
-  .class-spot-perks li.terse b span { display: none; }
+  .class-spot-perks li.terse b { display: none; }
   #modal-body .class-spot-more { grid-area: more; justify-self: end; margin: 0; font-size: var(--class-small); }
   .class-spot-all { grid-area: all; max-height: 24dvh; margin: 0; }
   .class-spot-all li { font-size: var(--class-small); }
@@ -419,27 +418,6 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
   .class-card .class-pic.has-stage { width: 50px; height: 50px; }
   .class-card .class-text > b { font-size: var(--class-reading); }
   .class-card .class-play { font-size: var(--class-small); }
-}
-
-@media (max-width: 420px) {
-  .class-spot-perks li:nth-child(3) { display: none; }
-}
-
-@media (min-width: 600px) and (max-height: 560px) {
-  #game-root #modal-window #modal-body:has(.class-picker) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    align-content: start;
-    gap: 4px 12px;
-  }
-  #modal-body:has(.class-picker) > :is(.path-intro, .save-xfer-intro) { margin: 0; }
-  .class-picker { grid-column: 1 / -1; }
-  #modal-body .class-spot {
-    grid-template-columns: 66px minmax(0, 1fr) minmax(112px, auto) auto;
-    grid-template-areas: 'stage name choose more' 'stage signature choose more' 'stage stats choose more' 'all all all all';
-  }
-  .class-picker .class-card { scroll-margin-top: 138px; }
 }
 
 /* The trial replaces only the picker contents and returns to the same card. */

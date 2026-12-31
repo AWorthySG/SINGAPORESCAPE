@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { snapshot } from '../src/game/save.js';
-import { starterWeapon } from '../src/data/classes.js';
+import { classSearch, classSearchText } from '../src/ui/newcomer.js';
+import { CLASSES, CLASS_BY_ID, starterWeapon } from '../src/data/classes.js';
 import { skillXpForLevel } from '../src/data/xp.js';
 import { CHANGE_WINDOW, changeTime, changeBlock, guideRank, readGuide, recommendClasses } from '../src/game/newcomer.js';
 
@@ -15,6 +16,21 @@ test('the class finder ranks three different trials, omitting a player’s curre
   assert.ok(ranked.every(row => row.score <= 100 && row.reasons.length > 0));
   assert.ok(recommendClasses(picks, 'fisher').every(row => row.cls.id !== 'fisher'));
   assert.equal(recommendClasses(['melee', '1', 'guard', 'mining', 'relaxed'])[0].cls.id, 'knight');
+});
+
+test('the picker can find every class by name, its weapon, combat attribute or a move', () => {
+  const finds = (query, cls, attr) => classSearch(query)(classSearchText(cls, attr));
+  for (const cls of CLASSES) {
+    assert.ok(finds(cls.name, cls), cls.name);
+    assert.ok(finds(cls.weapon, cls), cls.weapon);
+    assert.ok(finds('  ', cls));
+  }
+  assert.ok(finds('sweep WOK', CLASS_BY_ID.hawker));
+  assert.ok(finds(' two handed  ', CLASS_BY_ID.gladiator));
+  assert.ok(finds('dexterity reel', CLASS_BY_ID.fisher, 'Dexterity'));
+  assert.ok(finds('riposte', CLASS_BY_ID.swordsman));
+  assert.ok(!finds('wok', CLASS_BY_ID.swordsman));
+  assert.ok(!finds('missing class name', CLASS_BY_ID.fisher));
 });
 
 function player(id) {
