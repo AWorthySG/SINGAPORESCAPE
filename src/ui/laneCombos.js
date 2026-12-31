@@ -3,6 +3,8 @@
 // Conditions that need a living opponent are explained at the finish.
 import { comboGuide, MANUAL_COMBO_MS } from '../game/manualCombos.js';
 import { abilityTiming } from '../game/skillTiming.js';
+import { abilityIconHTML } from '../render/icons.js';
+import { CLASS_TIPS } from '../data/classRoster.js';
 import { timingSummary } from './skillTimingText.js';
 import { gameNow } from '../core/loop-controller.js';
 
@@ -10,7 +12,8 @@ export function laneCombos(trial,cls,skills,drill,{say,reset,play}) {
   const routes=comboGuide({jobClass:cls.id});
   const moves=skills.filter(skill=>skill&&skill.kind!=='passive');
   const shortcuts=new Map(moves.map(skill=>[skill.key.toLowerCase(),skill]));
-  const controls=document.createElement('section');
+  const doc = trial.ownerDocument;
+  const controls = doc.createElement('section');
   controls.className='lane-combos';
   controls.innerHTML='<label>Practice <select></select></label><div class="lane-steps"></div>'
     +'<div class="lane-time" hidden><progress aria-label="Time to use the next skill"></progress><span></span></div>'
@@ -18,19 +21,21 @@ export function laneCombos(trial,cls,skills,drill,{say,reset,play}) {
   const select=controls.querySelector('select'),steps=controls.querySelector('.lane-steps');
   const meter=controls.querySelector('progress'),seconds=controls.querySelector('.lane-time span');
   const row=controls.querySelector('.class-trial-skills'),lesson=controls.querySelector('.lane-lesson');
-  const menu=trial.querySelector('.class-trial-buttons');
-  menu.after(controls);
+  trial.append(controls);
   meter.max=MANUAL_COMBO_MS;
   if(drill)select.add(new Option('Class drill','drill'));
   select.add(new Option('All moves','free'));
   const chains=[];
+  const group = doc.createElement('optgroup');
+  group.label = 'Combos';
   for(const route of routes)for(const finish of route.finishes) {
     const sequence=[route.opener,route.link,finish.skill];
     if(!sequence.every(a=>a&&shortcuts.has(a.key.toLowerCase())))continue;
     const value=String(chains.length);
     chains.push({sequence,finish});
-    select.add(new Option(finish.name+' · '+sequence.map(a=>a.key).join(' › '),value));
+    group.append(new Option(finish.name+' · '+sequence.map(a=>a.key).join(' › '),value));
   }
+  if (chains.length) select.append(group);
   const buttons=new Map();
   let index=0,chain=null,end=0,last,showDrill;
   function render() {
@@ -46,8 +51,13 @@ export function laneCombos(trial,cls,skills,drill,{say,reset,play}) {
       node.classList.toggle('done',i<index);
       node.classList.toggle('now',i===index);
     }
-    meter.parentNode.hidden=!waiting||!index;
-    if(next)say((index?'Next · ':'Start · ')+next.key+' '+next.name);
+    meter.parentNode.hidden = !chain;
+    if (chain && (!index || !waiting)) {
+      last = null;
+      meter.value = MANUAL_COMBO_MS;
+      seconds.textContent = waiting ? (MANUAL_COMBO_MS / 1000) + 's' : 'Done';
+    }
+    if (next) say((index ? 'Next, use ' : 'Start with ') + next.name + '.');
   }
   function enter() {
     index=0; end=0; last=null;
@@ -55,39 +65,59 @@ export function laneCombos(trial,cls,skills,drill,{say,reset,play}) {
     chain=chains[select.value];
     steps.replaceChildren();
     steps.hidden=!chain;
+    controls.dataset.mode = chain ? 'combo' : showDrill ? 'drill' : 'free';
     buttons.clear(); row.replaceChildren();
     for(const skill of moves) {
       const key=skill.key.toLowerCase();
       const drillButton=drill?.buttons.find(([k])=>k===key);
       if(showDrill&&!drillButton)continue;
-      const button=document.createElement('button');
-      button.type='button';
-      const kbd=document.createElement('kbd');
-      kbd.textContent=skill.key;
-      button.append(kbd,' '+(showDrill?drillButton[1]:skill.name));
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-keyshortcuts', skill.key);
+      const art = doc.createElement('span');
+      art.setAttribute('aria-hidden', 'true');
+      art.className = 'lane-icon';
+      art.innerHTML = abilityIconHTML(skill.id, 36);
+      const kbd = doc.createElement('kbd');
+      kbd.setAttribute('aria-hidden', 'true');
+      kbd.textContent = skill.key;
+      const text = doc.createElement('span');
+      text.textContent = showDrill ? drillButton[1] : skill.name;
+      button.append(art, kbd, text);
       button.title=skill.desc;
       button.onclick=()=>use(key);
       row.append(button);
       buttons.set(skill.id,button);
     }
-    for(const skill of chain?.sequence||[]) {
-      const part=document.createElement('span');
-      part.textContent=skill.key+' '+skill.name;
+    for (const [i, skill] of (chain?.sequence || []).entries()) {
+      const part = doc.createElement('span');
+      part.textContent = (i + 1) + '. ' + skill.name;
       steps.append(part);
     }
-    lesson.textContent=showDrill?drill.intro:chain?
-      'Use each highlighted move within '+(MANUAL_COMBO_MS/1000)+'s. '+chain.finish.condition+' for the stronger finish.':
-      'Try any move here. Skills reset immediately. Your gear, supplies and SP stay unchanged.';
     reset(showDrill);
-    say(showDrill?drill.intro:cls.desc);
+    if (chain) describeCombo();
+    else {
+      say(showDrill ? drill.intro : CLASS_TIPS[cls.id] || cls.desc);
+      lesson.textContent = showDrill ? 'Choose All moves to practise the rest of your skills.'
+        : 'Try a move or pick a combo above. Practice uses no SP or supplies.';
+    }
     render();
+  }
+  function describeCombo(complete = false) {
+    const f = chain.finish;
+    lesson.textContent = complete ? 'In combat · ' + f.reward :
+      'Use the highlighted move within ' + MANUAL_COMBO_MS / 1000 + ' seconds of the last one.';
+    const extra = doc.createElement('span');
+    extra.className = 'lane-bonus';
+    extra.textContent = 'Stronger finish · ' + f.condition + (complete ? ' · ' + f.bonus : '');
+    lesson.append(extra);
   }
   function watch(now,position) {
     if(showDrill)return drill.watch(now,position);
     if(!end||!chain||index===3)return;
     if(now>=end){
       index=end=0; render();
-      say('Window closed. Start again with '+chain.sequence[0].name+'.');
+      say('Time’s up. Try again with '+chain.sequence[0].name+'.');
       return;
     }
     const tenths=Math.ceil((end-now)/100);
@@ -120,10 +150,10 @@ export function laneCombos(trial,cls,skills,drill,{say,reset,play}) {
     if (index===3) {
       const f=chain.finish;
       say('Sequence complete · '+f.name);
-      lesson.textContent='In combat you gain '+f.reward+'. '+f.condition+' to gain '+f.bonus+' instead.';
+      describeCombo(true);
     } else if(!correct&&!index)say('Start with '+chain.sequence[0].name+'. You can try again immediately.');
     if(end) {
-      lesson.textContent=chain.finish.condition+' for the stronger finish.';
+      if (index === 1) describeCombo();
       watch(now);
     }
   }
