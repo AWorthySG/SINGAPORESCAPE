@@ -231,13 +231,15 @@ export function mountClassTrial(body, classId, { still, onBack, camera }) {
     const key = event.key.toLowerCase();
     const direction = Object.hasOwn(MOVEMENT_KEYS, key) && MOVEMENT_KEYS[key];
     const skillKey = shortcutChord(event).toLowerCase();
-    if(event.target.tagName==='SELECT')return;
+    // The native menu keeps focus after a choice. The player can start
+    // the sequence straight away. Arrows and Space still operate the menu.
     if (coach.handles(skillKey)) {
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) coach.use(skillKey);
       return;
     }
+    if (event.target.tagName === 'SELECT') return;
     if (!direction && key !== 'escape' && (key !== ' ' || event.target !== field)) return;
     event.preventDefault();
     event.stopPropagation();

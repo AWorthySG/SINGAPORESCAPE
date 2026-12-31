@@ -256,9 +256,19 @@
   #modal-body .class-trial-stage, #modal-body .lane-combos { gap: 13px; }
   #modal-body .lane-combos { padding: 16px; }
   #modal-body .class-trial-skills { gap: 10px; }
-  #modal-body .class-trial-skills button { padding: 11px 5px; font-size: var(--fs-sm); }
+  #modal-body .class-trial-skills button {
+    padding: 11px 5px; font-size: var(--fs-sm);
+  }
   #modal-body .lane-icon :is(img,svg) { width: 40px; height: 40px; }
-  #modal-body .class-trial-skills kbd { position: absolute; top: 6px; right: 6px; }
+}
+@media (pointer: fine) and (min-width: 920px) and (min-height: 561px) {
+  /* Let the full Shift+Z keycap sit beside its icon, even at large text sizes. */
+  #modal-body .class-trial-skills button {
+    grid-template-columns: auto auto;
+    justify-content: center; align-items: center; column-gap: 4px;
+  }
+  #modal-body .class-trial-skills kbd { padding: 3px 4px; line-height: 1.2; }
+  #modal-body .class-trial-skills button > span:last-child { grid-column: 1 / -1; }
 }
 
 /* The first quest carries the same three steps from the field into the
@@ -359,6 +369,7 @@
   color: #242f32; box-shadow: 0 2px #6d563636;
 }
 #game-root #modal-window .jr-bank.ready { background: #ddf5e4; border-color: #24504a; }
+#game-root #modal-window .jr-bank[hidden], #game-root #modal-window .jr-bank button[hidden] { display: none; }
 .jr-bank > span { display: grid; place-items: center; }
 .jr-bank > div { display: grid; gap: 2px; line-height: 1.25; }
 .jr-bank b { font-weight: 950; }

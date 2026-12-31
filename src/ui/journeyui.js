@@ -127,7 +127,9 @@ export function openFirstJourney(ui) {
     const aside = part(box, 'div', 'jr-pause');
     const pause = part(aside, 'button', '', phase === 'offer' ? 'Explore on my own' : 'Pause quest');
     pause.type = 'button';
-    part(aside, 'span', '', 'Return in Settings under Opening quest.');
+    part(aside, 'span', '', phase === 'offer'
+      ? 'Find this later in Settings under Help, then Opening quest.'
+      : 'You can resume this step in your Journal.');
     pause.onclick = () => {
       if (game.firstJourney !== j || j.phase !== phase) return openFirstJourney(ui);
       skipFirstJourney(game);

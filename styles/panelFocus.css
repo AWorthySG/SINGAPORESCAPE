@@ -113,7 +113,15 @@
 #game-root #quest-panel .wn-row.wn-journey .wn-ic .gl-art { width: 27px; height: 27px; }
 #game-root #quest-panel .wn-row.wn-journey:has([data-wn-journey]) .wn-go { grid-column: 1 / 3; }
 #game-root #quest-panel .wn-row.wn-journey .q-go[data-wn-journey] { grid-column: 3; padding-inline: 6px; }
-#game-root #quest-panel .wn-row.wn-journey .wn-text { text-align: start; }
+#game-root #quest-panel .wn-row.wn-journey .wn-text { grid-column: 2 / -1; text-align: start; }
+#game-root #quest-panel .wn-head:has([data-wn-return]) {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px;
+}
+#game-root #quest-panel [data-wn-return] {
+  padding: 4px 8px; min-height: 44px; border: 1px solid #437168; border-radius: 12px;
+  background: #e1f2e6; color: #15493f; font: 850 var(--fs-xs)/1.2 var(--font);
+}
+#game-root #quest-panel [data-wn-return]:is(:hover,:focus-visible) { background: #abebc2; }
 #game-root #quest-panel .wn-row.wn-journey .q-go {
   grid-column: 1 / -1;
   width: 100%;

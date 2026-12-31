@@ -142,6 +142,7 @@ export function laneCombos(trial,cls,skills,drill,{say,reset,play}) {
       if(!chain||index===3)say(skill.name);
       return;
     }
+    if (index === 3) describeCombo();
     if(index===3||now>=end)index=0;
     const correct=chain.sequence[index].id===skill.id;
     index=correct?index+1:chain.sequence[0].id===skill.id?1:0;
@@ -152,10 +153,7 @@ export function laneCombos(trial,cls,skills,drill,{say,reset,play}) {
       say('Sequence complete · '+f.name);
       describeCombo(true);
     } else if(!correct&&!index)say('Start with '+chain.sequence[0].name+'. You can try again immediately.');
-    if(end) {
-      if (index === 1) describeCombo();
-      watch(now);
-    }
+    if (end) watch(now);
   }
   select.onchange=enter;
   enter();

@@ -20,7 +20,27 @@ then come back to the same choice.
    motion setting. A trial should leave real skills, inventory and SP alone.
 5. Choose a first task in Kampong Glam. Check the instruction in the field,
    how to open the task again and the next step after combat or gathering.
+6. Try both routes. The first tap can begin walking or combat. A fare
+   prompt stays open if travel needs confirmation. A pinned Journal stays in
+   place. An unpinned touch Journal closes when the route succeeds.
+7. Open Quest steps and pause before the first deposit. Reload, then use
+   Resume first quest in the Journal. The bank step should be ready without
+   starting the walk. Settings → Help → Opening quest also works for older
+   characters who skipped the introduction.
+8. At the bank, check the name and quantity on the suggested deposit.
+   A log or bones can be unavailable, in which case the suggestion can
+   offer a coin. If the named item disappears or becomes protected, tapping
+   must never move another item. Manual deposits are still available.
+9. Choose a district. If there is no route, stay on the choices. Check for
+   the 250 coins on arrival and make sure a later return does not pay twice.
+
+## Character and save boundaries
 
 A class trial is separate from the 3D practice district. The trial uses the
 Adventure controls. The online and browser editions keep separate saves.
 A free class change requires a separate confirmation.
+
+Only a paused quest adds a checkpoint. It records the route and step in the
+existing firstJourney record. The next visit asks the player to choose
+whether to continue. It never repeats an attack, a deposit or a journey.
+An old skipped record remains quiet until the player asks for the quest.

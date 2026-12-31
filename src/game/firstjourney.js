@@ -89,14 +89,16 @@ export function updateFirstJourney(game, banked = false) {
 export function chooseFirstDestination(game, name) {
   const j = game.firstJourney;
   if (j?.phase !== 'explore' || !FIRST_JOURNEY_PLACES.includes(name)) return false;
+  if (game.currentZoneName !== name) {
+    // Keep a failed route out of the tracker and the next save.
+    const zone = game.world.zones.find(z => z.name === name);
+    const tile = zone && game._nearestFree(Math.floor((zone.x0 + zone.x1) / 2), Math.floor((zone.y0 + zone.y1) / 2));
+    if (!tile || !game.travelToTile(tile)) return false;
+  }
   j.destination = name;
   change(game);
   updateFirstJourney(game);
-  if (j.phase === 'done') return true;
-  // Use the same safe travel step as the world map for these districts.
-  const zone = game.world.zones.find((z) => z.name === name);
-  const tile = zone && game._nearestFree(Math.floor((zone.x0 + zone.x1) / 2), Math.floor((zone.y0 + zone.y1) / 2));
-  return !!tile && game.travelToTile(tile);
+  return true;
 }
 
 export function firstJourneyGoal(game) {

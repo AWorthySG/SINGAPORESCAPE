@@ -5,7 +5,7 @@
 // headlessly.
 import { setGameTimeout } from '../core/loop-controller.js';
 import { finishResumeTask } from '../game/resumetask.js';
-import { firstJourneyGoal } from '../game/firstjourney.js';
+import { firstJourneyGoal, resumeFirstJourney } from '../game/firstjourney.js';
 import { runJourneyGoal } from './journeyui.js';
 import { whatNext, packUpgrades, firstPackUpgrade } from '../game/whatnext.js';
 import { qualityName } from '../game/loot.js';
@@ -58,11 +58,13 @@ function afterFight(ui, run, recheckMs = FIGHT_RECHECK_MS) {
 
 /** The journal card (a string; '' when there is nothing to suggest). */
 export function whatNextHTML(game, goals = whatNext(game), { disclosure = false, open = false } = {}) {
-  if (!goals.length) return '';
+  const paused = game?.firstJourney?.phase === 'skipped' && game.firstJourney.paused;
+  if (!goals.length && !paused) return '';
+  const resume = paused ? '<button type="button" data-wn-return>Resume first quest</button>' : '';
   let html = disclosure
     ? `<details class="journal-recommendations"${open ? ' open' : ''}><summary data-journal-focus="recommendations">What next?</summary>`
-    : '<div class="quest-head wn-head">What next?</div>';
-  html += '<div class="wn-card">';
+    : `<div class="quest-head wn-head">What next?${resume}</div>`;
+  html += '<div class="wn-card">' + (disclosure ? resume : '');
   goals.forEach((g, i) => {
     const journey = g.kind === 'journey';
     const steps = journey && ['field', 'bank'].includes(game.firstJourney?.phase);
@@ -79,6 +81,12 @@ export function whatNextHTML(game, goals = whatNext(game), { disclosure = false,
 
 /** Hook up the card's rows (after the journal's HTML is in). */
 export function wireWhatNext(ui, root, goals) {
+  root?.querySelector?.('[data-wn-return]')?.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!ui.game.firstJourney?.paused || !resumeFirstJourney(ui.game)) return;
+    ui.renderQuestPanel();
+    ui.openFirstJourney();
+  });
   for (const row of root?.querySelectorAll?.('.wn-row') || []) {
     row.addEventListener('click', (e) => {
       e.stopPropagation();

@@ -7505,7 +7505,7 @@ export class UI {
             // Keyboard and assistive activation can move directly to the
             // explicit chooser. Touch and mouse keep their place in the list.
             if (shelf.getBoundingClientRect().top < body.getBoundingClientRect().top - 4) body.scrollTop = 0;
-            if (event.detail === 0) spot.go.focus({ preventScroll: true });
+            if (event.detail === 0) (spot.go.disabled ? spot.tryClass : spot.go).focus({ preventScroll: true });
           });
           cards.set(c.id, card);
           grid.appendChild(card);
@@ -7539,6 +7539,13 @@ export class UI {
       const open = el.classList.toggle('open');
       more.setAttribute('aria-expanded', String(open));
       more.textContent = open ? 'Hide perks' : 'All perks';
+      // A short screen unpins the shelf when the list expands. Keep the
+      // toggle and new copy in view even when browsing the last class.
+      if (open && getComputedStyle(parent).position !== 'sticky') {
+        const body = this.el.modalBody;
+        const offset = el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+        if (offset < 0) body.scrollTop += offset - 6;
+      }
     });
     const actor = { classId: null };
     let next = 0;
@@ -7565,6 +7572,7 @@ export class UI {
         if (!el.classList.contains('open')) more.textContent = 'All perks';
         // The full list also gives readers the complete signature description.
         el.querySelector('.class-spot-all').innerHTML = perks.map((p, i) => `<li${i ? '' : ' class="sig"'}><b>${p.label}</b> ${p.text}</li>`).join('');
+        if (el.classList.contains('open')) el.querySelector('.class-spot-all').scrollTop = 0;
         go.textContent = `Choose ${c.name}`;
         tryClass.setAttribute('aria-label', `Try ${c.name}`);
         if (!still) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }

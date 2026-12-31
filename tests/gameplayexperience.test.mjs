@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { whatNext } from '../src/game/whatnext.js';
 import { runJourneyGoal } from '../src/ui/journeyui.js';
-import { whatNextHTML, whatNextTrackerRows } from '../src/ui/whatnextui.js';
+import { whatNextHTML, whatNextTrackerRows, wireWhatNext } from '../src/ui/whatnextui.js';
 import { chooseFirstDestination, chooseFirstJourney, firstJourneyGoal, loadFirstJourney, resumeFirstJourney, skipFirstJourney } from '../src/game/firstjourney.js';
 import { captureResumeTask, finishResumeTask } from '../src/game/resumetask.js';
 import { saveGame, snapshot } from '../src/game/save.js';
@@ -34,6 +34,9 @@ test('opening journey tracks gathering, a bank deposit and arrival exactly once 
   const resumed = new Game();
   resumed.start();
   assert.equal(resumed.firstJourney.phase, 'explore');
+  resumed.travelToTile = () => false;
+  assert.equal(chooseFirstDestination(resumed, 'Chinatown'), false);
+  assert.equal(resumed.firstJourney.destination, undefined);
   resumed.travelToTile = () => true;
   assert.equal(chooseFirstDestination(resumed, 'Chinatown'), true);
   const before = resumed.inventory.count('coins');
@@ -85,6 +88,28 @@ test('a paused first quest resumes at the same step without walking or depositin
   assert.ok(resumeFirstJourney(resumed));
   assert.equal(resumed.firstJourney.phase, 'explore');
   assert.equal(resumed.firstJourney.destination, undefined);
+});
+
+test('only a paused step adds a Journal shortcut and it never starts moving', () => {
+  const game = fresh();
+  skipFirstJourney(game);
+  assert.doesNotMatch(whatNextHTML(game, []), /data-wn-return/);
+  resumeFirstJourney(game);
+  chooseFirstJourney(game, 'combat');
+  skipFirstJourney(game);
+  assert.match(whatNextHTML(game, []), /data-wn-return>Resume first quest/);
+  let click, opens = 0;
+  const root = { querySelector(selector) {
+    if (selector === '[data-wn-return]') return { addEventListener(type, fn) { if (type === 'click') click = fn; } };
+  } };
+  wireWhatNext({ game, renderQuestPanel() {}, openFirstJourney() { opens++; } }, root, []);
+  click({ stopPropagation() {} });
+  click({ stopPropagation() {} });
+  assert.equal(opens, 1);
+  assert.equal(game.player.isMoving, false);
+  assert.equal(game.firstJourney.phase, 'field');
+  assert.equal(game.firstJourney.route, 'combat');
+  assert.doesNotMatch(whatNextHTML(game, []), /data-wn-return/);
 });
 
 test('a previous skip or invalid checkpoint returns to the offer by explicit request', () => {
