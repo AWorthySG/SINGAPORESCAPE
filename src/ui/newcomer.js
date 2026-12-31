@@ -43,9 +43,18 @@ export function classSearch(query) {
   return text => terms.every(term => text.includes(term));
 }
 
+export const CLASS_SEARCH_EXAMPLES = [
+  ['Sword', 'item-bronze_sword'],
+  ['Fish', 'skill-fishing'],
+  ['Kopi', 'ability-kopitiam_barista_z'],
+];
+
 export function installClassFinder(directory, roles, cards, preview) {
-  const tools = node(directory, 'div', 'class-tools');
-  directory.prepend(tools);
+  // The field comes first on a phone so that changing the preview (or
+  // opening the keyboard) cannot push the caret below the results.
+  const picker = directory.parentElement;
+  const tools = node(picker, 'div', 'class-tools');
+  picker.prepend(tools);
   const bar = node(tools, 'div', 'class-search');
   const input = node(bar, 'input');
   input.type = 'search';
@@ -57,7 +66,23 @@ export function installClassFinder(directory, roles, cards, preview) {
   count.setAttribute('role', 'status');
   const clear = button(bar, 'Clear', () => { reset(); input.focus({ preventScroll: true }); });
   tools.appendChild(roles);
-  const empty = node(directory, 'p', 'class-empty', 'No classes found. Try “sword”, “fish” or “kopi”.');
+  const empty = node(directory, 'div', 'class-empty');
+  node(empty, 'h3', '', 'No classes found');
+  node(empty, 'p', '', 'Try a different word, or pick one below.');
+  const suggestions = node(empty, 'div', 'class-examples');
+  for (const [term, icon] of CLASS_SEARCH_EXAMPLES) {
+    const example = button(suggestions, term, () => {
+      input.value = term;
+      filter();
+      // Move off the disappearing suggestion without reopening a phone keyboard.
+      clear.focus({ preventScroll: true });
+    });
+    const image = node(example, 'img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.src = 'assets/icons/' + icon + '.webp';
+    example.prepend(image);
+  }
   const sections = Array.from(roles.children, link => {
     const section = directory.querySelector(link.getAttribute('href'));
     const members = Array.from(section.querySelectorAll('.class-card'), card => {
@@ -66,12 +91,11 @@ export function installClassFinder(directory, roles, cards, preview) {
     });
     return { section, link, members };
   });
-  let first;
   function filter() {
     const query = words(input.value);
     const matches = classSearch(query);
     let total = 0, selected = false;
-    first = null;
+    let first = null;
     for (const { section, link, members } of sections) {
       let visible = 0;
       for (const { card, cls, text } of members) {
@@ -89,14 +113,23 @@ export function installClassFinder(directory, roles, cards, preview) {
     empty.hidden = !!total;
     roles.hidden = !total;
     // No stale choice behind the keyboard when the last match disappears.
-    directory.parentElement.classList.toggle('no-matches', !total);
+    picker.classList.toggle('no-matches', !total);
     if (first && !selected && query) preview(first, false);
   }
   function reset() {
     input.value = '';
     filter();
   }
-  input.addEventListener('input', filter);
+  input.addEventListener('input', () => {
+    filter();
+    // In the wide, sticky layout the player can start typing several rows
+    // down. Reveal the first match without moving a field already in view.
+    const body = picker.parentElement;
+    if (body.scrollTop > 0) {
+      const delta = picker.getBoundingClientRect().top - body.getBoundingClientRect().top;
+      if (delta < 0) body.scrollTop = Math.max(0, body.scrollTop + delta - 4);
+    }
+  });
   input.addEventListener('keydown', event => {
     if (event.isComposing) return;
     if (event.key === 'Escape' && input.value) {
@@ -106,10 +139,14 @@ export function installClassFinder(directory, roles, cards, preview) {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
-      if (first && !event.repeat) {
-        preview(first, false);
-        directory.parentElement.querySelector('.class-spot-try').focus();
+      if (event.repeat) return;
+      if (!empty.hidden) {
+        suggestions.firstElementChild.focus();
+        return;
       }
+      // Filtering already previews a match. Honour a choice the player
+      // has made among the results instead of replacing it on Enter.
+      picker.querySelector('.class-spot-try').focus();
     }
   });
   filter();

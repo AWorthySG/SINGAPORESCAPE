@@ -34,6 +34,13 @@ test('a note\'s own button stays outside the one-line words, and +N rides on the
   assert.match(html, /class="nl-more"[^>]*>\+6<\/button>/);
 });
 
+test('the queue button names a single remaining notice correctly', () => {
+  const note = { id: 1, kind: 'note', count: 1, html: 'First quest complete' };
+  assert.doesNotMatch(cardHTML(note, 0), /class="nl-more"/);
+  assert.match(cardHTML(note, 1), /aria-label="1 more notice"/);
+  assert.match(cardHTML(note, 2), /aria-label="2 more notices"/);
+});
+
 test('an illustrated notice fits beside a landscape sheet or waits for a full screen panel', () => {
   const anchor = { left: 220, top: 62, width: 260 };
   const sheet = { left: 320, right: 667, top: 10, bottom: 367 };
