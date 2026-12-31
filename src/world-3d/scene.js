@@ -177,6 +177,7 @@ export class WorldScene {
     this.view.portrait=(ctx,pose)=>{
       try {
         this.portrait??=new Portrait(this);
+        this.portraitIdleMs=0;
         return this.portrait.draw(ctx,pose);
       } catch(error) {
         // A lost menu surface must not strand the player on a modal.
@@ -235,6 +236,8 @@ export class WorldScene {
       cached:ground.pages.size,
       instances:instances.qty,
       models:instances.list.length,
+      cachedModels:instances.items.size,
+      modelBytes:instances.bytes,
       crowd:['Normal','Busy','Heavy'][this.crowd||0],
       quality:this.compact?(this.quality?.lite?'3D Lite (automatic)':'3D Lite'):'Detailed 3D',
       width:canvas.width,height:canvas.height,
@@ -262,7 +265,10 @@ export class WorldScene {
     view.mist=this.light.mist;
     this.instances.begin(this);
     this.lamps.begin(this);
-    mesh.reset(); figures.reset(); this.locations.clear();
+    mesh.reset(dt); figures.reset(dt); this.locations.clear();
+    // Party raids borrow a much larger portrait mesh than a menu card.
+    // Let go of it once the player has been back in the world for a while.
+    if(this.portrait&&(this.portraitIdleMs+=dt)>=30000)this.portrait=null;
     art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
     this.conversation=inConversation(game);
     this.speaker=worldSpeaker(game);
@@ -278,7 +284,7 @@ export class WorldScene {
     companions(this);
     figures.coarse=game.lowFx||game.fxTrim||this.small?1:0;
     view.sight.frame(this);
-    this.foreground.forEach(m=>m.reset());
+    this.foreground.forEach(m=>m.reset(dt));
     this.phase='scenery';
     scenery(this);
     stallCats(this);

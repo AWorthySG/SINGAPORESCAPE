@@ -26,11 +26,15 @@ export class IslandWater {
       this.terrain = world.terrain;
       this.columns = Math.ceil(world.width / GROUND_CHUNK);
       this.visibleCount = 0;
+      this.cx0 = undefined;
+      this.inView.length = 0;
+      this.hasShore = false;
     }
   }
 
   _prune() {
-    while (this.cache.size > CHUNK_LIMIT) this.cache.delete(this.cache.keys().next().value);
+    const limit = Math.max(CHUNK_LIMIT, this.visibleCount);
+    while (this.cache.size > limit) this.cache.delete(this.cache.keys().next().value);
   }
 
   warm(world, cx, cy, index) {
@@ -46,11 +50,14 @@ export class IslandWater {
   visible(world, x0, y0, x1, y1) {
     this._reset(world);
     const out = this.inView;
-    out.length = 0;
-    this.hasShore = false;
     const span = GROUND_CHUNK;
     const cx0 = Math.floor(x0 / span), cx1 = Math.floor(x1 / span);
     const cy0 = Math.floor(y0 / span), cy1 = Math.floor(y1 / span);
+    // Ripples animate independently of the shoreline plan. Most frames
+    // cover the same chunks, even while the player walks along a river.
+    if (cx0 === this.cx0 && cx1 === this.cx1 && cy0 === this.cy0 && cy1 === this.cy1) return out;
+    out.length = 0;
+    this.hasShore = false;
     this.visibleCount = Math.max(0, cx1 - cx0 + 1) * Math.max(0, cy1 - cy0 + 1);
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
@@ -66,6 +73,7 @@ export class IslandWater {
       }
     }
     this._prune();
+    this.cx0 = cx0; this.cx1 = cx1; this.cy0 = cy0; this.cy1 = cy1;
     return out;
   }
 

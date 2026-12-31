@@ -154,7 +154,9 @@ export function arenaLayer(scene,frame) {
     gl.bufferData(gl.ARRAY_BUFFER,geometry.finishBuffer(),gl.STREAM_DRAW);
     painter.draw(camera,0,geometry.count,outline);
   }
-  m.reset();effects.reset();
+  const elapsed=Math.max(0,Math.min(100,now-(scene.prevArenaDraw??now)));
+  scene.prevArenaDraw=now;
+  m.reset(elapsed);effects.reset(elapsed);
   const lean=scene.compact||frame.mobileLevel;
   m.coarse=lean?1:0;
   for (const row of rows) {

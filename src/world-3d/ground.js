@@ -8,6 +8,7 @@ import { drawDistrictFloors } from '../render/districtscenery.js';
 import { drawBoardwalkSurface } from '../render/boardwalk.js';
 import { elevation } from './view.js';
 import { Mesh } from '../preview-3d/mesh.js';
+import { ModelCache } from '../preview-3d/modelCache.js';
 import { texturedFace } from './surface.js';
 
 const N=16, span=N*TILE;
@@ -122,7 +123,7 @@ export class Ground {
     this.renderer=renderer;
     this.surface=surface;
     this.gl=surface.gl;
-    this.pages=new Map();
+    this.pages=new ModelCache();
     this.active=[];
     this.sorted=[];
     this.spares=[];
@@ -144,11 +145,11 @@ export class Ground {
   clear() {
     this.cover.clear();
     const gl=this.gl;
-    for (const p of this.pages.values()) {
+    while (this.pages.size) {
+      const p=this.pages.shift();
       gl.deleteBuffer(p.buffer);
       gl.deleteTexture(p.texture);
     }
-    this.pages.clear();
     this.active.length=0;
     this.camera=null;
   }
@@ -239,16 +240,14 @@ export class Ground {
     active.length=0;
     for(let i=0;i<Math.min(limit,chunks.length);i++){
       const {x,z,d}=chunks[i],key=z*w.width+x;
-      const p=pages.get(key)||this.patch(w,x,z);
-      pages.delete(key); pages.set(key,p);
+      const p=pages.get(key)||pages.set(key,this.patch(w,x,z));
       p.distance=d;
       active.push(p);
     }
     while (pages.size>limit) {
-      const [key,stale]=pages.entries().next().value;
+      const stale=pages.shift();
       this.gl.deleteBuffer(stale.buffer);
       this.gl.deleteTexture(stale.texture);
-      pages.delete(key);
     }
     return true;
   }
@@ -270,7 +269,7 @@ export class Ground {
       this.street=this.raining&&this.active.some(p=>p.street&&visible(view,p,p.street));
     }
     // Continue painting any pending pages even if the camera is still.
-    const stagger=mobileBattleEnabled(r.game);
+    const stagger=late||mobileBattleEnabled(r.game);
     this.frame=(this.frame||0)+1;
     let painted=0;
     for(const p of this.active) {

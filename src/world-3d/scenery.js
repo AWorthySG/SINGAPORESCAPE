@@ -184,14 +184,15 @@ function drawObject(scene,o,decor) {
   if(id==='home_trophy')trophies(scene,x,y,z);
   const top=box?.top||view.onScreen(x,y+h,z);
   if (!top) return;
-  // A standing model has depth as well as height. Include the near edge
-  // under the pointer when the camera looks straight down on a workstation.
-  const front=box?.base||{...base,y:base.y+Math.min(w,fd)*base.scale*.35*Math.sin(view.tilt)};
-  const width=box?.w||w*base.scale;
-  const height=Math.max(front.y-top.y,base.scale*Math.min(.68,w));
   if (def.verb||o.siege?.active) {
     if (def.footprint||building||rail||type==='foodcounter') view.building(o,x,y,z,w,h,Math.min(rail?1.86:type==='foodcounter'?w*.672:fd,w));
-    else view.hit('obj',o,front,width,height);
+    else {
+      // Include the near edge when looking straight down on a workstation.
+      const front=box?.base||base;
+      const drop=box?.base?0:Math.min(w,fd)*base.scale*.35*Math.sin(view.tilt);
+      const height=Math.max(front.y+drop-top.y,base.scale*Math.min(.68,w));
+      view.hit('obj',o,front,box?.w||w*base.scale,height,-drop);
+    }
   }
   if(o.siege){
     if(o.siege.hp===0)worldCollapse(scene,o,x,y,z,cut);

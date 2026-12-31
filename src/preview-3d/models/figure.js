@@ -12,6 +12,10 @@ export const sides=[-1,1], tau=Math.PI*2;
 // Ready-to-draw parts live in a bounded LRU. Switching through the entire
 // roster on a phone must not retain 57 highly detailed outfits in RAM.
 const parts=new ModelCache();
+// The cached copy owns its exact-size arrays. Reuse just two small work
+// meshes, so a new wave of outfits doesn't allocate 288 KiB per part.
+// Taking a builder out of the pool also makes nested parts independent.
+const builders=[];
 let floats=0;
 export function rigid(m,key,draw,detail=0) {
   if(detail)key+='/lod/'+detail;
@@ -22,13 +26,17 @@ export function rigid(m,key,draw,detail=0) {
   if(m.tailored)key+='/wear';
   let data=parts.get(key);
   if (!data) {
-    const part=new Mesh();
-    if(detail)part.coarse=detail;
+    const part=builders.pop()||new Mesh();
+    part.coarse=detail||undefined;
     part.paint=m.paint;part.tailored=m.tailored;
     part.material=m.material;part.swatches=m.swatches;
     draw(part);
     wash(part,key);
     data=part.copy();
+    if(builders.length<2&&part.data.length<=9*32768){
+      part.reset();
+      builders.push(part);
+    }
     floats+=data.length;
     while (floats>3200000 && parts.size) floats-=parts.shift().length;
     parts.set(key,data);

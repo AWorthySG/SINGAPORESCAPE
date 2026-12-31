@@ -304,6 +304,49 @@ function bladeSweep(ctx, accent, t, dir) {
 // short of memory, artCache.js).
 const TERRAIN_CHUNK = 32;
 const TERRAIN_CHUNK_CAP = memoryLimit(24);
+
+// These canvases are private to the chunk. Drop their backing stores on
+// eviction so Safari needn't wait for a JS collection to reclaim the pixels.
+function releaseChunk(cv) {
+  if (!cv) return;
+  for (const layer of [cv, cv.fx?.foam?.a, cv.fx?.foam?.b]) {
+    if (layer) layer.width = layer.height = 0;
+  }
+  cv.baseJob = cv.fxJob = cv.fx = null;
+}
+
+function clearTerrain(cache) {
+  if (!cache) return;
+  for (const cv of cache.chunks.values()) releaseChunk(cv);
+  cache.chunks.clear();
+  if (cache.order) cache.order.length = 0;
+}
+
+function retireChunk(cache, index) {
+  const key = cache.order[index];
+  releaseChunk(cache.chunks.get(key));
+  cache.chunks.delete(key);
+  cache.order.splice(index, 1);
+}
+
+// Reserve the whole view before allocating any replacement canvases.
+// This also keeps a teleport from holding two full views at the same time.
+function reserveTerrain(cache, view, c0x, c0y, c1x, c1y) {
+  if (view.c0x === c0x && view.c0y === c0y && view.c1x === c1x && view.c1y === c1y) return;
+  view.c0x = c0x; view.c0y = c0y; view.c1x = c1x; view.c1y = c1y;
+  const visible = view.visible ||= new Set();
+  visible.clear();
+  for (let cy = c0y; cy <= c1y; cy++) {
+    for (let cx = c0x; cx <= c1x; cx++) visible.add(cx + ',' + cy);
+  }
+  let room = TERRAIN_CHUNK_CAP - visible.size;
+  view.full = room <= 0;
+  // Keep the most recent off-screen tiles within the remaining space.
+  const order = cache.order;
+  for (let i = (order?.length || 0) - 1; i >= 0; i--) {
+    if (!visible.has(order[i]) && --room < 0) retireChunk(cache, i);
+  }
+}
 const WARM_ROUTE_TILES = 24, WARM_ROUTE_STRIDE = 8;
 const WARM_TRAVEL_MS = 6000;
 const WARM_ARRIVAL_MARGIN = 3;
@@ -509,8 +552,7 @@ export class Renderer {
     if (page) {
       if (!page.ready) page.image.addEventListener('load', () => {
         if (this.groundTex !== page) return;
-        this.terrainCanvas.chunks.clear();
-        this.terrainCanvas.order.length = 0;
+        clearTerrain(this.terrainCanvas);
       }, { once: true });
       return page;
     }
@@ -526,7 +568,7 @@ export class Renderer {
         if (--left > 0) return;
         tex.ready = true;
         if (this.groundTex && this.groundTex !== tex) return;
-        this.terrainCanvas.chunks.clear(); this.terrainCanvas.order.length = 0;
+        clearTerrain(this.terrainCanvas);
       };
       img.src = `assets/world/ground-${name}.webp${UPDATED_GROUND.has(name) ? '?v=2' : ''}`;
       images.set(name, img);
@@ -601,10 +643,7 @@ export class Renderer {
       this._groundPats = null;
     }
     this._renderWorld = world;
-    if (this.terrainCanvas) {
-      this.terrainCanvas.chunks.clear();
-      this.terrainCanvas.order.length = 0;
-    }
+    clearTerrain(this.terrainCanvas);
     this._visChunks = this._warmCanvasView = null;
     this._travelPreview = this._routeArt = null;
     this._travelForecast.reset();
@@ -617,6 +656,42 @@ export class Renderer {
     this.critters = new Critters();
     this.amb = new AmbientLife();
     this.postcards = new RegionPostcards();
+  }
+
+  // Keep a quick switch back cheap. After twelve seconds of successful 3D
+  // frames retire the sleeping 2.5D layers, then one old terrain canvas at
+  // a time. The next 2.5D draw lazily prepares only the visible area.
+  _restFlatView(now) {
+    this._retireFlatAt ??= now + 12000;
+    if (now < this._retireFlatAt) return;
+    if (!this._flatResting) {
+      this._flatResting = true;
+      try { this.island.releaseForWorld(); }
+      catch (error) { console.warn('Could not release the previous terrain buffer', error); }
+      this.depth.releaseForWorld();
+      this.islandWater = new IslandWater();
+      this._warmShore = this._terrainPj = null;
+      this._critEnv.world = null;
+      // The scenery window and lamp index each hold a whole map. Other
+      // shared systems (weather and ambient life) still drive the 3D view.
+      this._sceneryBox = this._districtScenery = this._warmObjects = null;
+      this._overheadActors = this._npcsInView = this._npcsForOverheads = this._lightBosses = null;
+      this._clarity = this._travelHits = this._drawList = null;
+      this._travelPreview = this._routeArt = null;
+      this._travelForecast.reset();
+      this.lights = new LightPass();
+      this.lights.festival = this.fest;
+      this.atmos = new Atmosphere();
+      this._visChunks = this._warmCanvasView = this._pj = null;
+      this._islandFrame = false;
+      if (this._waterCache) {
+        this._waterCache.cv.width = this._waterCache.cv.height = 0;
+        this._waterCache = null;
+      }
+    }
+    const cache = this.terrainCanvas;
+    if (cache?.order?.length) retireChunk(cache, 0);
+    this._retireFlatAt = cache?.order?.length ? now + 250 : Infinity;
   }
 
   // Visual time stops during a pause. The warm-up budget uses actual work time.
@@ -656,11 +731,17 @@ export class Renderer {
         this._holdForStrike(timeMs, game.hitStop > 0 ? fdt * .12 : fdt);
         this.three.detailDeadline = sampleDepth ? mobileDetailDeadline(game, frameStart) : 0;
         this.three.draw(main, timeMs, fdt, pose);
-        return;
       } catch (error) {
         this.leave3D(error);
       }
+      if (this.three) {
+        trimSpriteArt(true, performance.now() - frameStart < rasterPeriodMs * .65);
+        this._restFlatView(timeMs);
+        return;
+      }
     }
+    this._retireFlatAt = null;
+    this._flatResting = false;
     // The camera's zoom eases a little in fights (cinematics.js): draw at it.
     if (cam.screenW) ctx.setTransform(cam.dpr * cam.zoom, 0, 0, cam.dpr * cam.zoom, 0, 0);
     // Snap the camera origin to whole pixels. The camera still tracks the player
@@ -2780,19 +2861,21 @@ export class Renderer {
     const cache = this.terrainCanvas;
     // Low graphics bakes a lighter scatter: re-bake when it's switched (or new ground art arrives).
     const sig = (this.tfx ||= new TerrainFx()).signature(this.game.lowFx);
-    if (cache.sig !== sig) { if (cache.sig !== undefined) { cache.chunks.clear(); cache.order.length = 0; } cache.sig = sig; }
+    if (cache.sig !== sig) { if (cache.sig !== undefined) clearTerrain(cache); cache.sig = sig; }
     const k = cx + ',' + cy;
     let cv = cache.chunks.get(k);
     if (!cv) {
+      if (ahead && cache.order.length >= TERRAIN_CHUNK_CAP) {
+        const live = this._warmCanvasView?.visible;
+        const index = cache.order.findIndex(key => !live?.has(key) && cache.chunks.get(key).warmPass !== cache.warmPass);
+        if (index < 0) return null;
+        retireChunk(cache, index);
+      }
       cv = this._bakeChunk(cx, cy, ahead);
       if (!cv) return null;
       cache.chunks.set(k, cv);
       cache.order.push(k);
-      // Keep memory in check: drop the least recently used chunks.
-      while (cache.order.length > TERRAIN_CHUNK_CAP) cache.chunks.delete(cache.order.shift());
     } else if (!ahead) {
-      cache.order.splice(cache.order.indexOf(k), 1);
-      cache.order.push(k);   // previews elsewhere cannot push the current view out of the cache
       this._baseChunkUntil(cv, Infinity);
     }
     return cv;
@@ -2806,7 +2889,12 @@ export class Renderer {
     const maxCx = Math.ceil(game.world.width / TERRAIN_CHUNK) - 1, maxCy = Math.ceil(game.world.height / TERRAIN_CHUNK) - 1;
     const c0x = Math.max(0, Math.floor(ox / span)), c1x = Math.min(maxCx, Math.floor((ox + vw) / span));
     const c0y = Math.max(0, Math.floor(oy / span)), c1y = Math.min(maxCy, Math.floor((oy + vh) / span));
-    const vis = this._visChunks || (this._visChunks = []);
+    const view = this._warmCanvasView ||= {};
+    reserveTerrain(this.terrainCanvas, view, c0x, c0y, c1x, c1y);
+    // The island renderer reuses its shoreline list between frames. Keep
+    // that list intact if a canvas frame is needed during a context change.
+    if (this._visChunks === this.islandWater?.inView) this._visChunks = null;
+    const vis = this._visChunks ||= [];
     vis.length = 0;
     for (let cy = c0y; cy <= c1y; cy++) {
       for (let cx = c0x; cx <= c1x; cx++) {
@@ -2826,18 +2914,19 @@ export class Renderer {
         ctx.drawImage(cv, sx, sy, sw, sh, left / scale, top / scale, (right - left) / scale, (bottom - top) / scale);
       }
     }
-    const view = this._warmCanvasView ||= {};
     view.ready = false;
     const allowance = game.desktopEco ? 1 : game.lowFx || game.fxTrim ? 2 : 3;
     const end = performance.now() + Math.min(allowance, 200 / (game.worldFrameTarget || 120));
     for (const cv of vis) if (cv.fxJob && !this._polishChunk(cv, end - performance.now())) return;
-    view.c0x = c0x; view.c0y = c0y; view.c1x = c1x; view.c1y = c1y;
     view.ready = true;
   }
 
   _warmCanvasRoute(vw, vh, destination, end) {
-    const { ready, c0x, c0y, c1x, c1y } = this._warmCanvasView;
-    if (!ready) return;
+    const { ready, full, c0x, c0y, c1x, c1y } = this._warmCanvasView;
+    if (!ready || full) return;
+    // A long route cannot evict the earlier part of itself on the same
+    // pass, then rebuild those same chunks on every subsequent frame.
+    this.terrainCanvas.warmPass = (this.terrainCanvas.warmPass || 0) + 1;
     if (destination && this._warmCanvasAround(destination, vw, vh, end)) return;
     for (const point of this._lookAhead()) if (this._warmCanvasAround(point, vw, vh, end)) return;
     // Preparing a ring larger than the cache repeatedly evicts the opposite
@@ -2855,6 +2944,7 @@ export class Renderer {
     const { width, height } = this.game.world;
     if (!this.terrainCanvas || cx < 0 || cy < 0 || cx * TERRAIN_CHUNK >= width || cy * TERRAIN_CHUNK >= height) return false;
     const cached = this.terrainCanvas.chunks.get(`${cx},${cy}`);
+    if (cached) cached.warmPass = this.terrainCanvas.warmPass;
     if (cached && !cached.fxJob) return false;
     if (performance.now() >= end) return true;
     const next = cached || this._chunk(cx, cy, true);
@@ -2907,6 +2997,7 @@ export class Renderer {
 
   /** Quiet travel menus can prepare a destination without repainting the world. */
   warmTravelPreview() {
+    if (this.three) return;
     const destination = this._warmTravelTile();
     if (!destination) return;
     const { world, camera } = this.game;
@@ -2916,7 +3007,10 @@ export class Renderer {
     this._warmRouteArt(vw, vh, start, destination, start + 2);
     if (performance.now() - start >= 1.65) return;
     if (this._islandFrame) this.island.warm(world, destination, pj, this._warmWaterDetail());
-    else this._warmCanvasAround(destination, vw, vh, start + 2);
+    else if (this.terrainCanvas && !this._warmCanvasView?.full) {
+      this.terrainCanvas.warmPass = (this.terrainCanvas.warmPass || 0) + 1;
+      this._warmCanvasAround(destination, vw, vh, start + 2);
+    }
   }
 
   _lookAhead() {

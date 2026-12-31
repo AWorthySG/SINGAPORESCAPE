@@ -1,7 +1,9 @@
 // Resolve the old illustrator's palette once per material, never per vertex.
 // A soft lower wash keeps an egg-shaped cheek or a curved shell dimensional
 // even under the nearly overhead world camera. Ink and catchlights stay crisp.
-const library=new Map();
+// A temporary outfit or a previous country's dye set should not pin its
+// colour tables after the last reference to those swatches is gone.
+const library=new WeakMap();
 let nextWash=0;
 const channel=n=>Math.min(255,Math.max(0,Math.round(n)));
 const pack=(r,g,b)=>channel(r)<<16|channel(g)<<8|channel(b);

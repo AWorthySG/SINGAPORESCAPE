@@ -288,6 +288,7 @@ export function showDesktopPerformance(ui) {
       row('Terrain sections', scene.pages + ' in view · ' + scene.cached + ' cached');
       row('3D crowd load', scene.crowd);
       row('Shared models', scene.models + ' models · ' + scene.instances + ' instances');
+      if (scene.modelBytes != null) row('3D model buffers', scene.cachedModels + ' cached · ' + mib(scene.modelBytes));
     } else if (summary.gpu) row('Sprites batched on GPU', summary.batched ?? 0);
     row('Visible creatures', summary.drawn);
     if (art) {

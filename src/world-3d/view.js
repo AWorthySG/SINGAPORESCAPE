@@ -227,10 +227,11 @@ export class IslandView extends Camera {
     }
     return result(far);
   }
-  hit(kind,ref,pt,w,h,rise=0) {
+  hit(kind,ref,pt,w,h,rise=0,hit={}) {
     if (!pt) return;
     const hw=w*.5,hh=h*.5;
-    const hit={kind,ref,x:pt.x,y:pt.y-hh-rise,hw,hh,scale:pt.scale};
+    hit.kind=kind;hit.ref=ref;hit.x=pt.x;hit.y=pt.y-hh-rise;
+    hit.hw=hw;hit.hh=hh;hit.scale=pt.scale;
     this.hits.push(hit);
     const actor=kind==='npc'?ref:ref.siege?.target;
     if (actor) this.actorPoints.set(actor,hit);
@@ -241,8 +242,11 @@ export class IslandView extends Camera {
   building(ref,x,y,z,w,h,d) {
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity,scale=0;
     const min=[x-w*.5,y,z-d*.5],max=[x+w*.5,y+h,z+d*.5];
-    for(const a of [min[0],max[0]]) for(const b of [min[1],max[1]]) for(const c of [min[2],max[2]]) {
-      const p=this.onScreen(a,b,c);
+    // Only the bounding box survives. Project all eight corners through
+    // one scratch point, including when a whole street is attackable.
+    const corner=this.corner??={};
+    for(let i=0;i<8;i++) {
+      const p=this.onScreen(i&4?max[0]:min[0],i&2?max[1]:min[1],i&1?max[2]:min[2],corner);
       if(!p)continue;
       left=Math.min(left,p.x);right=Math.max(right,p.x);
       top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);

@@ -10,6 +10,7 @@ function ring(n) {
   return rings.get(n);
 }
 const identity = [1,0,0, 0,1,0, 0,0,1, 0,0,0];
+const BASE_VERTICES = 8192;
 
 // Derivatives along the meridian of an elliptical, offset profile. Use
 // arc length so the tiny rolled edge of a cuff is not flattened by a long
@@ -29,11 +30,31 @@ function profileSlopes(rows) {
 
 export class Mesh {
   constructor() {
-    this.data = new Float32Array(9 * 8192);
+    this.data = new Float32Array(9 * BASE_VERTICES);
     this.frames = [];
+    this.spareMs = this.recentPeak = 0;
     this.reset();
   }
-  reset() {
+  reset(elapsedMs = 0) {
+    // Only the per-frame batches advance this clock. A large fight can
+    // leave many MB behind, but a lull between attacks isn't a reason to
+    // reallocate. Shrink at the discard boundary, with room for two times
+    // the busiest frame in the last half minute. No vertices need copying.
+    const capacity = this.data.length / 9;
+    if (capacity > BASE_VERTICES * 4) {
+      if (this.count * 4 > capacity) {
+        this.spareMs = this.recentPeak = 0;
+      } else {
+        this.recentPeak = Math.max(this.recentPeak, this.count);
+        this.spareMs += elapsedMs;
+        if (this.spareMs >= 30000) {
+          const blocks = Math.max(1, Math.ceil(2 * this.recentPeak / BASE_VERTICES));
+          this.data = new Float32Array(9 * BASE_VERTICES * blocks);
+          this.surfaces = null;
+          this.spareMs = this.recentPeak = 0;
+        }
+      }
+    }
     this.count = 0; this.level = 0; this.mat = identity; this.paint = undefined;
     this.marked=false;this.uploadReady=false;this.material=0;this.swatches=null;this.site=null;this.fauna=false;this.tailored=false;
   }

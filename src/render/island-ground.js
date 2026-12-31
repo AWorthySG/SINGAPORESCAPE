@@ -225,6 +225,7 @@ export class IslandGround {
     this.canvas=this.gl=null;
     this.attempted=false;
     this._layers.length=this._drawList.length=0;
+    this._warmJob=null;
     this.chunks.clear();
     this.world=this.terrain=this.relief=null;
     this.ground=this.overlay=this.corners=this.texture=this.meadow=null;
