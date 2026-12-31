@@ -22,6 +22,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const note=document.getElementById('view-note');
   installWorldZoom(ui,menu,redraw);
   const retry=document.getElementById('view-retry');
+  const enter=document.querySelector('#splash-enter .splash-enter-label');
   const quality=menu.querySelector('[data-view="quality"]');
   let unavailable='', message='', rememberChoice=false, request=null, recovered=false;
   const initial=new URLSearchParams(location.search).get('render');
@@ -112,7 +113,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     if (online) online.search = '?view=' + choice + (choice==='3d'&&mode==='lite'?'&render=lite':'');
     if (note) {
       note.hidden=!message&&!unavailable;
-      note.textContent=unavailable||(spatial&&!loading?message+' · Tap Begin adventure':message);
+      note.textContent=unavailable||(spatial&&!loading?message+' · '+(enter?.textContent||'Begin adventure'):message);
     }
     if(retry)retry.hidden=!unavailable;
     if(quality)quality.textContent=renderer.three?.compact?'Use detailed 3D':'Use 3D Lite';
@@ -204,7 +205,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     };
     try {
       progress(recovering?'Reopening with 3D Lite…':'Loading the 3D world…');
-      const Scene=await loadWorld(signal,compact||game.deviceProfile?.detected==='phone',progress);
+      const Scene=await loadWorld(signal,compact,progress);
       if(signal.aborted)return;
       // Yield before allocating the canvas so Safari can paint the new
       // status and accept a tap on 2.5D, even with cached modules.
