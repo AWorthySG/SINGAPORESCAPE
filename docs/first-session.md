@@ -36,7 +36,9 @@ then come back to the same choice.
    A log or bones can be unavailable, in which case the suggestion can
    offer a coin. If the named item disappears or becomes protected, tapping
    must never move another item. Manual deposits are still available.
-9. Choose a district. If there is no route, stay on the choices. Check for
+9. Try each district with a fresh character. MacRitchie should lead to the
+   eastern shore by the station. If a journey fails, keep all three choices
+   open without recording a destination. On a successful trip, check for
    the district name centred below the map on a portrait phone and the
    250 coins on arrival. Make sure a later return does not pay twice.
 
