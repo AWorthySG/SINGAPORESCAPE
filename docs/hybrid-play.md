@@ -8,6 +8,8 @@ Choose **3D** and then **Begin adventure**. The title screen shows when the game
 
 [Open 3D Lite](https://adventure.a-worthy.com/?view=3d&render=lite) to use the same world, models and controls with simpler lighting, water and shadows. **Low** and **Endurance** use Lite when entering 3D. In the camera menu, **Use detailed 3D** and **Use 3D Lite** switch the renderer for this session.
 
+During crowded fights and raids, detailed 3D temporarily switches to **3D Lite** if frames keep falling behind. It restores detail once play is smooth again. The camera stays in place and attacks, aiming and party play continue. Choosing **Use 3D Lite** yourself keeps Lite on until you change it.
+
 A stalled download gets a second route after nine seconds. If neither route finishes within 27 seconds, use **Retry 3D Lite**. If it fails again, share the short code shown on the title screen or under **Settings → Display**. For example, **3D-DOWNLOAD** means the scene files could not be fetched, while **3D-PLAYER** points to preparing the player model. There is no need to clear your saved data.
 
 ## While playing
