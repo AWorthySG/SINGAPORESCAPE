@@ -11,7 +11,7 @@ import { steeringRam } from './vehicleRide.js';
 import { stepBlocked } from './quickStep.js';
 import { catchBlow, clearResponses, counterDamage, finishResponseTick } from './battleTiming.js';
 import { advanceAwakening, resetAwakening, selectedPath } from './awakenings.js';
-import { castMutation, mutatedAbility } from './skillMutations.js';
+import { castMutation, hasStrikeMutation, mutatedAbility } from './skillMutations.js';
 import { aimStillValid, aimTile, validAttackPick, withinReach, worldAim, worldAttackAim, worldFoe } from './worldAim.js';
 import { reactToElement, clearElement } from './elementalReactions.js';
 import * as BossParts from './bossParts.js';
@@ -5424,7 +5424,8 @@ export class Game extends GameFields {
     }
     const fanAmmo = fan.length ? [] : null;
     let firstFlight, firstHitRound, firstHitShot, firstArrow;
-    const burst = mods.ability?.mutation;
+    const execution = hasStrikeMutation(mods.ability, 'execution');
+    const crossfire = hasStrikeMutation(mods.ability, 'crossfire');
     this._shotAmmo = arrowId;
     let secondary = null;
     for (let i = 0; i < shots; i++) {
@@ -5448,7 +5449,7 @@ export class Game extends GameFields {
       if (secondary && !this._abAoe) continue;
       const roundId = gun ? Rounds.spendRound(this, wpn.weaponType) : null;
       let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
-      if (burst === 'execution') dmg = Math.round(dmg * (1 + .16 * Math.min(i, 5)));
+      if (execution) dmg = Math.round(dmg * (1 + .16 * Math.min(i, 5)));
       raw += dmg;
       // No further on-hit effects, XP or healing from the fallen foe.
       if (secondary) continue;
@@ -5484,7 +5485,7 @@ export class Game extends GameFields {
       total += dmg;
       // Gunslinger weaves two real pistol shots into the burst. The usual
       // off-hand follow-up below remains in place after the third shot.
-      if (burst === 'crossfire' && gun && offWeapon && i < 2 && npc.hp > 0) {
+      if (crossfire && gun && offWeapon && i < 2 && npc.hp > 0) {
         const str = Rounds.gunShotStr(this.equipment, offWeapon);
         const power = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, str, 'off', 1).max * pr;
         const round = Rounds.spendRound(this, offWeapon.weaponType);
@@ -5500,7 +5501,7 @@ export class Game extends GameFields {
         total += extra.dmg;
       }
     }
-    if (burst === 'ricochet' && raw > 0) this._perkSplash(npc, Math.max(1, Math.round(raw * .45)),
+    if (hasStrikeMutation(mods.ability, 'ricochet') && raw > 0) this._perkSplash(npc, Math.max(1, Math.round(raw * .45)),
       firstHitShot && { follows: firstHitShot, roundId: firstHitRound });
     // After the target's arrows (so its own rolls are just as before), each
     // spread loosed flings its extra arrows into the foes around it.

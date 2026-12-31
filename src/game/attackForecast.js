@@ -6,6 +6,7 @@ import { activeStrikeDamage, armourMult, ARMOUR_CAP, bossBreakMult, expectedCrit
   skillDamageBoost, ultimateHitScale, WEAKNESS_BONUS } from './combat.js';
 import { autoAttackPower, weaponMotionMs } from './attackPace.js';
 import { critNow, maxHitNow } from './statsheet.js';
+import { hasStrikeMutation } from './skillMutations.js';
 
 function rollMean(max, strong) {
   return (max + (strong ? Math.ceil(max / 2) : hitRollMin(max))) / 2;
@@ -55,7 +56,7 @@ export function attackForecast(view, target) {
     const boosted = natural + (buff?.crit || 0);
     const chance = strike?.crit ? Math.max(1, boosted) : boosted;
     const crit = expectedCritMultiplier(chance, main.critDmg + dmgBuff + (buff?.critDmg || 0));
-    const offHits = hit.off ? (strike?.mutation === 'crossfire' && view.weaponType() === 'pistol' ? 3 : 1) : 0;
+    const offHits = hit.off ? (hasStrikeMutation(strike, 'crossfire') && view.weaponType() === 'pistol' ? 3 : 1) : 0;
     const baseMax = strike ? hit.max * scale(main, (strike.pierce || 0) + (buff?.pierce || 0)) * (strike.dmgMul || 1) / power
       : buff?.pierce ? hit.max * scale(main, buff.pierce) : basic;
     const chaos = el?.chaos;
@@ -66,7 +67,7 @@ export function attackForecast(view, target) {
       const blows = magic ? 1 : ((strike?.hits || 1) + extra) * arrows;
       const boost = strike ? skillDamageBoost(max, basic * arrows + offGap, blows, strike.guaranteed, chaos) : 0;
       const perHit = strike ? activeStrikeDamage(mean + boost, { ability: strike }) : mean;
-      if (strike?.mutation === 'execution') {
+      if (hasStrikeMutation(strike, 'execution')) {
         // The sixth shot and all later extra shots use the same capped boost.
         let burst = 0;
         for (let i = 0; i < Math.min(5, blows); i++) burst += Math.round(perHit * (1 + .16 * i));

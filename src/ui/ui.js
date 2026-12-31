@@ -15,7 +15,7 @@ import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } fr
 import { unwrapChristmasGift } from '../game/christmas.js';
 import { awakeningCue } from '../game/awakenings.js';
 import { awakeningTip, awakeningStatus, openAwakenings, paintAwakening } from './awakeningui.js';
-import { mutationTip, openMutations } from './skillMutations.js';
+import { mutationButton, mutationNews, mutationTip, openMutations, paintMutationShortcuts } from './skillMutations.js';
 import { openCombatTool } from './combatWorkshop.js';
 import { renderBossParts } from './bossParts.js';
 import { manualComboCue } from '../game/manualCombos.js';
@@ -652,6 +652,7 @@ export class UI {
     onRedraw(this, 'parenting', updateCare);
     onRedraw(this, 'tick', updateCare);
     onRedraw(this, 'tick', () => this.modal?.refreshAwakening?.());
+    onRedraw(this, 'tick', () => this.modal?.refreshMutations?.());
     this._awakeningLevel = this.game.skills.combatLevel();
     onRedraw(this, 'tick', () => { this.renderAutoBattle(); this.updateBossBar(); }, true);
     onRedraw(this, 'boss-parts', () => renderBossParts(this, this._battleCardFoe), true);
@@ -5217,11 +5218,12 @@ export class UI {
     <div class="round-hint" hidden></div>
     <button type="button" class="cb-awakening aw-link">Class awakening</button>
     <nav class="cb-workshop" aria-label="Customise and practise combat">
-      <button type="button" class="cb-mutations">${playIconHTML('ui-perks', 30)}<span>Skill mutations<small>Choose skill upgrades</small></span></button>
+      <button type="button" class="cb-mutations">${playIconHTML('ui-perks', 30)}<span>Skill mutations<small>Pair upgrades · Save sets</small></span></button>
       <button type="button" class="cb-dungeons">${playIconHTML('ui-places', 30)}<span>Dungeons<small>Solo fights for gear</small></span></button>
       <button type="button" class="cb-growth">${playIconHTML('skill-smithing', 30)}<span>Weapon growth<small>Forge lasting bonuses</small></span></button>
       <button type="button" class="cb-simulator">${playIconHTML('ui-report', 30)}<span>Simulator<small>Compare two builds</small></span></button>
     </nav>
+    <section class="cb-mutation-sets" aria-label="Quick mutation sets" hidden></section>
     <button type="button" class="cb-nav cb-overseas"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('skill-sailing', 40)}</span>Raid campaign</button>
     <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Live PvP</button>
     <button type="button" class="cb-nav cb-local-party"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Party boss practice · Local</button>
@@ -5507,6 +5509,7 @@ export class UI {
     this._combatDrawn = true;
     this._combatStale = false;
     const g = this.game, panel = this.el.combat, p = g.player;
+    paintMutationShortcuts(this, panel);
     paintAwakening(this, awakeningCue(g));
     paintRoundHint(g, panel.querySelector('.round-hint'));
     const mode = g.combatMode(), cls = CLASS_BY_ID[g.jobClass];
@@ -5849,7 +5852,8 @@ export class UI {
       const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
       const key = !passive && shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
-        + `<span><span class="sk-copy"><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}${own ? mutationTip(g, ab) : ''}</span>`
+        + `<span><span class="sk-copy"><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}${own ? `<span class="sk-mutation-note">${mutationTip(g, ab)}</span>` : ''}</span>`
+        + (own ? mutationButton(g, ab) : '')
         + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">${g.camera?.view3d?.portrait ? '3D preview' : 'Preview'}</button></span></div>`;
     };
     const gear = set.find((ab) => ab.setSkill);
@@ -5875,6 +5879,8 @@ export class UI {
   }
 
   _bindSkillRows(panel) {
+    for (const button of panel.querySelectorAll('[data-mutate-skill]'))
+      button.addEventListener('click', () => openMutations(this, button.dataset.mutateSkill, button));
     // Use the class being browsed, including its own weapon, costs and timings.
     // Leave Preview and its playback controls outside the hover targets.
     for (const copy of panel.querySelectorAll('.sk-copy')) {
@@ -6922,6 +6928,8 @@ export class UI {
     const combat = this.game.skills.combatLevel();
     if (this._awakeningLevel < AWAKEN_LEVEL && combat >= AWAKEN_LEVEL && this.game.jobClass && !this.game.awakening)
       this.addChat('Class awakening unlocked! Open Combat → Class awakening to choose a specialisation.', 'level');
+    const mutationUnlock = mutationNews(this.game, this._awakeningLevel, combat);
+    if (mutationUnlock) this.addChat(mutationUnlock, 'level');
     this._awakeningLevel = combat;
     let last = null, big = false, combatCount = 0, highlighted;
     for (const [skill, { from, to }] of q) {

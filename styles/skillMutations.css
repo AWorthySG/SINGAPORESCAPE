@@ -29,31 +29,115 @@
   line-height: 1.25;
 }
 #game-root #combat-panel .cb-workshop button:hover { background: var(--combat-control-hover); }
+#game-root .sk-row .sk-mutations {
+  display: inline-block;
+  margin: 7px 5px 0 0;
+  min-height: 42px;
+  font: 850 max(14px, var(--fs-sm))/1.2 var(--font);
+  padding: 6px 11px;
+  background: #f8edff;
+  color: #512f65;
+  border: 1.5px solid #70517d;
+  border-radius: 20px;
+  white-space: normal;
+  cursor: pointer;
+}
+#game-root .sk-row .sk-mutations:hover { color: #fffaf0; background: #573a6b; }
+#game-root .sk-row .sk-mutations + .skill-play { display: inline-block; min-height: 42px; }
+#game-root #combat-panel .cb-mutation-sets:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  margin-block: 8px;
+  color: var(--combat-control-ink);
+  background: var(--combat-control-bg);
+  border: 1px solid var(--combat-control-edge);
+  border-radius: 12px;
+  font: 750 var(--fs-sm)/1.25 var(--font);
+}
 #game-root .mu-book {
   display: grid;
-  gap: 10px;
-  max-width: 38rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  max-width: 42rem;
   margin-inline: auto;
-  color: #273832;
-  font: 650 var(--fs-md, 16px)/1.35 var(--font);
+  color: #203b39;
+  font: 650 max(15px, var(--fs-md, 16px))/1.35 var(--font);
+  overflow-wrap: anywhere;
+  container: mutations / inline-size;
 }
-#game-root .mu-book :is(p,h3) { margin: 0; color: inherit; }
-#game-root .mu-book label { display: flex; align-items: center; gap: 10px; font-weight: 900; }
-#game-root .mu-book :is(button, select) {
-  background: #fffaf0;
-  border: 2px solid #a9997a;
-  border-radius: 11px;
-  color: inherit;
-  box-shadow: 0 2px #6e513025;
-  font: inherit;
+#game-root .mu-book :is(p, h3, b) { margin: 0; color: inherit; }
+#game-root .mu-book label { display: flex; align-items: center; gap: 8px; font-weight: 900; }
+#game-root .mu-book :is(button, select),
+#game-root #combat-panel .cb-mutation-sets button {
+  min-width: 0;
   min-height: 44px;
   padding: 7px;
+  border: 2px solid #ad9f82;
+  border-radius: 11px;
+  color: #223e3e;
+  background: #fffaf0;
+  box-shadow: 0 2px #6e513025;
+  font: inherit;
+  line-height: 1.25;
   white-space: normal;
+  cursor: pointer;
 }
 #game-root .mu-book select { flex: 1; min-width: 0; font-weight: 850; }
+#game-root .mu-level {
+  padding: 5px 9px;
+  color: #16453d;
+  background: #d6f0e1;
+  border-radius: 8px;
+  font-size: .95em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#game-root .mu-sets:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+#game-root .mu-book .mu-sets button,
+#game-root #combat-panel .cb-mutation-sets button {
+  font-weight: 950;
+  min-height: 52px;
+  padding: 5px 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#game-root .mu-sets button small {
+  display: block;
+  margin-top: 2px;
+  color: inherit;
+  font: 700 max(13px, .87em)/1.2 var(--font);
+}
+#game-root .mu-book .mu-hint { font-weight: 750; }
+#game-root .mu-book button.mu-next { background: #e1f0ee; border-color: #80a89e; font-weight: 850; }
+#game-root .mu-book [hidden], #game-root .cb-mutation-sets[hidden] { display: none; }
+#game-root .mu-summary, #game-root .mu-rename:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: space-between;
+}
+#game-root .mu-summary button { flex: none; font-size: max(.9em, 14px); }
+#game-root .mu-rename { flex-wrap: wrap; }
+#game-root .mu-rename input {
+  min-width: 0;
+  flex: 1 1 9em;
+  min-height: 44px;
+  border: 2px solid #33685c;
+  border-radius: 9px;
+  padding: 6px 9px;
+  font: 750 max(16px, 1em)/1.25 var(--font);
+  color: #203b39;
+  background: white;
+}
 #game-root .mu-slots {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(43px, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 4px;
 }
 #game-root .mu-slots button {
@@ -61,41 +145,51 @@
   justify-items: center;
   align-content: center;
   padding: 4px 1px;
-  font: 900 var(--fs-sm)/1.3 var(--font);
+  font: 900 max(14px, var(--fs-sm))/1.2 var(--font);
   overflow-wrap: anywhere;
   position: relative;
 }
-#game-root .mu-slots .mu-set::after {
-  content: '';
+#game-root .mu-slots .mu-count:not(:empty) {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 9px;
-  height: 9px;
-  border: 1px solid #603e19;
+  top: -4px;
+  right: -2px;
   border-radius: 50%;
-  background: #f4bc38;
+  border: 1px solid #543719;
+  line-height: 1.3;
+  width: 1.35em;
+  color: #402b14;
+  background: #ffda75;
+  font-size: 14px;
 }
 #game-root .mu-book header {
   display: flex;
-  gap: 10px;
+  gap: 9px;
   align-items: center;
+  padding: 8px 10px;
+  background: #f3e7d0;
   border-radius: 12px;
-  padding: 10px;
-  background: #f0e3c9;
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 #game-root .mu-book header > :first-child { flex: none; }
+#game-root .mu-book h3 { font: 950 1.12em/1.25 var(--font); }
+#game-root .mu-book header .mu-clear { margin-left: auto; padding-inline: 10px; font-weight: 850; }
+#game-root .mu-book .mu-block:not(:empty) {
+  color: #734009;
+  background: #fff1c8;
+  border-left: 4px solid #dc8e35;
+  padding: 7px 10px;
+  margin-bottom: 9px;
+}
 #game-root .mu-picks { display: grid; gap: 8px; }
-#game-root .mu-picks button {
+#game-root .mu-picks [data-pick] {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
+  width: 100%;
   padding: 9px 11px;
   text-align: left;
-  line-height: 1.32;
+  line-height: 1.35;
 }
-#game-root .mu-picks b { display: block; font-weight: 950; color: inherit; }
 #game-root .mu-gem {
   display: grid;
   place-items: center;
@@ -107,12 +201,69 @@
   background: radial-gradient(circle at 38% 24%, #e27747, #99392c 70%);
   box-shadow: inset 0 0 0 2px #efc77a;
 }
-#game-root .mu-picks button:nth-child(2) .mu-gem { background: radial-gradient(circle at 38% 24%, #4898bd, #285575 70%); }
-#game-root .mu-picks button:nth-child(3) .mu-gem { background: radial-gradient(circle at 38% 24%, #a480c2, #5f427c 70%); }
-#game-root .mu-book button:enabled:hover { border-color: #36776c; }
-#game-root .mu-book button[aria-pressed=true] { color: #fffdf4; background: #18483f; border-color: #103b32; }
-#game-root .mu-book button:focus-visible { outline: 3px solid #cf842c; outline-offset: 1px; }
-#game-root .mu-book button:disabled { opacity: 1; cursor: default; border-color: #d4ccb8; }
-#game-root .mu-book .mu-clear { width: 100%; margin-top: 10px; font-weight: 850; }
-#game-root .mu-book .mu-clear:disabled { display: none; }
+#game-root .mu-option:nth-child(2) .mu-gem { background: radial-gradient(circle at 38% 24%, #4898bd, #285575 70%); }
+#game-root .mu-option:nth-child(3) .mu-gem { background: radial-gradient(circle at 38% 24%, #a480c2, #5f427c 70%); }
+#game-root .mu-copy { flex: 1; min-width: 0; }
+#game-root .mu-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin-bottom: 3px;
+  font-weight: 850;
+}
+#game-root .mu-title b { font-size: 1.07em; font-weight: 950; }
+#game-root .mu-title > span { font-variant-numeric: tabular-nums; }
+#game-root .mu-action {
+  display: table;
+  margin-top: 5px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-weight: 900;
+  font-size: max(14px, .94em);
+  color: #0e4739;
+  background: #d7f2dc;
+}
+#game-root .mu-book [data-locked] .mu-action { background: #e4dcc9; color: #504734; }
+#game-root .mu-book button:enabled:hover { border-color: #35766d; }
+#game-root .mu-book button[aria-pressed=true],
+#game-root #combat-panel .cb-mutation-sets button[aria-pressed=true] {
+  color: #fffdf4;
+  background: #174940;
+  border-color: #103b32;
+}
+#game-root .mu-book [aria-pressed=true] .mu-action { color: #39260e; background: #ffdb80; }
+#game-root :is(.mu-book, .cb-mutation-sets, .sk-row) button:focus-visible { outline: 3px solid #cf842c; outline-offset: 1px; }
+#game-root .mu-book button:disabled { opacity: 1; cursor: default; border-color: #cfc5ac; }
+#game-root .mu-book button[data-locked] { background: #f4eee3; color: #4b4a42; }
+#game-root .mu-book button[data-dormant] { background: #fbefd2; color: #553e20; border: 2px dashed #916a42; }
+#game-root .mu-book button[data-dormant] .mu-action { background: #efdaae; color: #533919; }
+#game-root .mu-book button[aria-expanded=true] { border-color: #9e6528; background: #fff0cd; }
+#game-root .mu-replace {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 10px;
+  background: #f0e0bf;
+  border-radius: 0 0 12px 12px;
+}
+#game-root .mu-replace :is(strong, [data-cancel]) { grid-column: 1 / -1; text-align: center; }
+#game-root .mu-replace [data-replace] { font-weight: 850; }
+#game-root .mu-book details { padding: 0 6px; }
+#game-root .mu-book summary { font-weight: 850; color: #20594f; padding-block: 11px; cursor: pointer; }
+#game-root .mu-book details :is(p, li) { margin-bottom: 7px; }
+#game-root .mu-book details ul { padding-inline-start: 20px; margin-block: 0; }
 #game-root .mu-book [role=status] { text-align: center; color: #225d4e; font-weight: 850; }
+#game-root :is(.mu-book, .cb-mutation-sets) [role=status]:empty { display: none; }
+@container mutations (max-width: 380px) {
+  #game-root .mu-book label { flex-wrap: wrap; }
+  #game-root .mu-level { width: 100%; }
+  #game-root .mu-picks [data-pick] { padding: 8px; align-items: flex-start; gap: 7px; }
+  #game-root .mu-gem { flex-basis: 26px; height: 26px; font-size: 17px; }
+  #game-root .mu-slots button { border-width: 1px; }
+  #game-root .mu-book header > :first-child { display: none; }
+}
+@container mutations (max-width: 280px) {
+  #game-root .mu-slots { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #game-root .mu-replace { grid-template-columns: minmax(0, 1fr); }
+}
