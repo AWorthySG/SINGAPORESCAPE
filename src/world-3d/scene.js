@@ -36,30 +36,41 @@ import { effectLayer } from './effects.js';
 import { arenaLayer } from './arena.js';
 import { Portrait, stage } from './portrait.js';
 import { Overlay } from './overlay.js';
+import { CompactPainter } from './compact.js';
+import { graphicsError, worldContext } from './startup.js';
 
 export class WorldScene {
-  constructor(renderer,changed) {
+  constructor(renderer,changed,compact=false) {
     this.game=renderer.game;
     this.renderer=renderer;
     this.view=new IslandView(renderer.game,changed);
     this.view.face=()=>this.heroPos?.yaw||0;
     this.view.arena=frame=>arenaLayer(this,frame);
     const canvas=this.canvas=document.createElement('canvas');
-    const gl=this.gl=canvas.getContext('webgl',{alpha:true,antialias:!this.game.lowFx,stencil:true,
-      depth:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance'});
-    if (!gl) throw Error('WebGL is unavailable');
-    this.onLost=()=>{ if (renderer.three===this) renderer.leave3D(Error('Lost the 3D graphics context')); };
+    const context=worldContext(canvas,compact,this.game.lowFx);
+    const gl=this.gl=context.gl;
+    this.compact=context.compact;
+    this.onLost=()=>{ if (renderer.three===this) renderer.leave3D(graphicsError('lost','Lost the 3D graphics context')); };
     canvas.addEventListener('webglcontextlost',this.onLost);
+    let stage='lighting';
     try {
       this.small=this.game.deviceProfile?.detected==='phone';
-      this.sun=new Sun(gl);
-      this.lamps=this.sun.lanterns;
-      this.horizon=new Horizon(gl);
-      this.painter=new Painter(gl,this.sun,!this.game.lowFx&&!this.game.desktopEco);
-      this.reflection=new Reflection(gl);
+      if(this.compact){
+        this.lamps={begin(){},add(){},ambient:0};
+        this.painter=new CompactPainter(gl);
+        this.horizon=new Horizon(gl,this.painter);
+      }else{
+        this.sun=new Sun(gl);
+        this.lamps=this.sun.lanterns;
+        this.horizon=new Horizon(gl);
+        this.painter=new Painter(gl,this.sun,!this.game.lowFx&&!this.game.desktopEco);
+        this.reflection=new Reflection(gl);
+      }
+      stage='terrain';
       this.surface=new Surfaces(gl,this.sun,this.reflection);
       this.ground=new Ground(renderer,this.surface);
-      this.art=new Illustrations(this.surface,this.small||this.game.lowFx||this.game.desktopEco);
+      stage='models';
+      this.art=new Illustrations(this.surface,this.compact||this.small||this.game.lowFx||this.game.desktopEco);
       this.instances=new Instances(this.painter);
       this.shadows=new Shadows(gl);
       this.marks=new Marks(gl);
@@ -69,9 +80,17 @@ export class WorldScene {
       this.foreground=[];
       this.stream=gl.createBuffer();
       this.limit=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+      if(!this.limit||!this.stream||gl.isContextLost())throw graphicsError('lost','World buffer unavailable');
+      stage='setup';
+      this.connect();
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.clearColor(0,0,0,0);
     } catch (error) {
-      this.dispose(); throw error;
+      this.dispose();
+      throw error?.stage ? error : graphicsError(stage,'Could not prepare 3D '+stage,error);
     }
+  }
+  connect() {
     this.offGathered=this.game.bus?.on('skill-yield',row=>noteGathering(this,row));
     this.offConsumed=this.game.bus?.on('consumed',id=>{
       const game=this.game;
@@ -101,20 +120,18 @@ export class WorldScene {
     this.facing=new WeakMap(); this.flights=new WeakMap();
     this.objects=[]; this.decor=[];
     this.locations=new Map();
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-    gl.clearColor(0,0,0,0);
   }
   ring(x,z,r,col,width=.05) { this.marks.ring(x,z,r,col,width); }
   resize() {
     const {gl,view,game,canvas}=this;
     const w=view.width,h=view.height;
-    const compact=game.lowFx||game.desktopEco;
+    const compact=this.compact||game.lowFx||game.desktopEco;
     const phone=game.deviceProfile?.detected==='phone';
     // Give fine edges (plumes, fingers and the grips on weapons) a few
     // more samples on high-density desktops with headroom. Keep the
     // existing mobile, power-saving and adaptive performance budgets.
     const desktop=game.autoRenderStep>=1||game.deviceProfile?.detected==='tablet'?2310000:3080000;
-    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):compact?763000:phone?1240000:desktop;
+    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):this.compact?580000:compact?763000:phone?1240000:desktop;
     const base=Math.min(this.limit/Math.max(w,h),Math.sqrt(budget/(w*h)),game.camera.dpr||1);
     // Only the world buffer changes. Projection, HUD, targeting, and the
     // positions of labels and hit rings all remain in the same CSS pixels.
@@ -155,7 +172,8 @@ export class WorldScene {
   }
   draw(ctx,now,dt,frame) {
     const {gl,view,renderer:r,game,art,overlay,surface,mesh,figures,marks,shadows}=this;
-    if (gl.isContextLost()) throw Error('Lost the 3D graphics context');
+    if (gl.isContextLost()) throw graphicsError('lost','Lost the 3D graphics context');
+    this.phase='camera';
     this.now=r._now=now;
     this.dt=dt;
     this.calm=!motionOK(game);
@@ -177,7 +195,9 @@ export class WorldScene {
     art.begin(view,now); shadows.begin(game.world); overlay.begin(this); marks.begin(this);
     this.conversation=inConversation(game);
     this.speaker=worldSpeaker(game);
+    this.phase='player';
     prepareHero(this,frame,dt);
+    this.phase='actors';
     characters(this);
     neighbours(this);
     footsteps(this);
@@ -188,11 +208,14 @@ export class WorldScene {
     figures.coarse=game.lowFx||game.fxTrim||this.small?1:0;
     view.sight.frame(this);
     this.foreground.forEach(m=>m.reset());
+    this.phase='scenery';
     scenery(this);
     stallCats(this);
     figures.coarse=0;
+    this.phase='hero';
     drawHero(this);
     collected(this);
+    this.phase='effects';
     game.cfx.update(game.hitStop>0?dt*.12:dt);
     impacts(this);
     effectLayer(this);
@@ -203,12 +226,16 @@ export class WorldScene {
     // Leave the first usable surface and all combat geometry in the frame.
     // Far texture upgrades, fine grass and walk-cycle bakes can wait.
     const late=this.detailDeadline>0&&performance.now()>=this.detailDeadline;
+    this.phase='ground';
     this.ground.prepare(view,this.light.wet,this.crowd,late);
     groundCover(this);
+    this.phase='geometry';
     this.instances.prepare();
-    this.sun.cast(this);
+    if(this.sun)this.sun.cast(this);
+    else this.painter.light=this.light;
     this.horizon.draw(this);
-    this.reflection.draw(this);
+    this.reflection?.draw(this);
+    this.phase='paint';
     surface.start(view,this.light);
     this.ground.draw();
     shadows.draw(view);
@@ -220,11 +247,16 @@ export class WorldScene {
       bindMesh(gl,this.stream);
       this.painter.draw(view,0,figures.count,game.lowFx?0:Math.min(2.15,1.19+5.1/view.distance),this.light.actor);
     }
-    contactLight(gl,view,this.stream,figures.count,this);
+    if(!this.compact)contactLight(gl,view,this.stream,figures.count,this);
     this.foreground.forEach((m,cut)=>this.batch(m,0,this.light.actor,cut));
     this.batch(mesh,0,[1,1,1]);
     marks.draw(view,marks.glass);
+    if(!this.presented && (!gl.drawingBufferWidth||!gl.drawingBufferHeight||gl.isContextLost()))
+      throw graphicsError('lost','The first frame lost its graphics buffer');
+    this.phase='display';
     this.present(ctx);
+    this.presented=true;
+    this.phase=null;
   }
   present(g) {
     const {game,view,renderer:r}=this;
@@ -248,11 +280,15 @@ export class WorldScene {
     } finally { g.restore(); }
   }
   dispose() {
+    if(this.disposed)return;
+    this.disposed=true;
     this.offGathered?.();
     this.offConsumed?.();this.offCasket?.();
     this.view.fitting=this.view.itemSeries=this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;
     this.canvas.removeEventListener('webglcontextlost',this.onLost);
-    this.ground?.clear();
-    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    this.ground?.dispose();
+    if(this.art?.g)this.art.g.canvas.width=this.art.g.canvas.height=0;
+    if(!this.gl.isContextLost())this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    this.canvas.width=this.canvas.height=0;
   }
 }

@@ -27,8 +27,8 @@ export const PROFILE_HELP = {
   high: 'Full effects with a 60 FPS target.',
   balanced: 'Keeps depth and nearby animations, with lighter scenery and a 60 FPS target.',
   performance: 'Lighter lighting, terrain and effects with the angled camera.',
-  low: 'Flat camera, simple lighting and fewer animations.',
-  battery: 'Flat view, minimal effects and a 30 FPS limit to save power.',
+  low: 'Flat camera in 2.5D. Switches to 3D Lite for simpler lighting when entering 3D.',
+  battery: 'Flat 2.5D or 3D Lite with minimal effects and a 30 FPS limit to save power.',
 };
 
 export function applyGraphics(game, preset) {

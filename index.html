@@ -292,6 +292,7 @@
     'src/game/bosspractice.js',
     'src/ui/bosspracticeui.js',
     'src/game/resumetask.js',
+    'src/ui/worldLoad.js',
     'src/ui/worldZoom.js',
     'src/game/raidTreasury.js',
     'src/game/residentGreetings.js',
@@ -1257,6 +1258,7 @@
         <button type="button" data-view="sight" aria-pressed="true" title="Look through foreground scenery at your character and target">Clear view · On</button>
         <button type="button" data-view="north">Reset</button>
         <button type="button" data-view="close">Close</button>
+        <button type="button" data-view="quality">Use 3D Lite</button>
         <button type="button" data-view="guide">3D player guide</button>
         <button type="button" id="view-switch" style="grid-column:span 2">Back to 2.5D</button>
       </section>
@@ -1541,13 +1543,14 @@
           <button type="button" data-world-view="2d" aria-pressed="true">2.5D</button>
           <button type="button" data-world-view="3d" aria-pressed="false">3D</button>
         </div>
+        <small id="view-note" role="status" hidden></small>
+        <button type="button" id="view-retry" hidden>Retry 3D Lite</button>
         <div class="trial-links">
           <a class="launch-practice" href="preview-3d/index.html" title="Unsaved practice with all 57 classes">Practise in 3D</a>
           <a class="launch-practice" href="gallery-3d/index.html">3D gallery</a>
           <a class="launch-practice" href="gallery-3d/index.html#match=arena" title="Duel a friend or play against the computer">Local Arena</a>
           <a class="launch-practice" href="gallery-3d/index.html#match=party" title="1–4 players on this device">Local bosses</a>
         </div>
-        <small id="view-note" role="status" hidden></small>
       </div>
     </div>
     <div class="title-fade" aria-hidden="true"></div>

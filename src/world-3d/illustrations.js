@@ -40,6 +40,7 @@ export class Illustrations {
   }
   sprite(key,stamp,w,h,draw) {
     const {gl,slots,g,dim,size,columns,now}=this;
+    if(!g||g.isContextLost?.())return null;
     let entry=slots.get(key),index;
     if (entry) {
       slots.delete(key); slots.set(key,entry);

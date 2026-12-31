@@ -1403,3 +1403,12 @@ body:not(.account-required) #splash.ready .trial-links .launch-practice,
     display: none;
   }
 }
+
+#view-actions button[data-view=quality] { grid-column:1/-1; background:#c0e8db; }
+#splash #view-retry { display:none; }
+body:not(.account-required) #splash.ready #view-retry:not([hidden]) {
+  display:block; margin:6px auto; padding:8px 16px; min-height:44px;
+  color:#14202b; background:#8fdcac; font:900 16px/1.15 var(--font);
+  border:2px solid #14202b; border-radius:30px; cursor:pointer;
+}
+#splash.ready #view-note:not([hidden]) { max-width:min(370px, 93%); overflow-wrap:anywhere; }

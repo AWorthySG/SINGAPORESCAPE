@@ -1,3 +1,4 @@
+import { loadWorld, worldFailure } from './worldLoad.js';
 import { browserEdition } from '../core/privateEdition.js';
 import { installWorldZoom } from './worldZoom.js';
 
@@ -20,7 +21,23 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const atLaunch=document.querySelectorAll('#splash [data-world-view]');
   const note=document.getElementById('view-note');
   installWorldZoom(ui,menu,redraw);
-  let unavailable='', rememberChoice=false;
+  const retry=document.getElementById('view-retry');
+  const enter=document.querySelector('#splash-enter .splash-enter-label');
+  const quality=menu.querySelector('[data-view="quality"]');
+  let unavailable='', message='', rememberChoice=false, request=null, recovered=false;
+  const initial=new URLSearchParams(location.search).get('render');
+  let mode=initial==='lite'||initial==='full'?initial:'auto';
+  // Keep the existing detailed artwork on Adaptive, High and Ultra. Low
+  // and battery-saving settings can opt out of the heavier shaders.
+  const lightView=()=>mode==='lite'||mode==='auto'&&game.lowFx;
+  let portraitScene=null;
+  function refreshPortrait() {
+    if(portraitScene===renderer.three)return;
+    portraitScene=renderer.three;
+    // A wardrobe thumbnail is optional. It must never block the camera.
+    try { ui.phoneDock?.gear?.(); ui.redrawLaunchPortrait?.(); }
+    catch(error){ console.warn('Could not update 3D preview',error); }
+  }
   let last=null;
   function rememberCamera() {
     const view=renderer.three?.view;
@@ -63,7 +80,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   game.input.canSteer=()=>!ui.modal&&!game.story?.scene&&!game.cine?.held&&!game.cine?.intro
     &&!game.pvpScene&&!game.photoMode;
   game.input.cameraGesture=()=>game.input.canSteer()&&!game.aim&&(renderer.three?.view||glance);
-  let wanted=false,loading=false,gesture=null;
+  let loading=false,gesture=null;
   function matchCamera(button) {
     button.disabled=loading;
     button.textContent=loading?'Loading…':renderer.three?'Use 2.5D':'Use 3D';
@@ -90,30 +107,36 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     }
     markPreset();
     ui.worldZoom.refresh();
-    const choice=renderer.three||loading&&wanted?'3d':'2d';
+    const choice=renderer.three||loading?'3d':'2d';
     for(const b of atLaunch) b.setAttribute('aria-pressed',String(b.dataset.worldView===choice));
     const online = document.querySelector('#splash a.launch-together');
-    if (online) online.search = '?view=' + choice;
+    if (online) online.search = '?view=' + choice + (choice==='3d'&&mode==='lite'?'&render=lite':'');
     if (note) {
-      note.hidden=(!loading||!wanted)&&!unavailable;
-      note.textContent=unavailable|| (loading?'Preparing the 3D world…':'');
+      note.hidden=!message&&!unavailable;
+      note.textContent=unavailable||(spatial&&!loading?message+' · '+(enter?.textContent||'Begin adventure'):message);
     }
-    ui.redrawLaunchPortrait?.();
+    if(retry)retry.hidden=!unavailable;
+    if(quality)quality.textContent=renderer.three?.compact?'Use detailed 3D':'Use 3D Lite';
+    refreshPortrait();
     const preview=document.getElementById('open-wardrobe');
     if(preview)preview.textContent=renderer.three?'3D character preview':'Character preview';
     // The photo-on stylesheet temporarily hides the whole HUD. Keeping a
     // second hidden flag here could strand the control after a retake.
-    launcher.disabled=loading;
-    launcher.textContent=loading?'…':'3D';
+    launcher.disabled=false;
+    launcher.textContent=loading?'×':'3D';
     launcher.setAttribute('data-current-view',loading?'…':spatial?'3D':'2.5D');
-    launcher.title=loading?'Preparing the 3D world…':spatial?'3D camera options or switch to 2.5D':'Using 2.5D · Switch to 3D';
+    launcher.title=loading?'Cancel 3D loading':spatial?'3D camera options or switch to 2.5D':'Using 2.5D · Switch to 3D';
     launcher.setAttribute('aria-label',launcher.title);
     launcher.setAttribute('aria-expanded',String(!menu.hidden));
     ui.refreshIslandCamera?.(!!renderer.three, loading);
     for (const button of document.querySelectorAll('button.match-camera')) matchCamera(button);
     if (ui.viewSwitch) {
-      ui.viewSwitch.disabled=loading;
-      ui.viewSwitch.textContent=loading?'Preparing the 3D world…':renderer.three?'Switch to 2.5D':'Play this character in 3D';
+      ui.viewSwitch.textContent=loading?'Cancel 3D loading':renderer.three?'Switch to 2.5D':
+        unavailable?'Retry 3D Lite':'Play this character in 3D';
+    }
+    if(ui.viewStatus){
+      ui.viewStatus.hidden=!message&&!unavailable;
+      ui.viewStatus.textContent=unavailable||message;
     }
   }
   function changed() {
@@ -128,8 +151,7 @@ export function installWorldView(renderer,ui,movepad,redraw) {
     renderer.three=null;
     game.camera.view3d=null;
     menu.hidden=true;
-    previous?.dispose();
-    ui.phoneDock?.gear?.();
+    try { previous?.dispose(); } catch(error) { console.warn('Releasing 3D graphics',error); }
     changed();
   }
   function prefer(on) {
@@ -140,62 +162,118 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       const url=new URL(location.href);
       if (url.searchParams.has('view')) {
         url.searchParams.delete('view');
+        if(['lite','full'].includes(url.searchParams.get('render')))url.searchParams.delete('render');
         history.replaceState(history.state,'',url.href);
       }
     } catch { /* Some installed web views disallow URL changes. */ }
   }
+  function cancel() {
+    request?.abort();
+    request=null;
+    loading=false;
+    unavailable=message='';
+  }
+  // A failed draw and a failed download are different. The former gets
+  // one attempt with the same meshes and a cheaper graphics pipeline.
   renderer.leave3D=error=>{
-    const download=error && /fetch|import|network|load(ing)? (a )?module/i.test(String(error.message));
-    unavailable=error ? (download?'3D download interrupted. Keep playing in 2.5D or try again.':'WebGL unavailable. Continuing in 2.5D.') : '';
-    wanted=loading=false;
+    const previous=renderer.three;
+    const phase=previous?.phase||(previous?.presented?'frame':null);
+    cancel();
     flat();
-    if (!download) prefer(false);
-    refresh();
-    if (error) {
-      console.warn('3D view unavailable',error);
+    if(error&&previous&&!recovered&&(!previous.compact||error.stage==='lost')){
+      console.warn('Recovering the 3D view',phase,error);
+      return launch(true,true);
+    }
+    if(error){
+      unavailable=worldFailure(error,phase);
+      console.warn('3D view unavailable',phase,error);
       game.msg(unavailable,'system');
     }
+    // A transient failure must not overwrite the player's camera setting.
+    refresh();
   };
-  ui.setWorldView=async function(on,remember=true) {
-    unavailable='';
-    wanted=on;
-    rememberChoice=remember;
-    if (!on) {
-      if (remember) prefer(false);
-      flat(); refresh(); return;
-    }
-    if (renderer.three || loading) {
-      if (renderer.three && remember) prefer(true);
-      refresh(); return;
-    }
-    loading=true; refresh();
+  async function launch(compact,recovering=false) {
+    cancel();
+    const attempt=request=new AbortController();
+    const {signal}=attempt;
+    recovered=recovering;
+    loading=true;
+    const progress=text=>{
+      if(signal.aborted)return;
+      message=text;
+      refresh();
+    };
     try {
-      const { WorldScene }=await import('../world-3d/scene.js');
-      if (!wanted) return;
+      progress(recovering?'Reopening with 3D Lite…':'Loading the 3D world…');
+      const Scene=await loadWorld(signal,compact,progress);
+      if(signal.aborted)return;
+      // Yield before allocating the canvas so Safari can paint the new
+      // status and accept a tap on 2.5D, even with cached modules.
+      progress(compact?'Starting 3D Lite…':'Starting 3D graphics…');
+      await new Promise(resolve=>setTimeout(resolve,recovering?160:32));
+      if(signal.aborted)return;
       game.input.cancelWorldTouches?.();
-      const scene=new WorldScene(renderer,changed);
+      if(compact||game.deviceProfile?.detected==='phone'){
+        try { renderer.island?.releaseForWorld?.(); }
+        catch(error) { console.warn('Could not release the previous terrain buffer',error); }
+      }
+      let scene;
+      try {
+        scene=new Scene(renderer,changed,compact);
+      } catch(error) {
+        if(compact)throw error;
+        console.warn('Switching to 3D Lite',error);
+        return launch(true,true);
+      }
       renderer.three=scene;
       game.camera.panX=game.camera.panY=game.camera.tilt=0;
       game.camera.view3d=scene.view;
       if(!last)try { last=JSON.parse(localStorage.getItem(cameraKey)); } catch { /* New player. */ }
       scene.view.restore(last);
       scene.view.update(0);
-      ui.phoneDock?.gear?.();
-      if (rememberChoice) prefer(true);
-      game.msg(matchMedia('(pointer:coarse)').matches
-        ?'3D · Drag open ground to turn, pinch to zoom. Tap 3D for camera options.'
-        :'3D · Drag open ground or the middle mouse button to turn. Scroll to zoom.','system');
+      if(scene.view.width>0&&scene.view.height>0)scene.resize();
+      message=scene.compact?'3D Lite selected':'3D selected';
+      if(rememberChoice)prefer(true);
+      game.msg(message+(matchMedia('(pointer:coarse)').matches
+        ?' · Drag the ground to turn. Pinch to zoom.'
+        :' · Drag the ground to turn. Scroll to zoom.'),'system');
       changed();
-    } catch (error) { if (wanted) renderer.leave3D(error); }
-    finally { loading=false; refresh(); }
+    } catch (error) {
+      if(!signal.aborted)renderer.leave3D(error);
+    } finally {
+      if(request===attempt){
+        loading=false;
+        request=null;
+        refresh();
+      }
+    }
+  }
+  ui.setWorldView=function(on,remember=true,choice) {
+    if(!on){
+      cancel();
+      if(remember)prefer(false);
+      flat(); refresh();
+      return;
+    }
+    rememberChoice=remember;
+    if(choice)mode=choice;
+    if(renderer.three&&!choice){
+      if(remember)prefer(true);
+      refresh();
+      return;
+    }
+    if(loading&&!choice)return;
+    if(renderer.three)flat();
+    return launch(choice?choice==='lite':!!unavailable||lightView());
   };
+  ui.toggleWorldView=()=>ui.setWorldView(!loading&&!renderer.three);
+  ui.syncWorldStatus=refresh;
+  if(retry)retry.onclick=()=>ui.setWorldView(true,true,'lite');
   for (const b of atLaunch) b.addEventListener('click',()=>{
-    const on=b.dataset.worldView==='3d';
-    if (!!renderer.three===on&&!loading) { prefer(on);unavailable='';refresh(); }
-    else ui.setWorldView(on);
+    ui.setWorldView(b.dataset.worldView==='3d');
   });
   function showOptions() {
-    if (!renderer.three) ui.setWorldView(true);
+    if (!renderer.three) ui.toggleWorldView();
     else { menu.hidden=!menu.hidden; refresh(); }
   }
   function start(e) {
@@ -238,6 +316,11 @@ export function installWorldView(renderer,ui,movepad,redraw) {
         game.msg('Select a target to face it.','system');return;
       }
       view.align(action);menu.hidden=true;refresh();
+    }
+    if (action==='quality') {
+      menu.hidden=true;
+      ui.setWorldView(true,true,renderer.three.compact?'full':'lite');
+      return;
     }
     if (action==='sight') { view.clearSight=!view.clearSight; markPreset(); rememberCamera(); changed(); }
     if (action==='north') { view.reset(); ui.worldZoom.set(1); markPreset(); }

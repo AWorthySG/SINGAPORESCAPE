@@ -135,6 +135,12 @@ export class Ground {
     this.small=this.tileMap.getContext('2d',{alpha:false});
     this.cover=new GroundCover(N);
   }
+  dispose() {
+    this.clear();
+    for(const canvas of [this.paint,this.tileMap,this.thumbnail?.canvas,this.cover.board]){
+      if(canvas)canvas.width=canvas.height=0;
+    }
+  }
   clear() {
     this.cover.clear();
     const gl=this.gl;
@@ -158,6 +164,19 @@ export class Ground {
   bake(w,p,quality,far=false) {
     const {renderer:r}=this, {x,z}=p;
     const ctx=quality?this.ctx:this.small;
+    if(!ctx||ctx.isContextLost?.()){
+      // iOS can refuse another 2D backing store while WebGL is healthy.
+      // Upload the terrain directly rather than abandoning this camera.
+      const pixels=this.pixels??=new Uint8Array(N*N*4);
+      for(let j=0,i=0;j<N;j++)for(let k=0;k<N;k++,i+=4){
+        const hue=colours[x+k<w.width&&z+j<w.height?w.terrainAt(x+k,z+j):TERRAIN.WATER]||colours[0];
+        const c=parseInt(hue.slice(1),16);
+        pixels[i]=c>>16; pixels[i+1]=c>>8; pixels[i+2]=c; pixels[i+3]=255;
+      }
+      p.texture=this.surface.page({pixels,width:N,height:N},p.texture,false);
+      p.quality=quality;p.far=far;
+      return;
+    }
     const x1=Math.min(w.width,x+N),z1=Math.min(w.height,z+N);
     ctx.save();
     if (quality===0) {
@@ -242,8 +261,8 @@ export class Ground {
     r.tfx ||= new TerrainFx();
     if (r.groundTex===undefined) r.groundTex=r._loadGroundTextures();
     const desired=r.groundTex?.ready?2:1;
-    const phone=r.game.deviceProfile?.detected==='phone';
-    const changed=this.select(view,w,view.radius+6,r.game.lowFx?22:phone?27:36);
+    const phone=r.game.deviceProfile?.detected==='phone'||!this.surface.sun;
+    const changed=this.select(view,w,view.radius+6,!this.surface.sun?20:r.game.lowFx?22:phone?27:36);
     const lean=r.game.lowFx||r.game.desktopEco||phone;
     if(changed||this.raining!==(wet>.039)){
       this.raining=wet>.039;
