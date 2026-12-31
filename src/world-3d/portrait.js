@@ -132,7 +132,7 @@ export function stage(view,ctx,mode,a,frame,now,w,h) {
   const pose={classId,time,frame:active?frame:null,skillId:frame.ability||frame.supportId,
     walk:actor.calm?0:actor.gait?.move||0};
   if(trial) {
-    const zoom=Math.min(.371,w/h*.115)*(ride?.82:1);
+    const zoom=Math.min(.388,w/h*.143)*(ride?.79:1);
     const unit=zoom*h,offset=(a.targetX-a.x)/unit;
     const lane={offset,hurt:a.hurt,mark:a.mark,neighbours:a.targets.map(t=>(t-a.x)/unit)};
     const {kind,magic}=frame.kind==='combat'&&a.inReach&&!actor.calm?arenaVolley(classId,cls.weapon,pose.skillId):{};

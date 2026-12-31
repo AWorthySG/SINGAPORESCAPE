@@ -5,8 +5,9 @@
 // headlessly.
 import { setGameTimeout } from '../core/loop-controller.js';
 import { finishResumeTask } from '../game/resumetask.js';
-import { firstJourneyGoal } from '../game/firstjourney.js';
-import { whatNext, runGoal, packUpgrades, firstPackUpgrade } from '../game/whatnext.js';
+import { firstJourneyGoal, resumeFirstJourney } from '../game/firstjourney.js';
+import { runJourneyGoal } from './journeyui.js';
+import { whatNext, packUpgrades, firstPackUpgrade } from '../game/whatnext.js';
 import { qualityName } from '../game/loot.js';
 import { refineTag } from '../game/refine.js';
 import { gearMarkIcon } from './gearmarkui.js';
@@ -57,30 +58,41 @@ function afterFight(ui, run, recheckMs = FIGHT_RECHECK_MS) {
 
 /** The journal card (a string; '' when there is nothing to suggest). */
 export function whatNextHTML(game, goals = whatNext(game), { disclosure = false, open = false } = {}) {
-  if (!goals.length) return '';
+  const paused = game?.firstJourney?.phase === 'skipped' && game.firstJourney.paused;
+  if (!goals.length && !paused) return '';
+  const resume = paused ? '<button type="button" data-wn-return>Resume first quest</button>' : '';
   let html = disclosure
     ? `<details class="journal-recommendations"${open ? ' open' : ''}><summary data-journal-focus="recommendations">What next?</summary>`
-    : '<div class="quest-head wn-head">What next?</div>';
-  html += '<div class="wn-card">';
+    : `<div class="quest-head wn-head">What next?${resume}</div>`;
+  html += '<div class="wn-card">' + (disclosure ? resume : '');
   goals.forEach((g, i) => {
+    const journey = g.kind === 'journey';
+    const steps = journey && ['field', 'bank'].includes(game.firstJourney?.phase);
+    const icon = journey ? glyphArtHTML('ui-objective', '&#9733;', 24) : g.icon;
     html += `<div class="quest-row can-go wn-row wn-${g.kind}" data-wn="${i}"><div class="q-foot">`
-      + `<span class="wn-ic" aria-hidden="true">${g.icon}</span>`
-      + `<span class="wn-text"><b>${esc(g.title)}</b><span class="q-desc">${esc(g.text)}</span></span>`
+      + `<span class="wn-ic" aria-hidden="true">${icon}</span>`
+      + `<span class="wn-text"><b>${esc(g.title)}</b><span class="q-desc">${journey ? 'Step ' + g.step + ' of 3 · ' : ''}${esc(g.text)}</span></span>`
       + `<button class="q-go wn-go" data-wn="${i}">${esc(g.go)}</button>`
       + (g.kind === 'resume' ? '<button class="q-go" data-wn-dismiss>Dismiss</button>' : '')
-      + (g.kind === 'journey' && game.firstJourney?.phase !== 'offer' ? '<button class="q-go" data-wn-journey>Options</button>' : '') + '</div></div>';
+      + (steps ? '<button class="q-go" data-wn-journey>Quest steps</button>' : '') + '</div></div>';
   });
   return html + '</div>' + (disclosure ? '</details>' : '');
 }
 
 /** Hook up the card's rows (after the journal's HTML is in). */
 export function wireWhatNext(ui, root, goals) {
+  root?.querySelector?.('[data-wn-return]')?.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!ui.game.firstJourney?.paused || !resumeFirstJourney(ui.game)) return;
+    ui.renderQuestPanel();
+    ui.openFirstJourney();
+  });
   for (const row of root?.querySelectorAll?.('.wn-row') || []) {
     row.addEventListener('click', (e) => {
       e.stopPropagation();
       if (e.target.closest?.('[data-wn-dismiss]')) finishResumeTask(ui.game, false);
       else if (e.target.closest?.('[data-wn-journey]')) ui.openFirstJourney?.();
-      else runGoal(ui.game, goals[Number(row.dataset.wn)]);
+      else runJourneyGoal(ui, goals[Number(row.dataset.wn)]);
       ui.renderQuestPanel();
     });
   }
@@ -97,26 +109,23 @@ export function nextTrackerGoal(ui) {
     const goal = ui._starterHud ? firstJourneyGoal(g) : whatNext(g, 1)[0];
     ui._wnTrack = { at: g.tickCount, jobClass: g.jobClass, goal: goal || null };
   }
-  const goal = ui._wnTrack.goal;
-  const el = ui.el?.tracker;
-  if (el && !el._wnWired && el.addEventListener) {
-    el._wnWired = true;
-    el.addEventListener('click', (e) => {
-      if (!e.target.closest?.('.trk-next')) return;
-      const goalNow = ui._wnTrack?.goal;
-      ui._wnTrack = null;   // work the goals out afresh after this one starts
-      runGoal(ui.game, goalNow);
-    });
-  }
-  return goal;
+  return ui._wnTrack.goal;
+}
+
+export function startTrackerGoal(ui) {
+  const goal = ui._wnTrack?.goal;
+  ui._wnTrack = null;
+  return runJourneyGoal(ui, goal);
 }
 
 /** The tracker row: the first goal, with a Go chip. Tapping it starts on it. */
 export function whatNextTrackerRows(ui, goal = nextTrackerGoal(ui)) {
   if (!goal) return [];
+  const journey = goal.kind === 'journey';
   const label = goal.kind === 'quest' ? `${goal.title}: ${goal.text}`
-    : goal.kind === 'journey' && ui._starterHud ? 'Your first quest' : goal.title;
-  return [`<button type="button" class="trk-row trk-next" title="${esc(goal.title)}: ${esc(goal.text)}">`
+    : !journey ? goal.title : ui.game.firstJourney.phase === 'offer' ? 'Your first quest'
+    : ui.game.firstJourney.destination || `Step ${goal.step} of 3`;
+  return [`<button type="button" class="trk-row trk-next${journey ? ' trk-journey' : ''}" title="${esc(goal.title)} · ${esc(goal.text)}">`
     + `<span class="trk-ic" aria-hidden="true">${glyphArtHTML('ui-aim-arrow', '&#10148;', 17)}</span><span class="trk-next-text">${esc(label)}</span>`
     + `<span class="trk-go">${esc(goal.go)}</span></button>`];
 }

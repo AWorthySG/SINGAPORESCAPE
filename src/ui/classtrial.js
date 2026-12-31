@@ -19,6 +19,25 @@ const DEFAULT_REACH = { melee: MELEE_REACH, ranged: 12, dance: 3 };
 const MOVEMENT_KEYS = { arrowleft: -1, a: -1, arrowright: 1, d: 1 };
 const limit = (x) => Math.max(1, Math.min(LANE_TILES - 1, x));
 
+// Give the last two melee tiles more room than the approach. Positions,
+// range marks, projectiles, the 3D portrait and tap input share one lens.
+// The Sorcerer's third target needs a lane of its own on the left.
+const standardLane = [[0, 0], [1, .10], [10, .25], [12, .36], [14, .69], [16, .90], [17, 1]];
+const crowdLane = [[0, 0], [1, .10], [10, .20], [11, .405], [14, .68], [16, .94], [17, 1]];
+
+export function trialLane(classId) {
+  const points = classId === 'sorcerer' ? crowdLane : standardLane;
+  function map(value, from, to) {
+    if (value <= 0) return 0;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      if (value <= b[from]) return a[to] + (b[to] - a[to]) * ((value - a[from]) / (b[from] - a[from]));
+    }
+    return points[points.length - 1][to];
+  }
+  return { position: tile => map(tile, 0, 1), tileAt: fraction => map(fraction, 1, 0) };
+}
+
 /** A practice lane with its own actor and input, kept outside the live character. */
 export function mountClassTrial(body, classId, { still, onBack, camera }) {
   const cls = CLASS_BY_ID[classId];
@@ -28,25 +47,30 @@ export function mountClassTrial(body, classId, { still, onBack, camera }) {
   const reach = cls.style === 'magic' ? 8 : item.equip?.range || DEFAULT_REACH[cls.style];
   const interval = baseAttackSeconds(weapon, classId) * 1000;
 
+  const { position, tileAt } = trialLane(classId);
+  const heading = body.parentElement?.querySelector('#modal-title');
+  const savedTitle = heading?.textContent;
+  if (heading) heading.textContent = 'Practice lane';
   const picker = [...body.children];
   const pickerScroll = body.scrollTop;
   for (const el of picker) el.classList.add('class-trial-hidden');
   const trial = body.ownerDocument.createElement('section');
   trial.className = 'class-trial';
   trial.setAttribute('aria-labelledby', 'class-trial-title');
-  trial.innerHTML = `<header class="class-trial-head"><button type="button" class="class-trial-back">Back to classes</button>
+  trial.innerHTML = `<div class="class-trial-stage"><header class="class-trial-head"><button type="button" class="class-trial-back" aria-label="Back to classes">Back<span> to classes</span></button>
     <h3 id="class-trial-title"></h3><p class="class-trial-weapon"></p></header>
-    <div class="class-trial-field" tabindex="0" aria-label="Practice lane" aria-describedby="class-trial-controls">
+    <div class="class-trial-field" tabindex="0" role="group" aria-label="Practice lane" aria-describedby="class-trial-controls">
+      <span class="class-trial-distance" aria-hidden="true"></span>
       <div class="class-trial-range" aria-hidden="true"></div>
       <img class="class-trial-dummy" src="assets/creatures/species/scarecrow.webp${BESTIARY_ART_REVISION}" width="256" height="256" alt="Straw training dummy" draggable="false">
       <span class="class-trial-mark" role="status" hidden></span>
       <canvas aria-hidden="true"></canvas>
     </div>
-    <p class="class-trial-status" role="status">Move within reach of the dummy and attack.</p>
     <div class="class-trial-buttons"><button type="button" data-move="-1" aria-label="Move left">←</button>
       <button type="button" data-move="1" aria-label="Move right">→</button>
       <button type="button" class="class-trial-attack">Attack</button></div>
-    <p id="class-trial-controls">Tap the lane or use ← / → to move. Tap Attack, or press Space with the lane focused.</p>`;
+    <p class="class-trial-status" role="status"></p>
+    <p id="class-trial-controls">Tap the ground to move.<span> Use the arrow keys to move and Space to attack when the lane has focus.</span></p></div>`;
   body.appendChild(trial);
   trial.querySelector('h3').textContent = `Try ${cls.name}`;
   const pace = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 3 }).format(interval / 1000);
@@ -55,13 +79,11 @@ export function mountClassTrial(body, classId, { still, onBack, camera }) {
   const dummy = trial.querySelector('.class-trial-dummy');
   const marker = trial.querySelector('.class-trial-mark');
   const status = trial.querySelector('.class-trial-status');
-  if (passive) status.textContent = classId !== 'delivery_rider'
-    ? 'Drive up to the dummy and attack to ram it.'
-    : 'Ride up to the dummy and attack to swing your delivery bag.';
-  const percent = (x) => `${x / LANE_TILES * 100}%`;
+  const distance = trial.querySelector('.class-trial-distance');
+  const percent = tile => position(tile) * 100 + '%';
   field.style.setProperty('--dummy-x', percent(DUMMY_TILE));
   field.style.setProperty('--range-left', percent(Math.max(0, DUMMY_TILE - reach)));
-  field.style.setProperty('--range-right', percent(Math.max(0, LANE_TILES - DUMMY_TILE - reach)));
+  field.style.setProperty('--range-right', (1 - position(DUMMY_TILE + reach)) * 100 + '%');
   const actor = { classId, fx: 1, calm: still, gait: { phase: 0, move: 0, run: false }, attackMs: Math.max(120, Math.min(380, interval * .9)) };
   if (passive) actor.rideAim = { dx: 0, dy: 0 };
   let nextAttack = 0, hitAt = 0, lastHit = 0, hits = 0, attackQueued = false;
@@ -159,6 +181,11 @@ export function mountClassTrial(body, classId, { still, onBack, camera }) {
     actor.gait.phase += Math.abs(step);
     actor.gait.move = Number(!!step);
     coach.watch(now, x);
+    const label = inReach() ? 'In reach' : 'Move closer';
+    if (distance.textContent !== label) {
+      distance.textContent = label;
+      distance.classList.toggle('distant', !inReach());
+    }
     if (hitAt && now >= hitAt) {
       hitAt = 0;
       lastHit = now;
@@ -167,13 +194,12 @@ export function mountClassTrial(body, classId, { still, onBack, camera }) {
     }
     if (attackQueued && now >= nextAttack) attack(now);
     dummy.classList.toggle('hit', !still && lastHit > 0 && now - lastHit < 140);
-    const scale = Math.min(w / 324, h / 107, 1.3);
-    const margin = passive ? 33 * scale : 0;
-    const centre = Math.max(margin, Math.min(w - margin, x / LANE_TILES * w));
-    const targetX = DUMMY_TILE / LANE_TILES * w;
+    const scale = Math.min(w / (passive ? 308 : 232), h / 96, 2.55);
+    const centre = position(x) * w;
+    const targetX = position(DUMMY_TILE) * w;
     if (actor.rideAim) actor.rideAim.dx = Math.max(1, Math.abs(targetX - centre) / scale);
     return [{ actor, x: centre, y: h * .83, scale, targetX, inReach:inReach(),
-      targets:classId==='sorcerer'?[-3,1.2].map(i=>(DUMMY_TILE+i)*w/LANE_TILES):[],
+      targets: classId === 'sorcerer' ? [-3, 1.2].map(i => position(DUMMY_TILE + i) * w) : [],
       hurt:lastHit&&!still?Math.max(0,1-(now-lastHit)/192):0,mark:field.dataset.drillMark }];
   }, { fps: 40, camera, mode:'trial' });
 
@@ -184,9 +210,9 @@ export function mountClassTrial(body, classId, { still, onBack, camera }) {
   };
   field.addEventListener('click', (event) => {
     const box = field.getBoundingClientRect();
-    if (!(box.width > 0)) return;
+    if (!(field.clientWidth > 0)) return;
     attackQueued = false;
-    destination = limit((event.clientX - box.left) / box.width * LANE_TILES);
+    destination = limit(tileAt((event.clientX - box.left - field.clientLeft) / field.clientWidth));
     field.focus({ preventScroll: true });
   });
   for (const button of trial.querySelectorAll('[data-move]')) button.addEventListener('click', () => move(Number(button.dataset.move)));
@@ -194,6 +220,7 @@ export function mountClassTrial(body, classId, { still, onBack, camera }) {
   const back = () => {
     stage.stop();
     trial.remove();
+    if (heading) heading.textContent = savedTitle;
     for (const el of picker) el.classList.remove('class-trial-hidden');
     body.scrollTop = pickerScroll;
     onBack();
@@ -204,13 +231,15 @@ export function mountClassTrial(body, classId, { still, onBack, camera }) {
     const key = event.key.toLowerCase();
     const direction = Object.hasOwn(MOVEMENT_KEYS, key) && MOVEMENT_KEYS[key];
     const skillKey = shortcutChord(event).toLowerCase();
-    if(event.target.tagName==='SELECT')return;
+    // The native menu keeps focus after a choice. The player can start
+    // the sequence straight away. Arrows and Space still operate the menu.
     if (coach.handles(skillKey)) {
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) coach.use(skillKey);
       return;
     }
+    if (event.target.tagName === 'SELECT') return;
     if (!direction && key !== 'escape' && (key !== ' ' || event.target !== field)) return;
     event.preventDefault();
     event.stopPropagation();

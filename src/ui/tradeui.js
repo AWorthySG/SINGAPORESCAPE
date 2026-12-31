@@ -89,7 +89,7 @@ function addSearch(side, label, initial, onChange) {
   side.search = search;
 }
 
-function tradeView(body, labels, totals) {
+function tradeView(body, labels, totals, initialPane = 0) {
   const root = document.createElement('div');
   root.className = 'trade-view';
   const stats = document.createElement('dl');
@@ -133,12 +133,12 @@ function tradeView(body, labels, totals) {
       }
       body.scrollTop = scroll[i] || 0;
     });
-    tab.setAttribute('aria-pressed', String(i === 0));
+    tab.setAttribute('aria-pressed', String(i === initialPane));
     tab.setAttribute('aria-controls', pane.id);
     tabs.append(tab);
     return { list, empty };
   });
-  root.dataset.pane = '0';
+  root.dataset.pane = String(initialPane);
   root.append(stats, tabs, columns);
   body.replaceChildren(root);
   return { root, values, sides };
@@ -222,13 +222,68 @@ export function chooseTradeAmount(root, key, target) {
   return true;
 }
 
+// Only suggest familiar, unprotected loot or one coin. Never choose the
+// first slot in the pack, which might be equipment, food or a tool.
+export function journeyDeposit(game) {
+  if (game.firstJourney?.phase !== 'bank') return null;
+  const loot = game.firstJourney.route === 'gather' ? 'logs' : 'bones';
+  return [loot, 'coins'].find(id => game.inventory.countQ(id, null) > 0 && !isKept(game, id)) || null;
+}
+
+export function depositJourneyItem(game, id) {
+  if (!id || journeyDeposit(game) !== id) return false;
+  game.deposit(id, 1, null);
+  return game.firstJourney?.phase === 'explore';
+}
+
+function journeyBankCard(ui, root) {
+  const game = ui.game;
+  const box = document.createElement('section');
+  box.className = 'jr-bank';
+  const art = document.createElement('span');
+  art.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('div');
+  label.setAttribute('role', 'status');
+  const title = document.createElement('b');
+  const hint = document.createElement('span');
+  label.append(title, hint);
+  const action = button('', () => {});
+  box.append(art, label, action);
+  root.prepend(box);
+  let key;
+  return () => {
+    const phase = game.firstJourney?.phase;
+    const id = journeyDeposit(game);
+    const next = phase + '/' + id;
+    if (key === next) return;
+    key = next;
+    box.hidden = phase !== 'bank' && phase !== 'explore';
+    if (box.hidden) return;
+    const ready = phase === 'explore';
+    box.classList.toggle('ready', ready);
+    art.innerHTML = ready ? '<img src="assets/icons/ui-compass.webp" alt="" width="50" height="50">' : itemIconSVG(id || 'coins', 50);
+    title.textContent = ready ? 'Deposit complete' : 'First quest · Step 2 of 3';
+    hint.textContent = ready ? 'Pick a district for your last step.' :
+      id ? 'One item is enough. You can withdraw it later.' : 'Choose an item from your backpack to deposit.';
+    action.hidden = !ready && !id;
+    action.textContent = ready ? 'Choose a district' : ({ logs: 'Deposit 1 log', coins: 'Deposit 1 coin', bones: 'Deposit 1 set of bones' })[id] || '';
+    action.onclick = () => {
+      if (ui.modal?.kind !== 'bank' || !box.isConnected) return;
+      if (ready) {
+        if (game.firstJourney?.phase === 'explore') ui.openFirstJourney();
+      } else if (depositJourneyItem(game, id)) ui._refreshModalIfOpen(['bank']);
+    };
+  };
+}
+
 export function openBank(ui) {
   const game = ui.game;
   const slots = ui._bankSlots ??= keyedSlots();
   const packSlots = keyedSlots();
   let view;
   let withdrawQty = 1;
-  let depositQty = Infinity;
+  const guiding = game.firstJourney?.phase === 'bank';
+  let depositQty = guiding ? 1 : Infinity;
   let onlyFavourites = false;
   const star = (id) => {
     const active = ui.isBagFavourite(id);
@@ -238,7 +293,8 @@ export function openBank(ui) {
     } };
   };
   function build(body) {
-    const frame = tradeView(body, ['Bank', 'Backpack'], ['Coins banked', 'Bank value']);
+    const frame = tradeView(body, ['Bank', 'Backpack'], ['Coins banked', 'Bank value'], guiding ? 1 : 0);
+    const updateJourney = guiding ? journeyBankCard(ui, frame.root) : null;
     const tracker = button('Crafting tracker', () => ui.openFeature(import('./craftingtrackerui.js'), 'openCraftingTracker'));
     tracker.className = 'craft-plan-launch';
     frame.root.querySelector('.trade-stats').after(tracker);
@@ -269,11 +325,12 @@ export function openBank(ui) {
     pack.list.before(bulk);
     addSearch(pack, 'backpack', ui._packSearch, (text) => { ui._packSearch = text; fill(); });
     pack.list.before(amounts('Deposit quantity', [...presets, [Infinity, 'Stack']], depositQty, (n) => { depositQty = n; fill(); }, amountKeys));
-    return { ...frame, body, tracker, loot, depAll };
+    return { ...frame, body, tracker, loot, depAll, updateJourney };
   }
 
   function fill() {
     const { values, sides: [stored, pack], body, tracker } = view;
+    view.updateJourney?.();
     tracker.hidden = !game.craftingProject;
     const worth = game.bank.items.reduce((total, e) => total + (getItem(e.id)?.value || 0) * e.qty, 0);
     values[0].textContent = number.format(game.bank.count('coins'));

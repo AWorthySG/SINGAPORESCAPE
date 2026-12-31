@@ -72,7 +72,7 @@ import { wayfindingInfo } from '../game/wayfinding.js';
 import { bindSkillPreviews } from './skillPreview.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { mountClassTrial } from './classtrial.js';
-import { installMatch, confirmBeginnerChange, openNewcomer } from './newcomer.js';
+import { installClassFinder, installMatch, confirmBeginnerChange, openNewcomer } from './newcomer.js';
 import { ITEMS, gearSignature, getItem } from '../data/items.js';
 import { signatureDesign } from '../game/signaturetiers.js';
 import { canImproveQuality } from '../game/gearquality.js';
@@ -233,7 +233,7 @@ import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheet
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
 import { battleBarFoe, renderBossBar, watchBossBarSize } from './bossbar.js';
-import { nextTrackerGoal, whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
+import { nextTrackerGoal, startTrackerGoal, whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
 import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from '../game/xptrack.js';
@@ -1332,6 +1332,7 @@ export class UI {
           if (this.game.world.towns.some(t => t.id === countryAction)) return this.openTownRaid(countryAction);
           return;
         }
+        if (e.target.closest?.('.trk-next')) return startTrackerGoal(this);
         const go = e.target.closest?.('.trk-direct-go');
         if (go) {
           const id = go.closest?.('[data-trk-id]')?.dataset.trkId;
@@ -1465,7 +1466,10 @@ export class UI {
     // The main quest follows the character save. Keep the device's other
     // selected objectives intact when this player switches or clears it.
     this._trkVisible = choices.size || lead ? rows.filter(({ id }) => id === mainId || id === lead || choices.has(id)) : rows.slice(0, 1);
-    const starterCard = starter && rows.length === 1;
+    // Bounties are available on day one, even when none have been picked.
+    // Count visible rows so they cannot squeeze the first action off screen.
+    const starterCard = starter && this._trkVisible.length === 1 && this._trkVisible[0].id === `next:${goal.key}`
+      && !this.phoneField?.readingGoals?.();
 
     const folded = this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, starterCard);
     this._trkSnapshot = {
@@ -1588,6 +1592,7 @@ export class UI {
       el.innerHTML = html;
       el.classList.toggle('trk-many', !!el.querySelector?.('.trk-multiple'));
       el.classList.toggle('trk-raid', !!el.querySelector?.('.oq-raid'));
+      el.classList.toggle('journey-active', !!el.querySelector?.('.trk-journey'));
       const list = el.querySelector?.('.trk-rows');
       if (list && scroll) list.scrollTop = scroll;
       if (openedFromPicker) this._modalOpener = el.querySelector('.trk-more') || el.querySelector('.trk-fold');
@@ -6575,7 +6580,10 @@ export class UI {
   // ---------------- Boss battle bar ----------------
   updateBossBar() {
     if (!this.el.bossBar) return;
-    const boss = battleBarFoe(this.game);
+    const phase = this.game.firstJourney?.phase;
+    const starting = this.modal?.kind === 'classpick' || (this._touchLayout?.matches
+      && (phase === 'offer' || phase === 'field' || phase === 'bank' || phase === 'explore'));
+    const boss = battleBarFoe(this.game, starting);
     if (boss && !this._battleCardFoe) this.lane?.onEngage?.();
     this._battleCardFoe = boss;
     this._renderClassPlaystyleCue();
@@ -7387,7 +7395,7 @@ export class UI {
       body.firstElementChild.textContent = changing
         ? 'Try any class. Changing class is final once you confirm.'
         : g.pendingClassChoice ? 'Try any class first. You keep your gear and can only wield your class weapons.'
-        : 'Try any class before choosing. You can change once for free in your first three hours of play.';
+        : 'You can change class once for free in your first three hours of play.';
       // A returning player on a new web address or device: bring the old
       // character in straight away, instead of first starting a throwaway one.
       if (g.pendingStyleChoice) {
@@ -7409,8 +7417,9 @@ export class UI {
       const roles = document.createElement('nav');
       roles.className = 'class-role-nav';
       roles.setAttribute('aria-label', 'Primary combat attributes');
-      shelf.appendChild(roles);
-      picker.appendChild(shelf);
+      const directory = document.createElement('div');
+      directory.className = 'class-directory';
+      picker.append(shelf, directory);
       const cards = new Map(), links = new Map();
       const still = g.reduceMotion || prefersReducedMotion();
       let chosen = false;
@@ -7461,8 +7470,15 @@ export class UI {
         link.addEventListener('click', (event) => {
           event.preventDefault();
           if (chosen) return;
-          preview(group[0]);
-          body.scrollTop += sec.getBoundingClientRect().top - body.getBoundingClientRect().top - shelf.offsetHeight - 9;
+          const first = group.find(c => !cards.get(c.id).hidden);
+          if (!first) return;
+          preview(first);
+          // On a phone the preview sits above the rows. In a wide window
+          // the search and attribute links occupy the top of the right pane.
+          const top = body.getBoundingClientRect().top;
+          const pinned = [shelf, finder.tools].find(part =>
+            getComputedStyle(part).position === 'sticky' && part.getBoundingClientRect().right > directory.getBoundingClientRect().left);
+          body.scrollTop += sec.getBoundingClientRect().top - top - (pinned?.offsetHeight || 0) - 8;
           sec.querySelector('h3').focus({ preventScroll: true });
         });
         links.set(id, link);
@@ -7488,15 +7504,17 @@ export class UI {
             preview(c);
             // Keyboard and assistive activation can move directly to the
             // explicit chooser. Touch and mouse keep their place in the list.
-            if (event.detail === 0) spot.go.focus({ preventScroll: true });
+            if (shelf.getBoundingClientRect().top < body.getBoundingClientRect().top - 4) body.scrollTop = 0;
+            if (event.detail === 0) (spot.go.disabled ? spot.tryClass : spot.go).focus({ preventScroll: true });
           });
           cards.set(c.id, card);
           grid.appendChild(card);
         }
         sec.appendChild(grid);
-        picker.appendChild(sec);
+        directory.appendChild(sec);
       }
-      installMatch(body, changing ? g.jobClass : null, preview,
+      const finder = installClassFinder(directory, roles, cards, preview);
+      installMatch(body, changing ? g.jobClass : null, c => { finder.reset(); preview(c); },
         (id, onBack) => mountClassTrial(body, id, { still, camera:g.camera, onBack }));
       preview(changing ? CLASS_BY_ID[g.jobClass] : CLASS_BY_ID.swordsman, false);
     };
@@ -7521,6 +7539,13 @@ export class UI {
       const open = el.classList.toggle('open');
       more.setAttribute('aria-expanded', String(open));
       more.textContent = open ? 'Hide perks' : 'All perks';
+      // A short screen unpins the shelf when the list expands. Keep the
+      // toggle and new copy in view even when browsing the last class.
+      if (open && getComputedStyle(parent).position !== 'sticky') {
+        const body = this.el.modalBody;
+        const offset = el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+        if (offset < 0) body.scrollTop += offset - 6;
+      }
     });
     const actor = { classId: null };
     let next = 0;
@@ -7543,10 +7568,11 @@ export class UI {
         const perks = classPerks(id);
         el.querySelector('.class-spot-sig').textContent = CLASS_TIPS[id] || c.desc;
         const { key } = classKeyPerks(id);
-        el.querySelector('.class-spot-perks').innerHTML = key.map((p) => `<li title="${escapeHtml(p.text)}"${p.label === 'Speed' || p.label === 'Reach' ? ' class="terse"' : ''}><b>${p.icon} <span>${p.label}</span></b> ${p.chip}</li>`).join('');
+        el.querySelector('.class-spot-perks').innerHTML = key.map((p) => `<li title="${escapeHtml(p.text)}"${p.label === 'Speed' || p.label === 'Reach' ? ' class="terse"' : ''}><b><span>${p.label}</span></b> ${p.chip}</li>`).join('');
         if (!el.classList.contains('open')) more.textContent = 'All perks';
         // The full list also gives readers the complete signature description.
-        el.querySelector('.class-spot-all').innerHTML = perks.map((p, i) => `<li${i ? '' : ' class="sig"'}><b>${p.icon} ${p.label}</b> ${p.text}</li>`).join('');
+        el.querySelector('.class-spot-all').innerHTML = perks.map((p, i) => `<li${i ? '' : ' class="sig"'}><b>${p.label}</b> ${p.text}</li>`).join('');
+        if (el.classList.contains('open')) el.querySelector('.class-spot-all').scrollTop = 0;
         go.textContent = `Choose ${c.name}`;
         tryClass.setAttribute('aria-label', `Try ${c.name}`);
         if (!still) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }

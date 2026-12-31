@@ -531,7 +531,9 @@
   #game-root.phone-compact > #desk-effects:not([hidden]),
   #game-root.phone-compact #chatbox.collapsed,
   #game-root.phone-compact #minimap-dock > #xp-hud,
-  #game-root.phone-compact:is([data-hud-mode="combat"], [data-hud-mode="gather"]) > :is(#quest-tracker, #notice-lane),
+  #game-root.phone-compact:is([data-hud-mode="combat"], [data-hud-mode="gather"]) > #notice-lane,
+  #game-root.phone-compact[data-hud-mode="combat"] > #quest-tracker,
+  #game-root.phone-compact[data-hud-mode="gather"] > #quest-tracker:not(.journey-active),
   body.boss-on #game-root.phone-compact > #quest-tracker { display: none; }
   #game-root.phone-compact > #quest-tracker:not(.hidden) {
     max-width: min(320px, calc(var(--field-span) - var(--field-rail)));

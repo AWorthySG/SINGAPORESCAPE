@@ -313,7 +313,7 @@ test('the Objective card tiles wear painted stickers, each over its old glyph', 
   assert.ok(g.slayer.task, 'a Slayer task to show');
   assert.ok(setCraftingProject(g, { key: craftingRecipeKey('crafting', 'pot', [{ id: 'clay' }]), batches: 1 }), 'a pinned recipe to show');
   const el = { innerHTML: '', classList: { toggle() {} }, addEventListener() {} };
-  const ui = { game: g, el: { tracker: el }, _trkPointer: () => '', openObjectivePicker() {} };
+  const ui = { game: g, el: { tracker: el }, _paintTracker: UI.prototype._paintTracker, _trkPointer: () => '', openObjectivePicker() {} };
   UI.prototype.renderTracker.call(ui);
   const row = (kind) => ui._trkObjectives.find(({ id }) => id.startsWith(`${kind}:`))?.html || '';
   // The painting, then the glyph that shows only if it can't load (compact.css: .gl-art + .gl).
@@ -387,15 +387,16 @@ test('dragging the panel handle up makes it full; folding it resets to half', as
   const mk = (name) => {
     const own = {};
     return {
-      name, style: {}, classList: { contains: (c) => (name === 'handle' ? c === 'sheet-handle' : classes.has(c)), add: (c) => classes.add(c), remove: (c) => classes.delete(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+      name, style: { height: '', width: '' }, classList: { contains: (c) => (name === 'handle' ? c === 'sheet-handle' : classes.has(c)), add: (c) => classes.add(c), remove: (c) => classes.delete(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
       addEventListener: (t, fn) => { (own[t] ||= []).push(fn); listeners[name] = own; },
-      fire: (t, e = {}) => (own[t] || []).forEach((fn) => fn({ target: { closest: () => null }, pointerId: 1, ...e })),
+      fire: (t, e = {}) => (own[t] || []).forEach((fn) => fn({ type: t, target: { closest: () => null }, pointerId: 1, ...e })),
       setPointerCapture() {}, getBoundingClientRect: () => ({ height: 370 }), closest: () => null,
     };
   };
   const panel = mk('panel'), handle = mk('handle'), head = mk('head');
   panel.querySelector = (s) => (s === '.sheet-handle' ? handle : null);
-  const prev = { document: globalThis.document, matchMedia: globalThis.matchMedia };
+  const prev = { document: globalThis.document, matchMedia: globalThis.matchMedia, window: globalThis.window };
+  globalThis.window = mk('window');
   globalThis.document = { getElementById: () => null };
   globalThis.matchMedia = (q) => ({ matches: q.includes('(orientation: portrait)') });
   let folded = 0;

@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { snapshot } from '../src/game/save.js';
-import { starterWeapon } from '../src/data/classes.js';
+import { trialLane } from '../src/ui/classtrial.js';
+import { classSearch, classSearchText } from '../src/ui/newcomer.js';
+import { CLASSES, CLASS_BY_ID, starterWeapon } from '../src/data/classes.js';
 import { skillXpForLevel } from '../src/data/xp.js';
 import { CHANGE_WINDOW, changeTime, changeBlock, guideRank, readGuide, recommendClasses } from '../src/game/newcomer.js';
 
@@ -17,9 +19,43 @@ test('the class finder ranks three different trials, omitting a player’s curre
   assert.equal(recommendClasses(['melee', '1', 'guard', 'mining', 'relaxed'])[0].cls.id, 'knight');
 });
 
+test('the picker can find every class by name, its weapon, combat attribute or a move', () => {
+  const finds = (query, cls, attr) => classSearch(query)(classSearchText(cls, attr));
+  for (const cls of CLASSES) {
+    assert.ok(finds(cls.name, cls), cls.name);
+    assert.ok(finds(cls.weapon, cls), cls.weapon);
+    assert.ok(finds('  ', cls));
+  }
+  assert.ok(finds('sweep WOK', CLASS_BY_ID.hawker));
+  assert.ok(finds(' two handed  ', CLASS_BY_ID.gladiator));
+  assert.ok(finds('dexterity reel', CLASS_BY_ID.fisher, 'Dexterity'));
+  assert.ok(finds('riposte', CLASS_BY_ID.swordsman));
+  assert.ok(!finds('wok', CLASS_BY_ID.swordsman));
+  assert.ok(!finds('missing class name', CLASS_BY_ID.fisher));
+});
+
+test('practice taps land on the drawn tile, with space to see the melee and crowd drills', () => {
+  for (const id of ['swordsman', 'sorcerer']) {
+    const lane = trialLane(id);
+    let prev = -1;
+    for (let i = 0; i <= 170; ++i) {
+      const x = lane.position(i / 10);
+      assert.ok(x > prev && x <= 1);
+      assert.ok(Math.abs(lane.tileAt(x) - i / 10) < 1e-8);
+      prev = x;
+    }
+    assert.equal(lane.position(-2), 0);
+    assert.equal(lane.position(22), 1);
+  }
+  const close = trialLane('swordsman'), crowd = trialLane('sorcerer');
+  assert.ok(close.position(14) - close.position(12.8) > .18);
+  assert.ok(crowd.position(11) - crowd.position(10) > .18);
+});
+
 function player(id) {
   const g = new Game({ wildTrees: false });
   g.newGame();
+  g.checkAchievements(true); // Same baseline as Game.start, before any class awards.
   g.chooseClass(id);
   return g;
 }

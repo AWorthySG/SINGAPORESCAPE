@@ -609,11 +609,16 @@ export function whatNext(game, limit = MAX_GOALS) {
     out.push({ key: 'resume', kind: 'resume', icon: '↪', title: 'Pick up where you left off', text: `${place} · ${resumeTaskText(game)}`, go: 'Resume' });
   }
   if (out.length >= limit) return out;
+  // The opening task is optional. Once accepted, keep the next action
+  // ahead of incidental gear drops until it is paused or completed.
+  const journey = firstJourneyGoal(game);
+  const accepted = journey && game.firstJourney.phase !== 'offer';
+  if (accepted) out.push(journey);
+  if (out.length >= limit) return out;
   const up = packUpgrade(game);
   if (up) out.push({ key: `gear:${up.id}`, kind: 'gear', icon: '&#9650;', title: 'Wear your better gear', text: `Equip best would wear ${getItem(up.id).name}.`, go: 'Equip' });
   if (out.length >= limit) return out;
-  const journey = firstJourneyGoal(game);
-  if (journey) out.push(journey);
+  if (journey && !accepted) out.push(journey);
   if (out.length >= limit) return out;
   const q = nextQuest(game);
   if (q && !q.blocked) out.push({ key: `quest:${q.id}`, kind: 'quest', quest: q.id, icon: '!', title: q.name, text: q.text, go: 'Go' });
@@ -646,6 +651,7 @@ export function runGoal(game, goal) {
   if (goal.kind === 'resume') return finishResumeTask(game, true);
   if (goal.kind === 'journey') {
     const j = game.firstJourney;
+    if (goal.key !== firstJourneyGoal(game)?.key) return false;
     if (j?.phase === 'bank') return game.goToNearest(['bank_booth']);
     if (j?.phase === 'field') {
       if (j.route === 'gather') return game.goToNearest(['tree']);
