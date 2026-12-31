@@ -830,11 +830,26 @@ function frame(gameTime, dt, elapsed, stamp) {
           mobileBattle.sample(drawInterval, work, rate, pressure);
         } else mobileBattle.interrupt();
       }
+      // Only compare consecutive gameplay draws. The 3D scene switches
+      // shaders after presentation, without invoking a camera change.
+      const scene = renderer.three;
+      if (scene?.autoLite) {
+        const continuous = previousActiveDraw && !returningFrame && !loadingSpike &&
+          !ui.modal && !game.story?.scene && !game.cine?.intro;
+        scene.battleFrame(game.world, continuous ? drawInterval : 0, work, rate, scene.battleLoad);
+      }
       cadence.record(game, gameTime, drawInterval, work, loadingSpike);
       if (!loadingSpike) {
         pacing.sample(game, gameTime, work, drawInterval, worldInCombat, gameTime - loop.lastInputAt < INPUT_DRAW_MS);
         setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
       }
+    } else if (drewWorld && renderer.three?.autoLite) {
+      const scene = renderer.three;
+      scene.quality.interrupt();
+      // An idle player may never produce another full-rate sample. Give
+      // detail back when the fight is over, even if they stand still.
+      if (scene.compact && !game.townRaid && !backdrop &&
+          ((quiet && gameTime - lastActiveWorld > 4500) || game.passiveGather)) scene.resetQuality();
     }
     if (drewWorld) previousActiveDraw = activeDraw && !returningFrame;
     if (ph) {

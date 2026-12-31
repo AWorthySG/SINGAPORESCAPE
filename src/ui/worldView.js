@@ -24,6 +24,8 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   const retry=document.getElementById('view-retry');
   const enter=document.querySelector('#splash-enter .splash-enter-label');
   const quality=menu.querySelector('[data-view="quality"]');
+  const automatic=menu.querySelector('[data-view="auto-lite"]');
+  let autoLite=true;
   let unavailable='', message='', rememberChoice=false, request=null, recovered=false;
   const initial=new URLSearchParams(location.search).get('render');
   let mode=initial==='lite'||initial==='full'?initial:'auto';
@@ -84,7 +86,8 @@ export function installWorldView(renderer,ui,movepad,redraw) {
   function matchCamera(button) {
     button.disabled=loading;
     button.textContent=loading?'Loading…':renderer.three?'Use 2.5D':'Use 3D';
-    button.title=unavailable || 'Change your view while the battle continues';
+    button.title=unavailable || (renderer.three?.quality?.lite?
+      'Automatic 3D Lite · Change your view while the battle continues':'Change your view while the battle continues');
     button.setAttribute('aria-label',button.textContent+' · '+button.title);
   }
   // A modal match covers the minimap. Let its own board ask for the
@@ -116,24 +119,37 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       note.textContent=unavailable||(spatial&&!loading?message+' · '+(enter?.textContent||'Begin adventure'):message);
     }
     if(retry)retry.hidden=!unavailable;
-    if(quality)quality.textContent=renderer.three?.compact?'Use detailed 3D':'Use 3D Lite';
     refreshPortrait();
     const preview=document.getElementById('open-wardrobe');
     if(preview)preview.textContent=renderer.three?'3D character preview':'Character preview';
-    // The photo-on stylesheet temporarily hides the whole HUD. Keeping a
-    // second hidden flag here could strand the control after a retake.
-    launcher.disabled=false;
-    launcher.textContent=loading?'×':'3D';
-    launcher.setAttribute('data-current-view',loading?'…':spatial?'3D':'2.5D');
-    launcher.title=loading?'Cancel 3D loading':spatial?'3D camera options or switch to 2.5D':'Using 2.5D · Switch to 3D';
-    launcher.setAttribute('aria-label',launcher.title);
-    launcher.setAttribute('aria-expanded',String(!menu.hidden));
-    ui.refreshIslandCamera?.(!!renderer.three, loading);
-    for (const button of document.querySelectorAll('button.match-camera')) matchCamera(button);
+    refreshQuality();
+    ui.refreshIslandCamera?.(spatial, loading);
     if (ui.viewSwitch) {
       ui.viewSwitch.textContent=loading?'Cancel 3D loading':renderer.three?'Switch to 2.5D':
         unavailable?'Retry 3D Lite':'Play this character in 3D';
     }
+  }
+  // A quality change can happen between drawing the arena into WebGL
+  // and copying it to the board. Never redraw portraits on that surface here.
+  function refreshQuality() {
+    const spatial=!!renderer.three, temporary=renderer.three?.quality?.lite===true;
+    if(automatic){
+      automatic.hidden=!renderer.three?.quality;
+      automatic.textContent=temporary?'Auto Lite · Active':autoLite?'Auto Lite · On':'Auto Lite · Off';
+      automatic.setAttribute('aria-pressed',String(autoLite));
+    }
+    if(quality)quality.textContent=temporary?'Keep 3D Lite':renderer.three?.compact?'Use detailed 3D':'Use 3D Lite';
+    // The photo-on stylesheet temporarily hides the whole HUD. Keeping a
+    // second hidden flag here could strand the control after a retake.
+    launcher.disabled=false;
+    launcher.textContent=loading?'×':temporary?'Lite':'3D';
+    launcher.toggleAttribute('data-auto-lite',temporary);
+    launcher.setAttribute('data-current-view',loading?'…':spatial?'3D':'2.5D');
+    launcher.title=loading?'Cancel 3D loading':temporary?'Automatic 3D Lite · Open camera options':
+      spatial?'3D camera options or switch to 2.5D':'Using 2.5D · Switch to 3D';
+    launcher.setAttribute('aria-label',launcher.title);
+    launcher.setAttribute('aria-expanded',String(!menu.hidden));
+    for (const button of document.querySelectorAll('button.match-camera')) matchCamera(button);
     if(ui.viewStatus){
       ui.viewStatus.hidden=!message&&!unavailable;
       ui.viewStatus.textContent=unavailable||message;
@@ -226,6 +242,14 @@ export function installWorldView(renderer,ui,movepad,redraw) {
         return launch(true,true);
       }
       renderer.three=scene;
+      if(scene.quality){
+        scene.autoLite=autoLite;
+        scene.onQualityChange=()=>{
+          if(renderer.three!==scene)return;
+          message=scene.compact?'3D Lite · Automatic during battle':'3D selected';
+          refreshQuality();
+        };
+      }
       game.camera.panX=game.camera.panY=game.camera.tilt=0;
       game.camera.view3d=scene.view;
       if(!last)try { last=JSON.parse(localStorage.getItem(cameraKey)); } catch { /* New player. */ }
@@ -317,9 +341,22 @@ export function installWorldView(renderer,ui,movepad,redraw) {
       }
       view.align(action);menu.hidden=true;refresh();
     }
+    if (action==='auto-lite' && renderer.three.quality) {
+      autoLite=!autoLite;
+      renderer.three.autoLite=autoLite;
+      renderer.three.resetQuality();
+      refreshQuality();
+      return;
+    }
     if (action==='quality') {
       menu.hidden=true;
-      ui.setWorldView(true,true,renderer.three.compact?'full':'lite');
+      if(renderer.three.quality?.lite){
+        renderer.three.keepLite();
+        mode='lite';
+        message='3D Lite selected';
+        prefer(true);
+        refresh();
+      }else ui.setWorldView(true,true,renderer.three.compact?'full':'lite');
       return;
     }
     if (action==='sight') { view.clearSight=!view.clearSight; markPreset(); rememberCamera(); changed(); }

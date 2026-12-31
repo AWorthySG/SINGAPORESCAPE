@@ -1123,6 +1123,7 @@
   }
   #phone-map-tools #view-3d::after { content: "Use 3D"; }
   #phone-map-tools #view-3d[data-current-view="3D"]::after { content: "Tools"; }
+  #phone-map-tools #view-3d[data-auto-lite]::after { content: "Auto Lite"; }
   #phone-map-tools #view-3d:disabled::after { content: "Loading"; }
   #game-root.phone-compact #phone-pocket #phone-map-tools #minimap-collapse :is(img, svg, .aworthy-icon) {
     width: 22px;

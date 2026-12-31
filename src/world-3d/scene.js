@@ -36,8 +36,11 @@ import { effectLayer } from './effects.js';
 import { arenaLayer } from './arena.js';
 import { Portrait, stage } from './portrait.js';
 import { Overlay } from './overlay.js';
-import { CompactPainter } from './compact.js';
+import { CompactPainter, LITE_PIXELS } from './compact.js';
+import { BattleQuality } from './battleQuality.js';
 import { graphicsError, worldContext } from './startup.js';
+
+const unlit={begin(){},add(){},ambient:0};
 
 export class WorldScene {
   constructor(renderer,changed,compact=false) {
@@ -45,7 +48,7 @@ export class WorldScene {
     this.renderer=renderer;
     this.view=new IslandView(renderer.game,changed);
     this.view.face=()=>this.heroPos?.yaw||0;
-    this.view.arena=frame=>arenaLayer(this,frame);
+    this.view.arena=frame=>this.drawArena(frame);
     const canvas=this.canvas=document.createElement('canvas');
     const context=worldContext(canvas,compact,this.game.lowFx);
     const gl=this.gl=context.gl;
@@ -56,7 +59,7 @@ export class WorldScene {
     try {
       this.small=this.game.deviceProfile?.detected==='phone';
       if(this.compact){
-        this.lamps={begin(){},add(){},ambient:0};
+        this.lamps=unlit;
         this.painter=new CompactPainter(gl);
         this.horizon=new Horizon(gl,this.painter);
       }else{
@@ -68,6 +71,14 @@ export class WorldScene {
       }
       stage='terrain';
       this.surface=new Surfaces(gl,this.sun,this.reflection);
+      // A manual Lite choice or a compatibility fallback never acquires
+      // the detailed shaders, and must never be upgraded by frame timing.
+      if(!this.compact){
+        this.detailed={painter:this.painter,sky:this.horizon.painter,surface:this.surface};
+        this.quality=new BattleQuality();
+        this.autoLite=true;
+        this.view.raidFrame=(gap,work)=>this.battleFrame('raid',gap,work,30,true);
+      }
       this.ground=new Ground(renderer,this.surface);
       stage='models';
       this.art=new Illustrations(this.surface,this.compact||this.small||this.game.lowFx||this.game.desktopEco);
@@ -89,6 +100,64 @@ export class WorldScene {
       this.dispose();
       throw error?.stage ? error : graphicsError(stage,'Could not prepare 3D '+stage,error);
     }
+  }
+  prepareLite() {
+    if(this.lite||this.disposed||!this.quality)return;
+    try {
+      const painter=new CompactPainter(this.gl);
+      this.lite={painter,sky:painter,surface:new Surfaces(this.gl,null,null)};
+    } catch(error) {
+      // If this driver rejects an optional shader, keep the working view.
+      this.quality=null;
+      this.autoLite=false;
+      this.view.raidFrame=null;
+      this.onQualityChange?.();
+      console.warn('Automatic 3D Lite unavailable',error);
+    }
+  }
+  switchQuality(lite) {
+    if(lite===this.compact||!this.detailed)return;
+    if(lite)this.prepareLite();
+    const pipeline=lite?this.lite:this.detailed;
+    if(!pipeline)return;
+    // Swap only between frames. Reuse the context, terrain pages, model
+    // buffers, camera and hit testing, including the shared raid viewport.
+    const {surface,painter,sky}=pipeline;
+    this.surface=this.ground.surface=this.art.surface=surface;
+    this.sun=surface.sun;
+    this.reflection=surface.reflection;
+    this.lamps=this.sun?.lanterns||unlit;
+    this.painter=this.instances.painter=painter;
+    this.horizon.painter=sky;
+    if(this.portrait)this.portrait.painter=sky;
+    this.compact=lite;
+    this.onQualityChange?.();
+  }
+  resetQuality() {
+    if(!this.quality)return;
+    this.quality=new BattleQuality();
+    this.switchQuality(false);
+  }
+  keepLite() {
+    if(!this.compact)return;
+    this.autoLite=false;
+    this.quality=this.view.raidFrame=null;
+  }
+  battleFrame(source,gap,work,hz,fighting) {
+    if(!this.quality||!this.autoLite||this.disposed)return;
+    if(this.game.photoMode||globalThis.document?.hidden)return this.quality.interrupt();
+    const change=this.quality.sample(source,gap,work,hz,fighting);
+    if(change!==undefined)this.switchQuality(change);
+  }
+  drawArena(frame) {
+    if(!this.quality||!this.autoLite)return arenaLayer(this,frame);
+    const start=performance.now();
+    const image=arenaLayer(this,frame);
+    const gap=start-this.lastArena;
+    this.lastArena=start;
+    const hz=this.game.worldFrameTarget;
+    if(image)this.battleFrame('arena',gap,performance.now()-start,hz>30?hz:60,frame.fighters.length>=4);
+    return image;
   }
   connect() {
     this.offGathered=this.game.bus?.on('skill-yield',row=>noteGathering(this,row));
@@ -131,7 +200,7 @@ export class WorldScene {
     // more samples on high-density desktops with headroom. Keep the
     // existing mobile, power-saving and adaptive performance budgets.
     const desktop=game.autoRenderStep>=1||game.deviceProfile?.detected==='tablet'?2310000:3080000;
-    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):this.compact?580000:compact?763000:phone?1240000:desktop;
+    const budget=game.photoMode?(compact?1360000:phone?2340000:4800000):this.compact?LITE_PIXELS:compact?763000:phone?1240000:desktop;
     const base=Math.min(this.limit/Math.max(w,h),Math.sqrt(budget/(w*h)),game.camera.dpr||1);
     // Only the world buffer changes. Projection, HUD, targeting, and the
     // positions of labels and hit rings all remain in the same CSS pixels.
@@ -167,10 +236,12 @@ export class WorldScene {
       instances:instances.qty,
       models:instances.list.length,
       crowd:['Normal','Busy','Heavy'][this.crowd||0],
+      quality:this.compact?(this.quality?.lite?'3D Lite (automatic)':'3D Lite'):'Detailed 3D',
       width:canvas.width,height:canvas.height,
     };
   }
   draw(ctx,now,dt,frame) {
+    if(this.compact&&this.game.photoMode)this.resetQuality();
     const {gl,view,renderer:r,game,art,overlay,surface,mesh,figures,marks,shadows}=this;
     if (gl.isContextLost()) throw graphicsError('lost','Lost the 3D graphics context');
     this.phase='camera';
@@ -255,6 +326,13 @@ export class WorldScene {
       throw graphicsError('lost','The first frame lost its graphics buffer');
     this.phase='display';
     this.present(ctx);
+    // Warm the two small programs once if the browser offers spare time.
+    // Never hold up the first picture or allocate a second WebGL context.
+    if(!this.presented&&this.autoLite&&globalThis.requestIdleCallback){
+      this.warmLite=requestIdleCallback(deadline=>{
+        if(this.autoLite&&deadline.timeRemaining()>8)this.prepareLite();
+      });
+    }
     this.presented=true;
     this.phase=null;
   }
@@ -282,6 +360,8 @@ export class WorldScene {
   dispose() {
     if(this.disposed)return;
     this.disposed=true;
+    if(this.warmLite!=null)globalThis.cancelIdleCallback?.(this.warmLite);
+    this.onQualityChange=this.view.raidFrame=null;
     this.offGathered?.();
     this.offConsumed?.();this.offCasket?.();
     this.view.fitting=this.view.itemSeries=this.view.itemType=this.view.arena=this.view.portrait=this.view.stage=null;

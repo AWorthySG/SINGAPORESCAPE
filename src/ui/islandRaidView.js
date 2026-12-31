@@ -345,6 +345,7 @@ function paint(ctx, frame, slots, boss) {
   }
   if (raid.combo && !calm && !subject) tandem(ctx, frame);
   if (boss.delta && time - boss.changed < 650) value(ctx, boss.delta, l.x, l.y - l.boss * .39, l.boss);
+  return !!subject;
 }
 
 function actionButton(el, id, cls) {
@@ -531,10 +532,12 @@ export function createRaidView(parent, send, game = null) {
     const view = game?.camera?.view3d;
     const subject = view?.portrait ? { type:'squad', width:layout.width, height:layout.height,
       raidLayer:true, mobileLevel:level, calm, team:[], numbers:[] } : null;
-    paint(ctx, { raid, time, now, mine, layout, calm, subject, view }, slots, boss);
-    if (mobile && !calm && raid.status === 'active') {
+    const drew3D = paint(ctx, { raid, time, now, mine, layout, calm, subject, view }, slots, boss);
+    if ((mobile || view?.raidFrame) && !calm && raid.status === 'active') {
       // Let the stage recover from overworld load on its own clock.
-      budget.sample(elapsed, performance.now() - time, 30, partyLoad());
+      const work = performance.now() - time;
+      if (mobile) budget.sample(elapsed, work, 30, partyLoad());
+      view?.raidFrame?.(drew3D && time - received <= 4500 && now >= raid.startsAt ? elapsed : 0, work);
     }
   }
   // Only a real layout change should move the formation or read the DOM.
@@ -575,6 +578,7 @@ export function createRaidView(parent, send, game = null) {
       received = performance.now();
       stamp = Number.isFinite(serverNow) ? serverNow : raid.now;
       if (reset) {
+        previous = -Infinity;
         budget?.reset();
         if (budget && mobileBattleEnabled(game)) {
           budget.change(game.heatLevel >= 2 ? 2 : partyLoad());

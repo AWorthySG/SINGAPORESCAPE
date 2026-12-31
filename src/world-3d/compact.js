@@ -4,6 +4,8 @@
 import { placeInWorld, program, uniforms, viewpoint } from '../preview-3d/paint.js';
 import { sightFragment, sightUniforms } from '../preview-3d/sight.js';
 
+export const LITE_PIXELS = 580000;
+
 const modelVertex = `
   attribute vec3 position, normal;
   attribute vec4 colour;

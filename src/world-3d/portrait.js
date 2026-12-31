@@ -13,6 +13,7 @@ import { effects } from '../preview-3d/awakening/studio.js';
 import { wardrobes } from '../preview-3d/models/wardrobe.js';
 import { CLASS_BY_ID } from '../data/classRoster.js';
 import { contactPose } from './beats.js';
+import { LITE_PIXELS } from './compact.js';
 import { gearFor, materialKit } from './kit.js';
 
 function base(m,cls,cab) {
@@ -42,10 +43,15 @@ export class Portrait {
     // The overworld is asleep during a party raid. Let the borrowed surface
     // follow a phone rotation instead of squeezing a wide battle into the
     // previous portrait buffer (or vice versa). Ordinary menu cards share it.
-    if(subject?.raidLayer&&this.scene.small&&game.pvpScene?.format==='island-raid'&&
-       w<=this.scene.limit&&h<=this.scene.limit){
-      if(canvas.width!==w)canvas.width=w;
-      if(canvas.height!==h)canvas.height=h;
+    if(subject?.raidLayer&&game.pvpScene?.format==='island-raid'){
+      // Keep aim, health bars and warnings at the board's full resolution.
+      // Only the borrowed 3D layer needs the Lite pixel budget.
+      if(this.scene.compact&&!subject.mobileLevel)subject.mobileLevel=1;
+      const scale=Math.min(1,this.scene.limit/Math.max(w,h),
+        this.scene.compact?Math.sqrt(LITE_PIXELS/(w*h)):Infinity);
+      const rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+      if(canvas.width!==rw)canvas.width=rw;
+      if(canvas.height!==rh)canvas.height=rh;
     }
     const fit=Math.min(1,canvas.width/w,canvas.height/h);
     const width=Math.max(1,Math.round(w*fit)),height=Math.max(1,Math.round(h*fit));
