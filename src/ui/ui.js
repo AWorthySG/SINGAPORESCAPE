@@ -147,7 +147,7 @@ import { STAT_LABELS, STAT_HELP, baseAttackSeconds, compareGear, deltaText, effe
 import { autoAttackPower } from '../game/attackPace.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
 import { cancelMapPaint, mapPaintBusy, requestMapPaint } from '../render/mapWorker.js';
-import { paintMinimapTerrain, sameMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
+import { paintMinimapTerrain, sameMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapDots, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render/maproute.js';
 import { exportSaveCode, importSaveCode } from '../game/save.js';
 import { currentSpell, statSheet } from '../game/statsheet.js';
@@ -1056,7 +1056,7 @@ export class UI {
       // Monster types around you right now (plus the current choice).
       const p = g.player;
       const near = new Map();
-      for (const n of g.npcs) {
+      for (const n of g.npcsNearTile?.(p.x, p.y, 25) ?? g.npcs) {
         if (n.alive && n.attackable && !n.def.boss && !n.temporary && !n.ally && !n.wave && !n.rqFoe && !n.loreGuard
           && Math.max(Math.abs(n.x - p.x), Math.abs(n.y - p.y)) <= 25) near.set(n.npcId, n.def.name.replace(/^Champion /, ''));
       }
@@ -1687,6 +1687,12 @@ export class UI {
    *  only join or leave it that way, and their kind is set before they join. */
   _trkCandidates(key, pred) {
     const g = this.game;
+    // The pointer still checks its live predicate (e.g. the bounty zone).
+    // A new reinforcement only changes the roster for its own kind.
+    if (g.npcsOfKind) {
+      if (key.startsWith('fam:')) return g.npcsOfKind(null, key.slice(4));
+      if (key.startsWith('id:')) return g.npcsOfKind(key.slice(3).split(':', 1)[0]);
+    }
     let c = this._trkIdx;
     if (!c || c.arr !== g.npcs || c.len !== g.npcs.length) c = this._trkIdx = { arr: g.npcs, len: g.npcs.length, lists: new Map() };
     let list = c.lists.get(key);
@@ -8364,7 +8370,6 @@ export class UI {
     idle.length = 0;
     const target = game.player.target;
     const cb = !!game.colourBlind;
-    ctx.fillStyle = MINIMAP_DOT.ink;
     for (const n of (game.nearbyNpcs ? game.nearbyNpcs() : game.npcs)) {
       if (!n.alive) continue;
       const dx = n.x - px, dy = n.y - py;
@@ -8376,29 +8381,10 @@ export class UI {
       if (nb) { landmark(nb, x, y); continue; }
       if (kind === 'foe' && n !== target && n.target !== game.player) { idle.push(n); continue; }
       dots.push(x, y, kind === 'foe' ? 1 : 0);
-      ctx.beginPath(); ctx.arc(x, y, cb && kind === 'foe' ? 3.3 : 2.5, 0, Math.PI * 2); ctx.fill();
     }
-    for (const n of minimapFoeClusters(idle, zoom)) {
-      const x = W / 2 + (n.x - px) * scale, y = H / 2 + (n.y - py) * scale;
-      const r = n.count > 1 ? 2.6 : 1.65;
-      ctx.globalAlpha = cb ? 0.8 : 0.6;
-      ctx.fillStyle = MINIMAP_DOT.ink;
-      ctx.beginPath(); ctx.arc(x, y, r + 0.7, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = cb ? '#fff' : MINIMAP_DOT.foe;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    if (cb) {
-      ctx.fillStyle = '#fff';
-      for (let i = 0; i < dots.length; i += 3) if (dots[i + 2] === 1) { ctx.beginPath(); ctx.arc(dots[i], dots[i + 1], 2.6, 0, Math.PI * 2); ctx.fill(); }
-    }
-    for (const kind of [0, 1]) {
-      ctx.fillStyle = kind ? (cb ? '#D6336C' : MINIMAP_DOT.foe) : MINIMAP_DOT.friend;
-      for (let i = 0; i < dots.length; i += 3) {
-        if (dots[i + 2] !== kind) continue;
-        ctx.beginPath(); ctx.arc(dots[i], dots[i + 1], 1.6, 0, Math.PI * 2); ctx.fill();
-      }
-    }
+    const packs = minimapFoeClusters(idle, zoom, this._mmClusters ||= {});
+    drawMinimapDots(ctx, packs, dots, W / 2 - px * scale, H / 2 - py * scale, scale, cb);
+    idle.length = 0;
     // Travel and service badges take precedence where landmarks cluster.
     const placed = this._mmPlaced || (this._mmPlaced = []);
     placed.length = 0;

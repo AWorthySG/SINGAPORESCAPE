@@ -124,6 +124,7 @@ export class WorldScene {
     // buffers, camera and hit testing, including the shared raid viewport.
     const {surface,painter,sky}=pipeline;
     this.surface=this.ground.surface=this.art.surface=surface;
+    this.ground.liteUntil=lite&&this.autoLite?performance.now()+10000:0;
     this.sun=surface.sun;
     this.reflection=surface.reflection;
     this.lamps=this.sun?.lanterns||unlit;
@@ -141,6 +142,7 @@ export class WorldScene {
   keepLite() {
     if(!this.compact)return;
     this.autoLite=false;
+    this.ground.liteUntil=0;
     this.quality=this.view.raidFrame=null;
   }
   battleFrame(source,gap,work,hz,fighting) {

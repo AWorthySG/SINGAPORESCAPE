@@ -63,11 +63,22 @@ class ResidentTarget extends NPC {
 }
 
 export function deployResidents(g, raid) {
-  const locals = g.npcs.filter(n => n.alive && !n.temporary && !n.attackable &&
-    OVERSEAS_RESIDENTS[n.npcId]?.settlement === raid.place.id);
+  const index = g._npcIndex.sync();
+  const eligible = n => n.alive && !n.temporary && !n.attackable &&
+    OVERSEAS_RESIDENTS[n.npcId]?.settlement === raid.place.id;
+  let locals;
+  if (index.duplicates || index.foreign.length) locals = g.npcs.filter(eligible);
+  else {
+    locals = [];
+    for (const id in OVERSEAS_RESIDENTS) {
+      if (OVERSEAS_RESIDENTS[id].settlement !== raid.place.id) continue;
+      for (const n of index.kind(id)) if (eligible(n)) locals.push(n);
+    }
+    locals.sort((a, b) => index.records.get(a).order - index.records.get(b).order);
+  }
   raid.residents = locals.map(person => new ResidentTarget(g, person, raid));
   raid.locals = locals;
-  g._npcIndex.sync().remove(new Set(locals));
+  index.remove(new Set(locals));
   if (locals.includes(g.worldSelection?.ref)) g.worldSelection = null;
   if (locals.includes(g.interactTarget?.ref)) g.interactTarget = null;
   g.npcs.push(...raid.residents);

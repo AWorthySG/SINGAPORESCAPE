@@ -455,6 +455,31 @@ export class World {
     if (i !== -1) { this.groundItems.splice(i, 1); this.bus?.emit('grounditems'); }
   }
 
+  // Compact once in drop order. An inventory listener can create more loot
+  // while collecting. Leave those new drops for the next pass, and preserve
+  // the unvisited tail even if an observer throws.
+  sweepGroundItems(take) {
+    const items = this.groundItems, end = items.length;
+    if (!end || this._sweepingLoot) return;
+    this._sweepingLoot = true;
+    let read = 0, write = 0;
+    try {
+      for (; read < end; read++) {
+        const item = items[read];
+        if (take(item)) continue;
+        if (write !== read) items[write] = item;
+        write++;
+      }
+    } finally {
+      this._sweepingLoot = false;
+      if (write !== read) {
+        if (read < items.length) items.copyWithin(write, read);
+        items.length -= read - write;
+        this.bus?.emit('grounditems');
+      }
+    }
+  }
+
   // ---------------- Fires ----------------
   lightFire(x, y) {
     if (this.objectAt(x, y)) return null; // tile occupied
@@ -463,16 +488,12 @@ export class World {
 
   // ---------------- Per-tick upkeep ----------------
   tick() {
-    let groundChanged = false;
     for (const o of this._timers.depleted) {
       if (o.respawnTimer > 0 && --o.respawnTimer <= 0) o.depleted = false;
     }
     for (const fire of this._timers.fires) {
       if (fire.lifetime !== undefined && fire.lifetime !== Infinity && --fire.lifetime <= 0) this.removeObject(fire);
     }
-    for (let i = this.groundItems.length - 1; i >= 0; i--) {
-      if (--this.groundItems[i].timer <= 0) { this.groundItems.splice(i, 1); groundChanged = true; }
-    }
-    if (groundChanged) this.bus?.emit('grounditems');
+    if (this.groundItems.length) this.sweepGroundItems(item => --item.timer <= 0);
   }
 }

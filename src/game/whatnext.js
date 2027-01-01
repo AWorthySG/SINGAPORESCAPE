@@ -222,35 +222,60 @@ function safeZones(game) {
 // far too weak to bother with you, as npc.js decides) wears you down as you
 // gather. The tiles within its reach (its wander round home, its aggro range,
 // and one more for the tile you stand on beside a node) are danger. Kept until
-// your fighting level or the monsters change; summed up from each reach's
-// corners, the world's thousands of monsters cost a millisecond or two.
-let threat = null;
+// your fighting level or the monsters change. Travel releases these
+// explicitly because a parked world is still reachable from the save.
+const threats = new WeakMap();
 /** How far round its home a monster's reach goes (above), or 0 for one that wouldn't set on you. */
 function reachOf(n, fight) {
-  const d = n.def;
-  return !d?.attackable || !d.aggressive || (!d.ignoreLevelGate && fight > d.level * 2 + 1) ? 0 : (n.wander || 0) + (d.aggroRange || 4) + 1;
+  const d = n?.def;
+  return !d?.attackable || !d.aggressive || (!d.ignoreLevelGate && fight > d.level * 2 + 1) ? 0 : Math.floor((n.wander || 0) + (d.aggroRange || 4) + 1);
 }
 function dangerGrid(game) {
   const W = game.world, npcs = game.npcs || [], fight = game.fightLevel?.() || 1;
-  if (threat?.game === game && threat.world === W && threat.npcs === npcs && threat.n === npcs.length && threat.fight === fight) return threat.grid;
-  const w = W.width, h = W.height, row = w + 1, sum = new Int32Array(row * (h + 1));
-  let far = 0;   // the widest reach (safeRouteCfg looks no further for the ones about you)
-  for (const n of npcs) {
+  const index = game._npcIndex?.sync(), rev = index?.rosterRevision;
+  const threat = threats.get(W);
+  if (threat?.npcs === npcs && threat.n === npcs.length && threat.rev === rev && threat.fight === fight) return threat;
+  const w = W.width, h = W.height, grid = new Uint8Array(w * h);
+  // Sweep rows. Each reach adds a horizontal interval at its top and
+  // subtracts it below its bottom. Scratch storage is proportional to
+  // monsters + width + height, instead of four more bytes on every tile.
+  const heads = new Int32Array(h + 1), edges = new Int32Array(npcs.length * 6 + 1), foes = [];
+  let next = 1, far = 0;
+  const mark = (y, start, stop) => {
+    edges[next] = heads[y]; heads[y] = next;
+    edges[next + 1] = start; edges[next + 2] = stop;
+    next += 3;
+  };
+  for (const n of index?.raw ?? npcs) {
     const r = reachOf(n, fight);
     if (!r) continue;
-    if (r > far) far = r;
     const x = Math.round(n.spawnX), y = Math.round(n.spawnY);
     const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
     if (!(x0 < x1 && y0 < y1)) continue;
-    sum[y0 * row + x0]++; sum[y0 * row + x1]--; sum[y1 * row + x0]--; sum[y1 * row + x1]++;
+    mark(y0, x0, x1); mark(y1, x1, x0);
+    foes.push(n);
+    if (r > far) far = r;
   }
-  const grid = new Uint8Array(w * h), col = new Int32Array(w);
-  for (let y = 0; y < h; y++) {
-    let run = 0;
-    for (let x = 0; x < w; x++) { col[x] += sum[y * row + x]; run += col[x]; if (run > 0) grid[y * w + x] = 1; }
+  if (foes.length) {
+    const span = new Int32Array(w + 1);
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      if (!heads[y]) {
+        if (y) grid.copyWithin(row, row - w, row);
+        continue;
+      }
+      for (let i = heads[y]; i; i = edges[i]) {
+        span[edges[i + 1]]++; span[edges[i + 2]]--;
+      }
+      for (let x = 0, run = 0; x < w; x++) {
+        run += span[x];
+        if (run > 0) grid[row + x] = 1;
+      }
+    }
   }
-  threat = { game, world: W, npcs, n: npcs.length, fight, grid, far };
-  return grid;
+  const result = { npcs, n: npcs.length, rev, fight, grid, far, foes };
+  threats.set(W, result);
+  return result;
 }
 /** Path-search settings for a trip that keeps out of danger: regions that aren't
  *  safe for you, and monsters' reach, are walls. In a monster's reach
@@ -259,12 +284,12 @@ function dangerGrid(game) {
  *  home than you stand, nor into the reach of another: a pass through every reach
  *  close by walked a woodcutter past a fruit bat's roost, and over a goblin's home. */
 export function safeRouteCfg(game, area = null) {
-  const W = game.world, ok = safeZones(game), danger = dangerGrid(game), w = W.width, p = game.playerTile();
+  const W = game.world, ok = safeZones(game), threat = dangerGrid(game), danger = threat.grid, w = W.width, p = game.playerTile();
   const S = 2 * LEAVE + 1;
   let pass = null;   // the tiles within LEAVE of you that you may cross (only asked of where there's danger)
   if (danger[p.y * w + p.x] === 1) {
     const fight = game.fightLevel?.() || 1, near = [], far = LEAVE + threat.far + 1;   // every reach that comes within LEAVE of you
-    for (const n of game.npcs || []) {
+    for (const n of threat.foes) {
       if (Math.abs(n.spawnX - p.x) > far || Math.abs(n.spawnY - p.y) > far) continue;   // (the world's thousands, cheaply)
       const r = reachOf(n, fight), x = Math.round(n.spawnX), y = Math.round(n.spawnY), d = Math.max(Math.abs(x - p.x), Math.abs(y - p.y));
       if (r && d <= LEAVE + r) near.push({ x, y, r, d });
@@ -281,75 +306,91 @@ export function safeRouteCfg(game, area = null) {
 }
 /** Whether a node stands somewhere safe for you to gather (above). */
 function safeNodes(game) {
-  const W = game.world, ok = safeZones(game), danger = dangerGrid(game), w = W.width;
+  const W = game.world, ok = safeZones(game), danger = dangerGrid(game).grid, w = W.width;
   return (o) => ok(W.zoneAt?.(o.x, o.y)) && danger[o.y * w + o.x] !== 1;
 }
 /** Walking distances from the player's tile for the nearby gathering loop. */
 function safeLand(cfg, from, bufs) {
   const { width: w, height: h } = cfg, size = w * h;
-  if (bufs?.steps.length !== size || !bufs.wall) bufs = { steps: new Int32Array(size), q: new Int32Array(4096), wall: new Uint8Array(size) };
-  const { steps, wall } = bufs, home = from.y * w + from.x;
-  steps.fill(-1);
-  // The walk asks each tile's wall test from up to eight neighbours (and twice
-  // more round every diagonal), and the safe route's test (regions, monsters'
-  // reach) is not cheap: each tile is asked once a walk. 0 = not yet, 1 = open,
-  // 2 = blocked. (This walk covers much of the island each time auto gather
-  // picks its next node from a new tile: 4-16ms on a desktop, far more on a phone.)
-  wall.fill(0);
+  // A positive cell is distance + 1. Zero is untouched, -1 a wall and -2
+  // open but not yet reached. Reset just the square the last walk touched.
+  if (bufs?.steps.length !== size || bufs.width !== w) {
+    bufs = { steps: new Int32Array(size), q: new Int32Array(4096), width: w };
+  } else {
+    const { x, y, radius, steps } = bufs;
+    const left = Math.max(0, x - radius), right = Math.min(w, x + radius + 1);
+    const top = Math.max(0, y - radius), bottom = Math.min(h, y + radius + 1);
+    if ((right - left) * (bottom - top) > size / 2) steps.fill(0);
+    else for (let j = top; j < bottom; j++) steps.fill(0, j * w + left, j * w + right);
+  }
+  bufs.x = from.x; bufs.y = from.y; bufs.radius = 0;
+  const { steps } = bufs, home = from.y * w + from.x;
   const isBlocked = (x, y) => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return cfg.isBlocked(x, y);
     const k = y * w + x;
-    let b = wall[k];
-    if (b === 0) wall[k] = b = cfg.isBlocked(x, y) ? 2 : 1;
-    return b === 2;
+    // You may start inside danger. It still counts as a wall when
+    // checking the sides of a diagonal later in the path.
+    if (k === home || x < 0 || y < 0 || x >= w || y >= h) return cfg.isBlocked(x, y);
+    if (!steps[k]) steps[k] = cfg.isBlocked(x, y) ? -1 : -2;
+    return steps[k] === -1;
   };
   const canStep = (i, x, y, dx, dy) =>
     !(dx && dy && (isBlocked(x + dx, y) || isBlocked(x, y + dy)))
     && (!cfg.edges || edgeOpen(cfg.edges, w, i, dx, dy));
-  // The queue only ever holds the edge of the walk so far (a few thousand
-  // tiles), not the whole map (2.8 MB): a ring that doubles when it fills.
-  let q = bufs.q, mask = q.length - 1, head = 0, count = 0;
-  // Start even in danger, so the player can walk out (as in findPath).
-  steps[home] = 0; q[0] = home; count = 1;
-  while (count) {
-    const i = q[head], x = i % w, y = (i - x) / w;
-    head = (head + 1) & mask; count--;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, ny = y + dy, j = ny * w + nx;
-      if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= w || ny >= h || steps[j] >= 0 || isBlocked(nx, ny)) continue;
-      if (!canStep(i, x, y, dx, dy)) continue;
-      steps[j] = steps[i] + 1;
-      if (count === q.length) {
-        const wider = new Int32Array(q.length * 2);
-        for (let k = 0; k < count; k++) wider[k] = q[(head + k) & mask];
-        q = bufs.q = wider; mask = q.length - 1; head = 0;
+  // Each completed layer contains ALL ties at that walking distance. A
+  // later, farther candidate continues from the same ring of open tiles.
+  let q = bufs.q, mask = q.length - 1, head = 0, count = 1;
+  steps[home] = 1; q[0] = home;
+  const expand = (limit) => {
+    while (count && bufs.radius < limit) {
+      bufs.radius++;
+      for (let left = count; left > 0; left--) {
+        const i = q[head], x = i % w, y = (i - x) / w;
+        head = (head + 1) & mask; count--;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy, j = ny * w + nx;
+          if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= w || ny >= h || steps[j] > 0 || isBlocked(nx, ny)) continue;
+          if (!canStep(i, x, y, dx, dy)) continue;
+          steps[j] = steps[i] + 1;
+          if (count === q.length) {
+            const wider = new Int32Array(q.length * 2);
+            for (let k = 0; k < count; k++) wider[k] = q[(head + k) & mask];
+            q = bufs.q = wider; mask = q.length - 1; head = 0;
+          }
+          q[(head + count) & mask] = j; count++;
+        }
       }
-      q[(head + count) & mask] = j; count++;
     }
-  }
+  };
   const homeDistance = (x, y) => (x - from.x) ** 2 + (y - from.y) ** 2;
   const beside = (node) => {
-    if (dist(from, node) <= 1) return home;
-    let best = -1, distance = Infinity;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const x = node.x + dx, y = node.y + dy, j = y * w + x;
-      if (x < 0 || y < 0 || x >= w || y >= h || steps[j] < 0) continue;
-      if (best < 0 || steps[j] < steps[best] || (steps[j] === steps[best] && homeDistance(x, y) < distance)) {
-        best = j;
-        distance = homeDistance(x, y);
+    const d = dist(from, node);
+    if (d <= 1) return home;
+    // Even a completely open path must walk at least this far. If blocked,
+    // allow detours all the way to the end of the connected safe area.
+    expand(d - 1);
+    for (;;) {
+      let best = -1, distance = Infinity;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = node.x + dx, y = node.y + dy, j = y * w + x;
+        if (x < 0 || y < 0 || x >= w || y >= h || !(steps[j] > 0)) continue;
+        if (best < 0 || steps[j] < steps[best] || (steps[j] === steps[best] && homeDistance(x, y) < distance)) {
+          best = j;
+          distance = homeDistance(x, y);
+        }
       }
+      if (best >= 0 || !count) return best;
+      expand(bufs.radius + 1);
     }
-    return best;
   };
   // Trace only the winning route. Each predecessor must be one step nearer
   // home and allow the forward move, including both sides of a diagonal.
   const walk = (node) => {
     let i = beside(node);
     if (i < 0) return null;
-    const path = new Array(steps[i]);
+    const path = new Array(steps[i] - 1);
     while (i !== home) {
       const x = i % w, y = (i - x) / w, prev = steps[i] - 1;
-      path[prev] = { x, y };
+      path[prev - 1] = { x, y };
       let parent = -1, distance = Infinity;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const px = x - dx, py = y - dy, j = py * w + px;
@@ -362,20 +403,24 @@ function safeLand(cfg, from, bufs) {
     }
     return path;
   };
-  return { bufs, steps: (node) => steps[beside(node)] ?? Infinity, walk };
+  return { bufs, steps: (node) => {
+    const i = beside(node);
+    return i < 0 ? Infinity : steps[i] - 1;
+  }, walk };
 }
 // The mode asks on every idle tick. Reuse the distances while the tile,
 // fighting level, objects and monsters are the same.
-let land = null;
+const walks = new WeakMap();
 function safeLandNow(game, area = null) {
-  const p = game.playerTile(), danger = dangerGrid(game), W = game.world;
+  const p = game.playerTile(), danger = dangerGrid(game).grid, W = game.world, land = walks.get(W);
   const bounds = area ? `${area.x},${area.y},${area.radius}` : '';
   const key = `${p.x},${p.y}:${game.fightLevel?.()}:${W._objRev}:${W.tidalRoute?.open}:${bounds}`;
   if (land?.game === game && land.world === W && land.danger === danger && land.key === key
       && land.blocked === W.isBlocked && land.cfg.edges === (W.cliffEdges || null)) return land;
   const cfg = safeRouteCfg(game, area);
-  land = { game, world: W, danger, key, cfg, blocked: W.isBlocked, ...safeLand(cfg, p, land?.game === game ? land.bufs : null) };
-  return land;
+  const route = { game, world: W, danger, key, cfg, blocked: W.isBlocked, ...safeLand(cfg, p, land?.game === game ? land.bufs : null) };
+  walks.set(W, route);
+  return route;
 }
 // World-event nodes (a meteorite, a rare shoal, an ancient tree) and any node
 // with a def of its own come and go: the mode never picks one (nor moves you off one).
@@ -385,14 +430,26 @@ export const specialNode = (o) => !!o.worldEvent || (o.def !== OBJECTS[o.objId] 
 // The world's nodes by kind, made again whenever an object comes or goes: a
 // source has a handful among the world's thousands of objects, and the grid's
 // four hints look through dozens of sources.
-let kinds = null;
-function nodesOf(W, objIds) {
+const sources = new WeakMap();
+export function releaseGatherBuffers(world) {
+  walks.delete(world);
+  threats.delete(world);
+  sources.delete(world);
+}
+// Borrow this list in placement order. Read depletion and other mutable
+// state from the object itself, and filter into a private list before sorting.
+export function objectsOfKind(W, id) {
+  let kinds = sources.get(W);
   if (kinds?.arr !== W.objects || kinds.n !== W.objects.length || kinds.rev !== W._objRev) {
     const map = new Map();
     for (const o of W.objects) { let a = map.get(o.objId); if (!a) map.set(o.objId, (a = [])); a.push(o); }
     kinds = { arr: W.objects, n: W.objects.length, rev: W._objRev, map };
+    sources.set(W, kinds);
   }
-  return objIds.length === 1 ? kinds.map.get(objIds[0]) || [] : objIds.flatMap((id) => kinds.map.get(id) || []);
+  return kinds.map.get(id) || [];
+}
+function nodesOf(W, objIds) {
+  return objIds.length === 1 ? objectsOfKind(W, objIds[0]) : objIds.flatMap(id => objectsOfKind(W, id));
 }
 /** The highest-level source of `skill` you can work (at level `lvl`) that has a
  *  node somewhere safe for you, ready or not: what the mode is after. */
@@ -485,8 +542,13 @@ export function safeGatherWalk(game, node, area = null) {
 export function safeGatherReach(game) {
   const safe = safeNodes(game);
   const p = game.playerTile();
-  let steps;
-  return (node) => safe(node) && (dist(p, node) <= 1 || (steps ||= safeLandNow(game).steps)(node) < Infinity);
+  let route;
+  return (node) => {
+    if (!safe(node)) return false;
+    if (dist(p, node) <= 1) return true;
+    if (!route || route !== walks.get(game.world)) route = safeLandNow(game);
+    return route.steps(node) < Infinity;
+  };
 }
 
 /** Start at the quickest safe pick, then give each selected kind a turn.
@@ -503,7 +565,7 @@ export function nextPickedGatherTrip(game, kinds, current, { exclude, onWait, di
     const id = kinds[(start + offset) % kinds.length];
     if (differentOnly && id === current) continue;
     const ready = start < 0 ? first : [], spent = [];
-    for (const node of nodesOf(game.world, [id])) {
+    for (const node of objectsOfKind(game.world, id)) {
       if (!inGatherArea(area, node.x, node.y) || specialNode(node) || !safe(node) || access(node, { ignoreDepleted: true })) continue;
       if (node.depleted) spent.push(node);
       else if (node !== exclude) ready.push(node);
@@ -657,7 +719,7 @@ export function runGoal(game, goal) {
       if (j.route === 'gather') return game.goToNearest(['tree']);
       const p = game.playerTile();
       let nearest = null;
-      for (const n of game.npcs) {
+      for (const n of game.npcsOfKind?.('rat') ?? game.npcs) {
         if (n.npcId !== 'rat' || !n.alive || n.temporary || game.world.zoneAt(n.x, n.y)?.wilderness) continue;
         if (!nearest || dist(n, p) < dist(nearest, p)) nearest = n;
       }

@@ -10,14 +10,54 @@ import * as Culling from './culling.js';
 let healingIds;
 const canHeal = id => POTIONS[id] ? POTIONS[id].fx.heal : ITEMS[id]?.heal;
 
+// Food, auto battle and the quick slot all read the same live stacks. A
+// late-game bag can contain thousands of unrelated equipment slots.
+function visitHealing(bag, visit) {
+  if (bag.indicesFor && bag.size > 64) healingIds ||= Object.keys(ITEMS).filter(canHeal);
+  if (bag.indicesFor && healingIds && bag.size > healingIds.length) {
+    for (const i of bag.indicesFor(healingIds)) visit(bag.slotAt(i), i);
+  } else {
+    let i = 0;
+    for (const s of bag.slots) {
+      if (s && canHeal(s.id)) visit(s, i);
+      i++;
+    }
+  }
+}
+
+function dishHeal(item, max, multiplier) {
+  return Math.round((item.healPct ? Math.max(item.heal, Math.round(max * item.healPct)) : item.heal) * multiplier);
+}
+
 /** How much one of `id` would heal you now (0 when it doesn't heal). `max`:
  *  your max life, when the caller already has it (maxHp sums all your gear). */
-export function healOf(game, id, max = game.maxHp()) {
+export function healOf(game, id, max = game.maxHp(), multiplier) {
   const item = getItem(id);
   const pot = POTIONS[id];
   if (pot) return pot.fx.heal ? Math.round(max * pot.fx.heal) : 0;
   if (!item?.heal) return 0;
-  return Math.round((item.healPct ? Math.max(item.heal, Math.round(max * item.healPct)) : item.heal) * Culling.foodMult(game));
+  return dishHeal(item, max, multiplier ?? Culling.foodMult(game));
+}
+
+// In danger take the largest meal that fits, otherwise the smallest excess.
+// Between fights keep the first meal that won't waste healing. Automatic
+// eating never spends potions or counts a future regeneration tick as HP.
+export function battleFood(game, max = game.maxHp()) {
+  const result = { combat: -1, rest: -1, reserve: 0 };
+  if (game.waves?.blocksFood?.()) return result;
+  const missing = max - game.player.hp, multiplier = Culling.foodMult(game);
+  let best = -Infinity;
+  visitHealing(game.inventory, (s, i) => {
+    const item = ITEMS[s.id];
+    if (!item.heal || POTIONS[s.id]) return;
+    const heal = dishHeal(item, max, multiplier);
+    if (heal <= 0) return;
+    result.reserve += Math.min(max, heal) * (s.qty || 1);
+    if (heal <= missing && result.rest < 0) result.rest = i;
+    const score = heal <= missing ? heal : -heal;
+    if (score > best) { best = score; result.combat = i; }
+  });
+  return result;
 }
 
 /** What a tap would use: { index, id, count, heal, drink } or null when you
@@ -27,25 +67,15 @@ export function quickUseChoice(game, max = game.maxHp()) {
   // On long saves, look up just the food and healing potions. Slot order
   // still resolves equal heals and includes split stacks of the same item.
   const seen = new Map();   // id -> { index of its first slot, count }
-  const bag = game.inventory;
-  const tally = (s, i) => {
+  visitHealing(game.inventory, (s, i) => {
     const e = seen.get(s.id);
     if (e) e.count += s.qty || 1;
     else seen.set(s.id, { index: i, count: s.qty || 1 });
-  };
-  if (bag.indicesFor && bag.size > 64) healingIds ||= Object.keys(ITEMS).filter(canHeal);
-  if (bag.indicesFor && healingIds && bag.size > healingIds.length) {
-    for (const i of bag.indicesFor(healingIds)) tally(bag.slotAt(i), i);
-  } else {
-    let i = 0;
-    for (const s of bag.slots) {
-      if (s && canHeal(s.id)) tally(s, i);
-      i++;
-    }
-  }
+  });
   let best = null;
+  const multiplier = seen.size && Culling.foodMult(game);
   for (const [id, e] of seen) {
-    const heal = healOf(game, id, max);
+    const heal = healOf(game, id, max, multiplier);
     if (heal <= 0) continue;
     const c = { index: e.index, id, count: e.count, heal, drink: !!POTIONS[id] };
     if (!best) { best = c; continue; }

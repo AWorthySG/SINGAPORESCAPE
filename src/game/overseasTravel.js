@@ -12,12 +12,14 @@ import { Cinematics } from './cinematics.js';
 import { CombatFx } from '../render/combatfx.js';
 import { readGrave } from './playbalance.js';
 import { pauseTraining } from './training.js';
+import { releaseGatherBuffers } from './whatnext.js';
 
 const COUNTRIES = ['Malaysia', 'Indonesia'];
 const fields = [
   'world', '_npcIndex', '_farms', 'townMonuments', 'foodCounters', 'reclaimSites',
   'hazards', 'hasTemps', '_worldBoss', 'bossTrack', 'tripStops', 'personalLandmarks',
   'destinations', 'weatherMarks', 'weatherFront', '_respawnAt',
+  '_agilityLap', '_fieldLap',
 ];
 
 function park(g) {
@@ -70,7 +72,7 @@ export function prepareCountry(g, data) {
       return actor;
     })),
     townMonuments: world.objects.filter(o => o.objId === 'shrine'),
-    foodCounters: [], reclaimSites: [], hazards: [], hasTemps: false,
+    foodCounters: [], reclaimSites: [], hazards: [], hasTemps: false, _agilityLap: new Set(),
     tripStops: [], personalLandmarks: [], destinations: { recents: [], favourites: [] },
   };
 }
@@ -99,8 +101,17 @@ function stopTravel(g) {
   g.classField = g._classStrike = g._classStepPath = null;
   g.hover = g.worldSelection = g.actionPulse = null;
   g._pathCfg = g._near = g._around = null;
+  // Park the map and its persistent actors, not full-world walks or
+  // proximity results. Object ids and monster bands are local to a map.
+  releaseGatherBuffers(g.world);
+  g._npcIndex.discardQueries();
+  g._autoRoutes = g._interactBox = g._prompt = null;
+  g._courses = g._wbTowns = g._bankSpots = undefined;
+  g._autoTop = g._autoTopFor = undefined;
   g._autoSkip.clear();
   g._autoFled.clear();
+  for (const e of g.effects) g._impacts.release(e);
+  for (const p of g.particles) g._impacts.release(p);
   g.effects.length = g.particles.length = 0;
   const seen = g.cine.seenRegions;
   g.cine = new Cinematics();

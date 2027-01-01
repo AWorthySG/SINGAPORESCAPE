@@ -20,6 +20,7 @@
 // gather resources and finish a world event. All three open a reward crate.
 import { NPC, normalMonsterDef } from './npc.js';
 import { ALL_MONSTER_IDS, getNpc } from '../data/npcs.js';
+import { removeNpcs } from './removeNpcs.js';
 import { canInhabit, waterRange } from './habitats.js';
 import { OBJECTS } from '../data/objects.js';
 import { fishingWaterAt } from '../data/fishspots.js';
@@ -149,13 +150,13 @@ export class WorldEvents {
 
   /** A crater needs open ground with dry standing room and a route onto its island. */
   _meteorSpot(z) {
-    const { world: w, npcs } = this.game;
-    const occupied = new Set(npcs.filter((npc) => npc.alive).map(({ x, y }) => w.idx(x, y)));
+    const { world: w } = this.game;
     const landings = w.ferryLinks.flatMap(({ from, to }) => [from, to]);
     const reachable = new Set([w.spawnPoint, ...w.stations, ...landings].map((tile) => w._walkComponent(tile)));
     reachable.delete(0);
     return this._landSpot(z, null, 200, (x, y) => {
-      if (!OPEN_GROUND.has(w.terrainAt(x, y)) || occupied.has(w.idx(x, y))) return false;
+      if (!OPEN_GROUND.has(w.terrainAt(x, y))) return false;
+      if (this.game.hasLivingNpcAt?.(x, y) ?? this.game.npcs.some(n => n.alive && n.x === x && n.y === y)) return false;
       const open = CARDINAL.filter(([dx, dy]) => !w.isBlocked(x + dx, y + dy) && OPEN_GROUND.has(w.terrainAt(x + dx, y + dy)));
       return open.length >= 3 && reachable.has(w._walkComponent({ x, y }));
     });
@@ -602,7 +603,7 @@ export class WorldEvents {
     const gone = new Set(ev.mobs);
     if (ev.npc) gone.add(ev.npc);
     if (gone.size) {
-      g.npcs = g.npcs.filter((n) => !gone.has(n));
+      removeNpcs(g, gone);
       if (gone.has(p.target)) p.target = null;
       if (p.action?.npc && gone.has(p.action.npc)) p.clearAction();
     }

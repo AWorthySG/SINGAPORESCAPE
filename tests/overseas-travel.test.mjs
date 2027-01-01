@@ -23,11 +23,22 @@ test('changing country swaps the active roster, grid, town raids and local coold
   const singapore = g.world, npcs = g.npcs, player = g.player;
   const from = { x: player.x, y: player.y };
   const width = g.pathCfg().width;
+  const lap = g._agilityLap;
+  lap.add('home');
   for (const [country, chart] of Object.entries({ Malaysia, Indonesia })) {
     const scene = prepareCountry(g, buildOverseasWorld(country, chart));
     const raids = TOWN_RAIDS.filter(r => r.country === country);
     assert.ok(entryIssue(g, raids[0], 0));
+    const homeTowns = g._worldBossTowns();
+    g._autoTop = -1;
+    g._autoTopFor = false;
+    g.npcsOfKind('rat');
     assert.equal(changeCountry(g, scene), true);
+    assert.ok(g._autoBandLo(false) >= 0);
+    assert.notEqual(g._worldBossTowns(), homeTowns);
+    assert.equal(g._singapore._npcIndex.byId, null);
+    assert.ok(!g._agilityLap.has('home'));
+    g._agilityLap.add(country);
     assert.equal(g.player, player);
     assert.equal(g.world.country, country);
     assert.equal(g.pathCfg().width, scene.world.width);
@@ -45,10 +56,13 @@ test('changing country swaps the active roster, grid, town raids and local coold
     assert.equal(g.world, singapore);
     assert.equal(g.pathCfg().width, width);
     assert.equal(g.npcs, npcs);
+    assert.equal(g._agilityLap, lap);
+    assert.ok(!lap.has(country));
     assert.deepEqual({ x: player.x, y: player.y }, from);
     g.doTick();
     assert.equal(tree.depleted, 4);
     assert.ok(changeCountry(g, g._overseasScenes[country]));
+    assert.ok(g._agilityLap.has(country));
     assert.ok(g.world.objects.includes(tree));
     assert.equal(tree.depleted, 4);
     assert.ok(changeCountry(g));

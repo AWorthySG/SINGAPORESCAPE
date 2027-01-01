@@ -26,6 +26,7 @@ import { equippedWeaponAppearance } from './appearance.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { TICK_MS } from '../config.js';
+import { removeNpcs } from './removeNpcs.js';
 
 export const DUEL_TICKS = 250;        // 2.5 minutes to win
 export const DUEL_LEASH = 16;         // run this far from the duel and you forfeit
@@ -202,7 +203,7 @@ export async function finishDuel(game, won, why) {
   const g = d.ghost, who = d.card.user;
   if (g.alive) game.spawnSparkle(g, '#b28cff', 12);
   g.alive = false; g.target = null; g.arenaGhost = null;
-  game.npcs = game.npcs.filter((n) => n !== g);
+  removeNpcs(game, new Set([g]));
   if (game.player.target === g) game.player.target = null;
   game.player.clearAction?.();
   game.msg(ENDINGS[why]?.(who) || ENDINGS.error(who), won ? 'level' : 'system');

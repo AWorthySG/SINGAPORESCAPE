@@ -41,6 +41,11 @@ export function crowdBudget(scene, visible, threats) {
   // it back into scene.crowd would keep an empty street in battle mode.
   const phone = full ? 0 : scene.renderer?.mobileLevel || 0;
   scene.actorBudget = Math.min(normal, slots, phone > 1 ? 2 : phone ? 4 : Infinity);
+  // Nearby bystanders can use cached walking poses. Reserve the per-frame
+  // rig work for visible strikes when a busy scene starts missing frames.
+  scene.prioritizeAttacks = !!(phone || level);
+  scene.idleBudget = phone > 1 || level > 1 ? 1 :
+    scene.prioritizeAttacks ? Math.ceil(scene.actorBudget / 2) : scene.actorBudget;
   scene.vertexBudget = Math.min(game.lowFx ? 34000 : trimmed ? 64000 : 152000,
     level === 2 ? 55000 : level ? 94000 : Infinity,
     phone > 1 ? 32000 : phone ? 48000 : Infinity);

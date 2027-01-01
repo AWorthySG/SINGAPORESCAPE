@@ -18,6 +18,28 @@ import { motionReduced } from './uifx.js';
 
 const moves = ['attack', 'skill', 'guard', 'aid'];
 const keys = 'QWER';
+const INPUT_MS = 150;
+
+// A short grace window for a single deliberate press. The server still
+// owns every cooldown, including the shared Attack/Skill recovery.
+export function raidInputState(raid, me, id, now, stale = false) {
+  if (stale || !me?.hp || raid.status !== 'active' || now < raid.startsAt || now >= raid.endsAt ||
+      !moves.includes(id) || (id === 'aid' && !raid.players.some(p => p.hp < p.maxHp))) return 'locked';
+  const wait = me.cd[id] - now;
+  return wait <= 0 ? 'ready' : wait <= INPUT_MS ? 'queue' : 'locked';
+}
+
+// Expiry uses the local clock, the cooldown uses the party clock. A
+// teammate's combo can shorten recovery. A later cooldown is a new turn.
+export function raidQueuedState(raid, me, pending, now, time, interrupted = false) {
+  if (interrupted || !me || time > pending.expires || me.cd[pending.id] > pending.ready) return 'locked';
+  return raidInputState(raid, me, pending.id, now);
+}
+
+function meter(el, axis, progress) {
+  const value = 'scale' + axis + '(' + progress + ')';
+  if (el.style.transform !== value) el.style.transform = value;
+}
 const ink = '#152535', mint = '#72f2b4', danger = '#ff7669', gold = '#ffdb72';
 const scene = {
   merlion: ['sentosa-beach', 'sand'],
@@ -428,18 +450,43 @@ export function createRaidView(parent, send, game = null) {
   const tell = find('.ir-tell'), alert = tell.querySelector('strong'), detail = tell.querySelector('span');
   const bar = tell.querySelector('i'), notice = find('.ir-announce');
   const pairing = find('.ir-pair');
+  const phase = find('.ir-health span'), hpBar = find('.ir-track i'), hpText = find('.ir-track strong');
   const slots = new Map(), controls = new Map();
   let raid, mine, me, boss, layout, received, stamp, ticker, dead = false;
   const budget = game?.deviceProfile?.detected === 'phone' ? new MobileBattleBudget() : null;
   let previous = -Infinity, uiAt = -Infinity, calm = motionReduced(), nextPaint = 0, level = 0;
-  const serverTime = () => stamp + performance.now() - received;
+  let pending = null, nextChange = Infinity;
+  const staleAt = time => time - received > 4500 || !!game?.sharedIsland && game.sharedIsland.state !== 'online';
   const partyLoad = () => raid.players.length >= 3 || game.autoRenderStep >= 1 ? 1 : 0;
 
   function perform(id) {
-    const c = controls.get(id);
-    if (dead || !me || c.button.disabled || performance.now() - c.sentAt < 180) return;
-    c.sentAt = performance.now();
-    send(id);
+    const c = controls.get(id), time = performance.now();
+    if (dead || document.hidden || !me || !c || time - c.sentAt < 180) return;
+    const now = stamp + time - received;
+    const state = raidInputState(raid, me, id, now, staleAt(time));
+    if (state === 'locked') return;
+    const queued = !!pending;
+    pending = null;
+    if (state === 'queue') {
+      pending = { id, ready: me.cd[id], expires: time + INPUT_MS + 100 };
+      set(notice, c.button.querySelector('b').textContent + ' queued');
+    } else {
+      c.sentAt = time;
+      send(id);
+    }
+    if (queued || pending) refresh(now, false);
+  }
+  function processInput(time, now, stale) {
+    if (!pending) return;
+    const state = raidQueuedState(raid, me, pending, now, time, stale || document.hidden);
+    if (state === 'queue') return;
+    const { id } = pending;
+    pending = null;
+    uiAt = -Infinity;
+    if (state === 'ready') {
+      controls.get(id).sentAt = time;
+      send(id);
+    }
   }
   function hotkey(e) {
     if (!me || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !root.getClientRects().length ||
@@ -454,6 +501,7 @@ export function createRaidView(parent, send, game = null) {
   document.addEventListener('keydown', hotkey, true);
 
   function init() {
+    pending = null;
     const def = RAID_BOSSES[raid.bossId];
     const [place, ground] = scene[raid.bossId];
     root.dataset.enemy = def.id;
@@ -481,49 +529,68 @@ export function createRaidView(parent, send, game = null) {
     if (tell.dataset.tone !== (tone || '')) tell.dataset.tone = tone || '';
     const w = raid.warning;
     const progress = w ? ratio(w.hitsAt - now, w.hitsAt - w.startedAt) : 0;
-    bar.style.transform = 'scaleX(' + progress + ')';
+    meter(bar, 'X', progress);
     const remain = raid.endsAt - Math.max(raid.startsAt, now);
     set(count, clock(remain));
     count.classList.toggle('ir-urgent', remain <= 15000);
     const down = raid.players.some(p => p.hp <= 0);
-    const full = raid.players.every(p => p.hp === p.maxHp);
-    const locked = !me.hp || now < raid.startsAt || remain <= 0 || raid.status !== 'active' || stale;
+    nextChange = now < raid.startsAt ? raid.startsAt : Infinity;
     const combo = teamPrompt(raid, me, now);
     set(pairing.children[0], combo.heading);
     set(pairing.children[1], combo.text);
-    pairing.style.setProperty('--pair', combo.colour || '#fce9b2');
-    pairing.children[2].style.transform = 'scaleX(' + (combo.progress || 0) + ')';
+    const colour = combo.colour || '#fce9b2';
+    if (pairing.style.getPropertyValue('--pair') !== colour) pairing.style.setProperty('--pair', colour);
+    meter(pairing.children[2], 'X', combo.progress || 0);
     for (const [id, c] of controls) {
       const cd = Math.max(0, me.cd[id] - now);
-      const disabled = locked || cd > 0 || (id === 'aid' && full);
+      const state = raidInputState(raid, me, id, now, stale);
+      const disabled = state === 'locked', queued = pending?.id === id;
+      if (cd > 0) nextChange = Math.min(nextChange, me.cd[id] - (cd > INPUT_MS ? INPUT_MS : 0));
       if (disabled !== c.button.disabled) c.button.disabled = disabled;
-      set(c.timer, cd > 0 ? seconds(cd) : '');
-      if (cd || c.hadCd) c.fill.style.transform = 'scaleY(' + ratio(cd, RAID_COOLDOWNS[id]) + ')';
+      set(c.timer, queued ? 'Queued' : cd > 0 ? seconds(cd) : '');
+      if (cd || c.hadCd) meter(c.fill, 'Y', ratio(cd, RAID_COOLDOWNS[id]));
       c.hadCd = cd > 0;
-      c.button.classList.toggle('ir-prompt', !disabled && ((id === 'aid' && down) ||
+      c.button.classList.toggle('ir-queued', queued);
+      c.button.classList.toggle('ir-prompt', state === 'ready' && ((id === 'aid' && down) ||
         (id === 'guard' && w && w.targets.includes(mine) && me.guardUntil < w.hitsAt && w.hitsAt - now <= 1600) ||
         (id === 'skill' && (tone === 'break' || combo.ready))));
     }
   }
 
+  function requestPaint() {
+    if (!dead && raid && me && layout && !document.hidden && ticker == null) ticker = requestAnimationFrame(tick);
+  }
+  function visibility() {
+    pending = null;
+    if (ticker != null) cancelAnimationFrame(ticker);
+    ticker = null;
+    budget?.interrupt();
+    uiAt = previous = -Infinity;
+    nextPaint = 0;
+    requestPaint();
+  }
   function tick(frameTime) {
-    if (dead) return;
-    ticker = requestAnimationFrame(tick);
-    if (!raid || !me) return;
+    ticker = null;
+    if (dead || document.hidden || !raid || !me || !layout) return;
     // Schedule on display timestamps. A variable JS start time must not
     // turn a slightly late 30 Hz draw into an extra skipped refresh.
     const time = performance.now();
-    if (budget && !calm) {
-      const period = 1000 / 30;
+    const now = stamp + time - received;
+    const stale = staleAt(time) && raid.status === 'active';
+    const live = !stale && raid.status === 'active' && now < raid.endsAt;
+    processInput(time, now, stale);
+    if (time - uiAt > 80 || now >= nextChange || !live) {
+      uiAt = time;
+      refresh(now, stale);
+    }
+    if (live) {
+      requestPaint();
+      const period = calm ? 100 : 1000 / 30;
       if (frameTime + .75 < nextPaint) return;
       nextPaint = (nextPaint && frameTime < nextPaint + period ? nextPaint : frameTime) + period;
-    } else if (time - previous < (calm ? 90 : 28)) return;
-    const now = serverTime(), elapsed = time - previous;
-    previous = time;
-    if (time - uiAt > 80) {
-      uiAt = time;
-      refresh(now, time - received > 4500 && raid.status === 'active');
     }
+    const elapsed = time - previous;
+    previous = time;
     if (!layout || !ctx) return;
     const mobile = budget && mobileBattleEnabled(game);
     const current = mobile ? budget.level : 0;
@@ -533,7 +600,7 @@ export function createRaidView(parent, send, game = null) {
     const subject = view?.portrait ? { type:'squad', width:layout.width, height:layout.height,
       raidLayer:true, mobileLevel:level, calm, team:[], numbers:[] } : null;
     const drew3D = paint(ctx, { raid, time, now, mine, layout, calm, subject, view }, slots, boss);
-    if ((mobile || view?.raidFrame) && !calm && raid.status === 'active') {
+    if ((mobile || view?.raidFrame) && !calm && live) {
       // Let the stage recover from overworld load on its own clock.
       const work = performance.now() - time;
       if (mobile) budget.sample(elapsed, work, 30, partyLoad());
@@ -553,7 +620,7 @@ export function createRaidView(parent, send, game = null) {
   function size() {
     if (!raid) return;
     const w = stage.clientWidth, h = stage.clientHeight;
-    if (!w || !h) { layout = null; return; }
+    if (!w || !h) { layout = pending = null; return; }
     if (!layout || layout.width !== w || layout.height !== h) {
       layout = formation(w, h, raid.players.length);
       budget?.interrupt();
@@ -562,11 +629,12 @@ export function createRaidView(parent, send, game = null) {
     }
     pixels(mobileBattleEnabled(game) && budget ? budget.level : 0);
     calm = motionReduced();
+    requestPaint();
   }
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(size) : null;
   observer?.observe(stage);
   if (!observer) window.addEventListener('resize', size);
-  ticker = requestAnimationFrame(tick);
+  document.addEventListener('visibilitychange', visibility);
   return {
     update(next, id, serverNow) {
       if (dead || !next || !next.players.some(p => p.id === id)) return;
@@ -586,12 +654,12 @@ export function createRaidView(parent, send, game = null) {
         init();
         size();
       }
-      set(find('.ir-health span'), 'Phase ' + raid.phase);
-      find('.ir-track i').style.transform = 'scaleX(' + ratio(raid.hp, raid.maxHp) + ')';
-      set(find('.ir-track strong'), raid.hp + ' / ' + raid.maxHp);
+      set(phase, 'Phase ' + raid.phase);
+      meter(hpBar, 'X', ratio(raid.hp, raid.maxHp));
+      set(hpText, raid.hp + ' / ' + raid.maxHp);
       for (const p of raid.players) {
         const slot = slots.get(p.id);
-        slot.fill.style.transform = 'scaleX(' + ratio(p.hp, p.maxHp) + ')';
+        meter(slot.fill, 'X', ratio(p.hp, p.maxHp));
         set(slot.hp, p.hp + ' / ' + p.maxHp);
       }
       if (changed) set(notice, raid.warning ? raid.warning.name + '. ' + raid.warning.hint : raid.event.text);
@@ -599,11 +667,17 @@ export function createRaidView(parent, send, game = null) {
         const combo = teamPrompt(raid, me, serverNow);
         set(notice, combo.heading + ' · ' + combo.text);
       }
-      refresh(stamp, false);
+      const stale = staleAt(received) && raid.status === 'active';
+      processInput(received, stamp, stale);
+      uiAt = received;
+      refresh(stamp, stale);
+      requestPaint();
     },
     destroy() {
       dead = true;
+      pending = null;
       cancelAnimationFrame(ticker);
+      document.removeEventListener('visibilitychange', visibility);
       observer?.disconnect();
       if (!observer) window.removeEventListener('resize', size);
       document.removeEventListener('keydown', hotkey, true);

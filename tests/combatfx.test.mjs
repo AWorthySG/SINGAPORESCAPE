@@ -294,3 +294,43 @@ test('game.reduceMotion turns off shake, hit-stop and the screen-edge pulse', ()
   assert.equal(g.cfx.pulseT, 0, 'no edge pulse');
   // (The setting itself, and saving it, belong to Settings > Accessibility: see the UI polish work.)
 });
+
+test('full effects pools recycle the earliest expiry in draw order, including partial runs and delayed impacts', () => {
+  for (const capacity of [1, 16, 33, 90, 240]) {
+    const fx = new CombatFx(capacity);
+    for (let i = 0; i < 650; i++) {
+      if (i && i % 51 === 0) fx.update(29);
+      if (i % 13 === 0) fx._begin();
+      let best = fx.live;
+      if (best === fx.cap) {
+        let soonest = Infinity;
+        for (let j = 0; j < fx.live; j++) {
+          const t = fx.slots[j].life + fx.slots[j].delay;
+          if (t < soonest) { soonest = t; best = j; }
+        }
+      }
+      const expected = fx.slots[best];
+      const slot = fx.ring(i, 2, 5, 10, 7 + (i * 11 % 27) * 13, '#fff');
+      assert.equal(slot, expected);
+      if (i % 3 === 0) slot.delay = 62;
+      if (i % 13 === 12) fx._end(17);
+    }
+    fx.clear();
+    assert.equal(fx.live, 0);
+  }
+});
+
+test('a recycled volley gets one delay and a partial first frame of damping', () => {
+  const fx = new CombatFx(1);
+  fx._begin();
+  fx.ring(0, 0, 1, 4, 25, '#fff');
+  const final = fx.ring(1, 1, 1, 9, 120, '#fff');
+  final.drag = .81;
+  final.vx = 1;
+  fx._end(16);
+  assert.equal(final.delay, 16);
+  fx.update(24);
+  assert.equal(final.life, 112);
+  assert.ok(Math.abs(final.vx - .9) < 1e-9);
+  assert.equal(fx._sp.length, 0);
+});

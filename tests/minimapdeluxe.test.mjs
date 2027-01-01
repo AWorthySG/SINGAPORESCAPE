@@ -11,7 +11,7 @@ import { TERRAIN as T } from '../src/data/world.js';
 import {
   ART_RGB, ART_INK, paintMinimapArt, minimapObjectBadge, minimapNpcBadge, BADGE, BADGE_ESSENTIAL,
   rimPoint, MinimapChunks, MM_CHUNK_CAP, MM_BAKES_PER_DRAW, bakeMinimapPatch, badgeSprite, minimapRing,
-  MINIMAP_ZOOMS, minimapZoomAt, minimapFoeClusters,
+  MINIMAP_ZOOMS, minimapZoomAt, minimapFoeClusters, drawMinimapDots,
   startMapBake, MAP_BAND_ROWS,
 } from '../src/render/minimapart.js';
 
@@ -257,4 +257,30 @@ test('the world map baked a band of rows at a time is the same picture as baked 
     assert.deepEqual(joined, whole, `bands of ${band} rows`);
   }
   assert.equal(startMapBake(world, W, H, R), null, 'headless: nothing to bake into');
+});
+
+test('crowded minimap dots keep one path per colour, separate circles and the selected foe on top', () => {
+  const groups = {}, foes = Array.from({length:120}, (_,i) => ({x:i%12, y:Math.floor(i/12)}));
+  const packs = minimapFoeClusters(foes, 1, groups), first = packs[0];
+  assert.equal(packs.length,30);
+  const draws = [];
+  let points, x0, y0;
+  const ctx = {
+    beginPath() { points = []; },
+    moveTo(x,y) { x0=x; y0=y; },
+    arc(x,y,r) {
+      assert.equal(x0,x+r); assert.equal(y0,y);
+      points.push([x,y,r]);
+      x0 = y0 = null;
+    },
+    fill() { draws.push([this.fillStyle, this.globalAlpha, points]); },
+  };
+  drawMinimapDots(ctx, packs, [11,12,1, 20,30,0], 5, 3, 2, true);
+  assert.equal(draws.length,6);
+  assert.equal(draws[0][2].length,30);
+  assert.equal(draws[1][1],.8);
+  assert.deepEqual(draws.at(-1),['#D6336C',1,[[11,12,1.6]]]);
+  const next = minimapFoeClusters([{x:27,y:19}],1,groups);
+  assert.equal(next[0],first);
+  assert.deepEqual(next,[{x:27,y:19,count:1}]);
 });

@@ -229,6 +229,8 @@
 }
 .ir-view .ir-actions button:disabled { cursor: default; filter: saturate(.5); opacity: .8; }
 .ir-view .ir-actions button.ir-prompt { outline: 3px solid #ffda77; outline-offset: 0; }
+.ir-view .ir-actions button.ir-queued { outline: 3px solid #72f2b4; outline-offset: 0; }
+.ir-view .ir-actions .ir-queued strong:not(:empty) { color: #baffdf; font-size: 14px; padding: 3px 5px; }
 .ir-view .ir-actions button:enabled:hover { filter: brightness(1.09); }
 .ir-view .ir-actions button:enabled:active { translate: 0 2px; }
 .ir-view .ir-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

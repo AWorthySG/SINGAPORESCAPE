@@ -16,6 +16,43 @@ export function overlaps(r,x,y,w,h){
   return r&&r.left<x+w+2&&r.right+2>x&&r.y<y+h+2&&r.end+2>y;
 }
 
+// Index rectangles only as the screen fills up. Store insertion indices so
+// that a sign spanning several bands still avoids the *first* obstacle, and
+// no reference to an old actor or widget survives in the index.
+const band=y=>Math.max(0,Math.min(63,Math.floor(y/48)));
+export class LabelBands {
+  constructor(){ this.lines=[]; this.count=0; }
+  clear(){
+    for(const line of this.lines)if(line)line.length=0;
+    this.count=0;
+  }
+  first(taken,x,y,w,h,hudOnly) {
+    const lines=this.lines;
+    for(;this.count<taken.length;this.count++){
+      const r=taken[this.count],end=band(r.end);
+      for(let j=band(r.y);j<=end;j++)(lines[j]??=[]).push(this.count);
+    }
+    let best=taken.length;
+    for(let j=band(y-2),last=band(y+h+2);j<=last;j++){
+      const line=lines[j];
+      if(!line)continue;
+      for(let k=0;k<line.length&&line[k]<best;k++){
+        const r=taken[line[k]];
+        if((!hudOnly||r.hud)&&overlaps(r,x,y,w,h)){best=line[k];break;}
+      }
+    }
+    return taken[best];
+  }
+}
+
+function blocked({taken,bands},x,y,w,h,hudOnly=false){
+  if(taken.length>=14&&bands)return bands.first(taken,x,y,w,h,hudOnly);
+  for(let i=0;i<taken.length;i++){
+    const r=taken[i];
+    if((!hudOnly||r.hud)&&overlaps(r,x,y,w,h))return r;
+  }
+}
+
 // Keep labels close to their home. Prefer lifting a stack by one line.
 // A control can also slide sideways around the character with a short
 // leader back to its object. Use the final box for touch and mouse hit tests.
@@ -30,7 +67,7 @@ export function fit(overlay,row,w,h) {
     const left=x-w/2;
     if(left<2||left+w>view.width-2)return;
     for(let step=0;step<5&&y>1&&Y-y<=maxRise;step++){
-      const block=(!self&&overlaps(safe,left,y,w,h))?safe:taken.find(r=>overlaps(r,left,y,w,h));
+      const block=(!self&&overlaps(safe,left,y,w,h))?safe:blocked(overlay,left,y,w,h);
       if(!block)return {left,right:left+w,x,y,end:y+h};
       if(priority<5&&!important)return;
       y=block.y-h-4;
@@ -49,12 +86,12 @@ export function fit(overlay,row,w,h) {
     // Near the top edge a second row below the anchor may be the only
     // legible place to put a warning or a destination.
     const y=Y+h+5;
-    if(!taken.some(r=>overlaps(r,X-w/2,y,w,h))&&!overlaps(safe,X-w/2,y,w,h))
+    if(!blocked(overlay,X-w/2,y,w,h)&&!overlaps(safe,X-w/2,y,w,h))
       pos={left:X-w/2,right:X+w/2,x:X,y,end:y+h};
   }
   if(!pos&&priority>=11){
     const y=!self&&overlaps(safe,X-w/2,Y,w,h)?Math.max(2,safe.y-h-5):Y;
-    if(!taken.some(r=>r.hud&&overlaps(r,X-w/2,y,w,h)))
+    if(!blocked(overlay,X-w/2,y,w,h,true))
       pos={left:X-w/2,right:X+w/2,x:X,y,end:y+h};
   }
   if(!pos)return;
@@ -96,19 +133,29 @@ export function numberAt(overlay,at,w,h,dx,dy,below){
   const left=4+w*.5,right=view.width-left;
   let x=clamp(at.x+dx,left,right);
   const y=clamp(at.y+dy,4+h*.5,view.height-h*.5-4);
-  const clear=(a,b,r)=>!overlaps(r,a-w*.5,b-h*.5,w,h);
-  if(!clear(x,y,safe)){
+  if(overlaps(safe,x-w*.5,y-h*.5,w,h)){
     const side=(dx>0||!dx&&at.x>=view.width/2)?1:-1;
     x=clamp((side>0?safe.right:safe.left)+side*(w*.5+4),left,right);
   }
-  let b=y;
-  for(let i=0;i<4;i++){
-    const block=clear(x,b,safe)?taken.find(r=>!clear(x,b,r)):safe;
-    if(!block)break;
-    const t=below?block.end+h*.5+4:block.y-h*.5-4;
-    if(t<h*.5+3||t>view.height-h*.5-3||Math.abs(t-y)>98)break;
-    b=t;
+  // Near a phone edge try the other direction before allowing two hits to
+  // overlap. Prefer the original impact over a distant, ambiguous label.
+  const l=x-w*.5;
+  let fallback;
+  for(let pass=0;pass<2;pass++){
+    const down=pass?!below:below;
+    let t=y;
+    for(let i=0;i<5;i++){
+      const block=overlaps(safe,l,t-h*.5,w,h)?safe:blocked(overlay,l,t-h*.5,w,h);
+      if(!block){
+        if(overlay.scene.crowd)taken.push({left:l,right:l+w,y:t-h*.5,end:t+h*.5});
+        return {x,y:t};
+      }
+      if(!block.hud&&block!==safe)fallback??=t;
+      t=down?block.end+h*.5+4:block.y-h*.5-4;
+      if(t<h*.5+3||t>view.height-h*.5-3||Math.abs(t-y)>98)break;
+    }
   }
-  if(!clear(x,b,safe))b=clamp(safe.y-h*.5-5,h*.5+4,view.height-h*.5-4);
+  let b=fallback??y;
+  if(overlaps(safe,l,b-h*.5,w,h))b=clamp(safe.y-h*.5-5,h*.5+4,view.height-h*.5-4);
   return {x,y:b};
 }

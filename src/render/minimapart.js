@@ -65,17 +65,70 @@ export function minimapNpcKind(game, n) {
 
 /** Distant crowds share a dot per two-tile cell. Cells stay fixed to the
  *  world so the dots don't regroup as the player walks. */
-export function minimapFoeClusters(idle, zoom) {
-  if (zoom > 1) return idle;
-  const cells = new Map();
+export function minimapFoeClusters(idle, zoom, cache = {}) {
+  if (zoom > 1 || !idle.length) return idle;
+  const cells = cache.cells ||= new Map(), rows = cache.rows ||= [];
+  cells.clear();
+  let used = 0;
   for (const n of idle) {
-    const k = `${Math.floor(n.x / 2)},${Math.floor(n.y / 2)}`;
-    const c = cells.get(k);
+    const x = Math.floor(n.x / 2), y = Math.floor(n.y / 2);
+    const k = x >= 0 && x < 65536 ? y * 65536 + x : x + ',' + y;
+    let c = cells.get(k);
     if (c) { c.x += n.x; c.y += n.y; c.count++; }
-    else cells.set(k, { x: n.x, y: n.y, count: 1 });
+    else {
+      c = rows[used++] ||= {};
+      c.x = n.x; c.y = n.y; c.count = 1;
+      cells.set(k, c);
+    }
   }
-  for (const c of cells.values()) { c.x /= c.count; c.y /= c.count; }
-  return cells.values();
+  rows.length = used;
+  for (const c of rows) { c.x /= c.count; c.y /= c.count; }
+  return rows;
+}
+
+// One path per colour. Moving to the start of every circle keeps the
+// browser from joining two separate enemies with a filled chord. Idle
+// packs stay translucent even if several dots land on the same pixel.
+export function drawMinimapDots(ctx, foes, dots, x0, y0, scale, contrast) {
+  const tau = Math.PI * 2;
+  if (foes.length) {
+    ctx.globalAlpha = contrast ? .8 : .6;
+    for (let layer = 0; layer < 2; layer++) {
+      ctx.fillStyle = layer ? (contrast ? '#fff' : MINIMAP_DOT.foe) : MINIMAP_DOT.ink;
+      ctx.beginPath();
+      for (const n of foes) {
+        const x = x0 + n.x * scale, y = y0 + n.y * scale;
+        const r = (n.count > 1 ? 2.6 : 1.65) + (layer ? 0 : .7);
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, tau);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Draw the target and attackers over passive packs. Keep the
+  // additional white border in colour-blind mode.
+  if (!dots.length) return;
+  dotLayer(ctx, dots, null, MINIMAP_DOT.ink, 2.5, contrast ? 3.3 : 2.5);
+  if (contrast) dotLayer(ctx, dots, 1, '#fff', 2.6);
+  dotLayer(ctx, dots, 0, MINIMAP_DOT.friend, 1.6);
+  dotLayer(ctx, dots, 1, contrast ? '#D6336C' : MINIMAP_DOT.foe, 1.6);
+}
+
+function dotLayer(ctx, dots, filter, colour, size, enemySize = size) {
+  let any = false;
+  ctx.beginPath();
+  for (let i = 0; i < dots.length; i += 3) {
+    const kind = dots[i + 2];
+    if (filter !== null && kind !== filter) continue;
+    const r = kind ? enemySize : size;
+    ctx.moveTo(dots[i] + r, dots[i + 1]);
+    ctx.arc(dots[i], dots[i + 1], r, 0, Math.PI * 2);
+    any = true;
+  }
+  if (!any) return;
+  ctx.fillStyle = colour;
+  ctx.fill();
 }
 
 /** A white square reticle reads separately from boss badges and quest diamonds. */

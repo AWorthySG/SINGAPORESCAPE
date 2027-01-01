@@ -1,4 +1,4 @@
-import { safeArea, fit, pointer, wrapped, numberAt } from './plates.js';
+import { safeArea, fit, pointer, wrapped, numberAt, LabelBands } from './plates.js';
 import { impactLabels } from './impact.js';
 import { drawBreathBar } from '../render/diveart.js';
 import { damageNumber } from '../core/utils.js';
@@ -34,6 +34,7 @@ export class Overlay {
     this.clarity=new CombatClarity();
     this.names=new ModelCache();
     this.amounts=new ModelCache();
+    this.bands=new LabelBands();
     this.orders=[]; this.labels=[]; this.taken=[]; this.illumination=[]; this.parts=[];
   }
   begin(scene) {
@@ -45,6 +46,7 @@ export class Overlay {
       this.fontReady=fonts?.ready;this.fontStatus=fonts?.status;this.labelWidth=scene.view.width;
     }
     this.orders.length=this.labels.length=this.illumination.length=this.taken.length=this.parts.length=0;
+    this.bands.clear();
     this.size=(scene.view.width<590?14:scene.view.height>875?17:15)
       +(scene.game.ui?.panelSize?.bigText?2:0);
   }

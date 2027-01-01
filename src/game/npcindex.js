@@ -16,7 +16,9 @@ function observe(npc, record) {
   return true;
 }
 
-const cell = (x, y) => `${x},${y}`;
+// Normal map cells use an integer key. Allow off-map and unbounded
+// coordinates in previews without aliasing a different row.
+const cell = (x, y) => x >= 0 && x < 65536 && Math.abs(y) < 32768 ? y * 65536 + x : `${x},${y}`;
 const cellInBox = (x, y, box) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
 // The index observes one coordinate at a time. A move across an edge only
 // changes membership if the other coordinate is within that edge's span.
@@ -26,6 +28,19 @@ function crossed(box, npc, field, before) {
   return Math.abs(npc[other] - box[other]) <= box.radius;
 }
 const setMembership = (set, npc, member) => { if (member) set.add(npc); else set.delete(npc); };
+const EMPTY = Object.freeze([]);
+function addKind(groups, key, npc) {
+  const list = groups.get(key);
+  if (list) list.push(npc);
+  else groups.set(key, [npc]);
+}
+function dropKind(groups, key, npc) {
+  const list = groups.get(key);
+  if (!list) return;
+  const i = list.indexOf(npc);
+  if (i >= 0) list.splice(i, 1);
+  if (!list.length) groups.delete(key);
+}
 const arraySlot = (key, length) => typeof key === 'string' && String(Number(key)) === key
   && Number.isInteger(Number(key)) && Number(key) >= 0 && Number(key) < length;
 
@@ -41,6 +56,7 @@ export class NpcIndex {
     this.foreign = [];
     this._orders = new Int32Array(1024);   // around()'s reusable list of positions
     this.revision = 0;
+    this.rosterRevision = 0;
     this.nearRevision = 0;
     this.interactionRevision = 0;
     this.setRoster(npcs);
@@ -62,15 +78,25 @@ export class NpcIndex {
     });
   }
 
+  discardQueries() {
+    this.frameBox = this.tickBox = this.actionBox = this.viewBox = null;
+    this.byId = this.byFamily = null;
+    if (this._orders.length > 1024) this._orders = new Int32Array(1024);
+  }
+
   sync() {
     const npcs = this.raw, len = npcs.length;
-    if (this.rebuild || len !== this.length) this.frameBox = this.tickBox = this.actionBox = this.viewBox = null;
+    if (this.rebuild || len !== this.length) {
+      this.frameBox = this.tickBox = this.actionBox = this.viewBox = null;
+      this.rosterRevision++;
+    }
     if (this.rebuild || len < this.length) {
       for (const [npc, record] of this.records) {
         if (npc._indexRecord === record) npc._indexRecord = null;
       }
       this.records.clear(); this.cells.clear(); this.allies.clear(); this.attackers.clear(); this.deadTemps.clear();
       this.liveAdds.clear();
+      this.byId = this.byFamily = null;
       this.foreign.length = 0;
       this.duplicates = false;
       this.length = 0;
@@ -88,6 +114,8 @@ export class NpcIndex {
         const record = { index: this, npc, order, cell: null, cx: NaN, cy: NaN };
         this.records.set(npc, record);
         if (!observe(npc, record)) { this.foreign.push(record); continue; }
+        if (this.byId) addKind(this.byId, npc.npcId, npc);
+        if (this.byFamily) addKind(this.byFamily, npc.def?.family, npc);
         this.move(record);
         if (npc.ally) this.allies.add(record);
         if (npc.alive && npc.target) this.attackers.add(npc);
@@ -99,6 +127,27 @@ export class NpcIndex {
       this.nearRevision++;
     }
     return this;
+  }
+
+  // Id and family are assigned before joining the roster. Build each index
+  // on first use. No quest, map or combat state is cached, and every group
+  // stays in roster order when a raid appends or retires actors.
+  kind(id, family) {
+    if (this.foreign.length || this.duplicates) {
+      return this.raw.filter(n => n && (id != null ? n.npcId === id : n.def?.family === family));
+    }
+    if (id != null) {
+      if (!this.byId) {
+        this.byId = new Map();
+        for (const n of this.raw) if (n) addKind(this.byId, n.npcId, n);
+      }
+      return this.byId.get(id) ?? EMPTY;
+    }
+    if (!this.byFamily) {
+      this.byFamily = new Map();
+      for (const n of this.raw) if (n) addKind(this.byFamily, n.def?.family, n);
+    }
+    return this.byFamily.get(family) ?? EMPTY;
   }
 
   move(record) {
@@ -368,10 +417,13 @@ export class NpcIndex {
       this.attackers.delete(n);
       this.liveAdds.delete(n);
       this.deadTemps.delete(n);
+      if (this.byId) dropKind(this.byId, n.npcId, n);
+      if (this.byFamily) dropKind(this.byFamily, n.def?.family, n);
       this.records.delete(n);
       n._indexRecord = null;
     }
     list.length = this.length = write;
+    this.rosterRevision++;
     this.frameBox = this.tickBox = this.actionBox = this.viewBox = null;
     this.revision++;
     this.nearRevision++;

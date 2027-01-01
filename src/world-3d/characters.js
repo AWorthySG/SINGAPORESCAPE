@@ -211,7 +211,8 @@ function locals(scene,row) {
   const room=scene.detail<scene.actorBudget&&figures.count<scene.vertexBudget;
   const acting=(telegraph||calling||swing||dying)&&d<13&&(scene.crowd?room:scene.acting<scene.actorBudget);
   if(acting)scene.acting++;
-  const detail=essential||acting||(d<(moving||boss?11:6.6)&&room);
+  const detail=essential||acting||(d<(moving||boss?11:6.6)&&room&&
+    (boss||hurt||row.attacking||scene.detail<scene.idleBudget));
   if(detail)scene.detail++;
   row.detail=!!detail;
   let w=show,h=show,box,first=-1;
@@ -345,6 +346,8 @@ export function characters(scene) {
     row.range2=dx*dx+dz*dz;
     const alert=n.windup||n.castT>0||n.mech?.type==='cast'||n.raidResident&&n.callUntil>game.tickCount;
     const attacking=n.target===game.player;
+    row.attacking=!!(attacking||n.allyTarget);
+    row.warning=row.range2<169&&n.alive&&!!(alert||n.swing>0&&!n.stunTicks);
     if(n.alive&&row.range2<169&&(alert||attacking))threats++;
     // A small bias lets two passing neighbours finish their strides
     // without repeatedly exchanging the last animated-model slot.
@@ -355,7 +358,7 @@ export function characters(scene) {
     actors.push(row);
   }
   crowdBudget(scene,actors.length,threats);
-  actors.sort((a,b)=>a.priority-b.priority);
+  actors.sort(scene.prioritizeAttacks?byAttack:byDistance);
   // Frame only the scripted conversation. Keep every resident in the
   // simulation and restore the street as soon as the shot ends.
   const story=game.story?.scene && scene.speaker && view.clearSight && !game.photoMode;
@@ -367,3 +370,6 @@ export function characters(scene) {
   }
   visiting(scene);
 }
+
+function byDistance(a,b){return a.priority-b.priority;}
+function byAttack(a,b){return (b.warning-a.warning)||byDistance(a,b);}
