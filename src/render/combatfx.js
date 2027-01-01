@@ -212,7 +212,7 @@ const KIND_BY_NAME = { dot: DOT, chip: CHIP, spark: SPARK, cloud: CLOUD, twinkle
 const CONFETTI_COLS = ['#F5B82E', '#FF8AA8', '#6FC3FF', '#7FD36A', '#B98CF0', '#FFFFFF'];
 
 function newSlot() {
-  return { k: 0, x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 1, life: 0, max: 1, delay: 0, size: 1, a: 0, b: 0, sq: 1,
+  return { k: 0, batch: 0, x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 1, life: 0, max: 1, delay: 0, size: 1, a: 0, b: 0, sq: 1,
     rot: 0, spin: 0, ex: 0, ey: 0, col: '#fff', add: false, fresh: false, strike: null, txt: '' };
 }
 // The slot fields that come to hold fractions. Each slot stores one in each
@@ -242,32 +242,64 @@ export class CombatFx {
     this.pulseCol = 'big';
     this._vig = {};         // baked edge-glow pictures, one per colour
     this._sp = [];          // the slots the current spawner has handed out
+    this._batch = 0;
+    this._grouping = false;
+    this._soonest = new Int32Array(Math.ceil(size / 16));
+    this._dirtyGroup = -1;
     this._lifeLevels = new Map();
     this._ribbon = null;
   }
 
   get cap() { return Math.min(this.slots.length, this.low ? MAX_FX_LOW : MAX_FX); }
 
+  // Only saturated bursts pay for this index. Remember the soonest
+  // expiry in each run of 16. The last returned slot is mutable until the
+  // next request, so rescan its run even if the caller changed its delay.
+  // Scan runs in slot order to preserve ties without moving live effects.
+  _recycle() {
+    const { slots, live, _soonest, _dirtyGroup } = this;
+    let best = 0, remaining = Infinity;
+    for (let start = 0, group = 0; start < live; start += 16, group++) {
+      if (_dirtyGroup < 0 || group === _dirtyGroup) {
+        let pick = start, end = Math.min(start + 16, live);
+        let min = slots[pick].life + slots[pick].delay;
+        for (let i = start + 1; i < end; i++) {
+          const t = slots[i].life + slots[i].delay;
+          if (t < min) { min = t; pick = i; }
+        }
+        _soonest[group] = pick;
+      }
+      const i = _soonest[group], t = slots[i].life + slots[i].delay;
+      if (t < remaining) { remaining = t; best = i; }
+    }
+    this._dirtyGroup = best >> 4;
+    return slots[best];
+  }
+
   /** A free slot, reset to defaults. When full, the oldest live one is reused. */
   _take(k, x, y, life, col) {
     let s;
-    if (this.live < this.cap) s = this.slots[this.live++];
-    else {
-      // Full: recycle the slot nearest the end of its life (the oldest).
-      let best = 0, bl = Infinity;
-      for (let i = 0; i < this.live; i++) { const t = this.slots[i].life + this.slots[i].delay; if (t < bl) { bl = t; best = i; } }
-      s = this.slots[best];
-    }
+    if (this.live < this.cap) {
+      this._dirtyGroup = -1;
+      s = this.slots[this.live++];
+    } else s = this._recycle();
     s.k = k; s.x = x; s.y = y; s.vx = 0; s.vy = 0; s.g = 0; s.drag = 1; s.life = life; s.max = life; s.delay = 0;
     s.size = 1; s.a = 0; s.b = 0; s.sq = 1; s.rot = 0; s.spin = 0; s.ex = x; s.ey = y; s.col = col; s.add = false; s.fresh = false; s.strike = null; s.txt = '';
-    this._sp.push(s);
+    // The same short-lived slot can be replaced twice by one burst.
+    // Apply the flight delay just once to the surviving effect.
+    if (this._grouping && s.batch !== this._batch) {
+      s.batch = this._batch;
+      this._sp.push(s);
+    }
     return s;
   }
 
   // Every slot one spawner hands out is noted, so the whole group can be
   // delayed together (a shot's flight) or held for the hero's swing.
-  _begin() { this._sp.length = 0; }
+  _begin() { this._sp.length = 0; this._grouping = true; this._batch++; }
   _end(delay = 0, melee = false, strike = null) {
+    this._grouping = false;
+    if (!strike && delay) this._dirtyGroup = -1;
     for (const s of this._sp) {
       if (s.k === TRACER) continue;   // a tracer streaks out at once
       // A hand marker includes its own shot's flight, if any.
@@ -559,6 +591,7 @@ export class CombatFx {
   /** Impacts of a melee blow wait for the hero's weapon to land (the game deals
    *  the blow as the swing starts): the renderer passes how long until then. */
   armFresh(delayMs, handDelay = null, elapsed = 0) {
+    this._dirtyGroup = -1;
     for (let i = 0; i < this.live; i++) {
       const s = this.slots[i];
       if (!s.fresh) continue;
@@ -573,8 +606,9 @@ export class CombatFx {
 
   /** Age everything by `dt` ms and free the spent slots (swap-remove, no allocation). */
   update(dt) {
+    this._dirtyGroup = -1;
     if (this.pulseT > 0) this.pulseT = Math.max(0, this.pulseT - dt);
-    let i = 0;
+    let i = 0, lastStep = -1, lastDrag = 1, damping = 1;
     while (i < this.live) {
       const s = this.slots[i];
       let step = dt;
@@ -592,7 +626,15 @@ export class CombatFx {
         this.slots[this.live] = s; this.slots[i] = last;
         continue;
       }
-      if (s.drag !== 1) { const d = s.drag ** (step / 16); s.vx *= d; s.vy *= d; }
+      // Sparks in a burst share drag and elapsed time. A delayed impact
+      // only receives the fraction of the frame after the blow lands.
+      if (s.drag !== 1) {
+        if (lastStep !== step || lastDrag !== s.drag) {
+          lastStep = step; lastDrag = s.drag;
+          damping = s.drag ** (step / 16);
+        }
+        s.vx *= damping; s.vy *= damping;
+      }
       s.vy += s.g * step;
       s.x += s.vx * step; s.y += s.vy * step;
       s.rot += s.spin * step;
@@ -602,6 +644,9 @@ export class CombatFx {
   }
 
   clear() {
+    this._dirtyGroup = -1;
+    this._sp.length = 0;
+    this._grouping = false;
     for (let i = 0; i < this.live; i++) this.slots[i].strike = null;
     this.live = 0; this.pulseT = 0;
     this._lifeLevels.clear(); this._ribbon = null;

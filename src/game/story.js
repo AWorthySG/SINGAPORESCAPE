@@ -28,6 +28,7 @@ import { QUESTS } from '../data/quests.js';
 import { getNpc } from '../data/npcs.js';
 import { awardQuestPayout } from './questRewards.js';
 import { NPC } from './npc.js';
+import { removeNpcs } from './removeNpcs.js';
 import { Cutscene } from './cutscene.js';
 import * as Lore from './lore.js';
 import { findPath } from '../engine/pathfinding.js';
@@ -145,7 +146,7 @@ export class Story {
   sync() {
     this.endEvent('load');
     this.scene = null; this.queue = [];
-    for (const n of Object.values(this._guardians)) this.game.npcs = this.game.npcs.filter((x) => x !== n);
+    removeNpcs(this.game, new Set(Object.values(this._guardians)));
     this._guardians = {};
     this.ch = CHAPTERS.findIndex((c) => !this.done.has(c.id));
     if (this.ch < 0) this.ch = CHAPTERS.length;
@@ -583,7 +584,7 @@ export class Story {
     const gone = new Set(ev.mobs);
     if (ev.npc) gone.add(ev.npc);
     if (gone.size) {
-      g.npcs = g.npcs.filter((n) => !gone.has(n));
+      removeNpcs(g, gone);
       if (gone.has(p.target)) p.target = null;
       if (p.action?.npc && gone.has(p.action.npc)) p.clearAction();
     }

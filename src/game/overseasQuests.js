@@ -138,7 +138,7 @@ export function overseasGoal(game, id) {
   let target, waiting = false;
   if (!task) target = localGiver(game, board.id);
   else {
-    const list = task.kind === 'hunt' ? game.npcs : game.world.objects;
+    const list = task.kind === 'hunt' ? (game.npcsOfKind?.(task.target) ?? game.npcs) : game.world.objects;
     let nearest = Infinity;
     for (const obj of list) {
       if (!matches(row, obj)) continue;

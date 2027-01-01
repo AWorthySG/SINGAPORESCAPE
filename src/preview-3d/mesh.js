@@ -127,6 +127,40 @@ export class Mesh {
     d[i+8] = (col & 255) / 255;
   }
 
+  // The upload and walk-cycle code needs the original triangle order.
+  // Reserve a strip once so its repeated corners can copy their final
+  // transformed attributes, including the local grain of the material.
+  reserveStrip(vertices) {
+    const end=this.count+vertices;
+    if(end*9>this.data.length) {
+      const next=new Float32Array(Math.max(this.data.length*2,end*9));
+      next.set(this.buffer);
+      this.data=next;
+    }
+    if((this.material||this.surfaces)&&(!this.surfaces||this.surfaces.length<end))this.growSurface();
+  }
+
+  copyCorner(from) {
+    const d=this.data,v=this.count++,i=v*9,j=from*9;
+    d[i]=d[j];d[i+1]=d[j+1];d[i+2]=d[j+2];
+    d[i+3]=d[j+3];d[i+4]=d[j+4];d[i+5]=d[j+5];
+    d[i+6]=d[j+6];d[i+7]=d[j+7];d[i+8]=d[j+8];
+    if(this.surfaces)this.surfaces[v]=this.surfaces[from];
+  }
+
+  // Each quad emits ABC, ACD. The next quad starts on the previous BC.
+  // Reuse stops at the end of each band, where normals or paint can change.
+  joinRings(n,lower,upper,point) {
+    this.reserveStrip(6*n);
+    for(let i=0;i<n;i++) {
+      const start=this.count;
+      if(i)this.copyCorner(start-5);else point(lower,i);
+      point(lower,i+1);point(upper,i+1);
+      this.copyCorner(start);this.copyCorner(start+2);
+      if(i)this.copyCorner(start-4);else point(upper,i);
+    }
+  }
+
   // Reuse rigid submeshes (coat, headgear, face) while keeping the joints
   // independent. A packed copy can also be used by several nearby players.
   append(data) {
@@ -216,7 +250,8 @@ export class Mesh {
         }
         this.vertex((row[6]??0)+rx*v[0],row[0]-dip,(row[4]??0)+rz*v[1],nx,ny,nz,k===j?band:upper);
       };
-      for (let i=0;i<n;i++) {
+      if(lo[1]&&hi[1])this.joinRings(n,j,j+1,point);
+      else for (let i=0;i<n;i++) {
         if (lo[1]) { point(j,i); point(j,i+1); point(j+1,i+1); }
         if (hi[1]) { point(j,i); point(j+1,i+1); point(j+1,i); }
       }
@@ -296,7 +331,10 @@ export class Mesh {
       const bandColour=this.paint?.(colour)?.mid??colour;
       const end=blend&&rows[i][4]!=null?rows[i][4]:colour;
       const tip=end===colour?bandColour:this.paint?.(end)?.mid??end;
-      if(i) for(let t=0;t<size-6;t+=6) {
+      if(i&&p[3]>0&&r>0) {
+        this.joinRings(around.length-1,prev,next,(row,k)=>
+          this.bandVertex(band,row+k*6,row===prev?bandColour:tip));
+      } else if(i) for(let t=0;t<size-6;t+=6) {
         if(p[3]>0) {
           this.bandVertex(band,prev+t,bandColour);this.bandVertex(band,prev+t+6,bandColour);this.bandVertex(band,next+t+6,tip);
         }
@@ -409,7 +447,10 @@ export class Mesh {
       const angle=j*Math.PI/stacks-Math.PI/2, hi=Math.sin(angle), r=Math.cos(angle);
       const low=j===1&&wash?wash.low:ringColour;
       ringColour=wash?(hi<-.35?wash.low:hi>.58?wash.light:wash.mid):col;
-      for (let i=0; i<n; i++) {
+      if(j>1&&j<stacks)this.joinRings(n,0,1,(row,i)=>{
+        if(row)add(i,hi,r,ringColour);else add(i,lo,radius,low);
+      });
+      else for (let i=0; i<n; i++) {
         if (j>1) { add(i,lo,radius,low); add(i+1,lo,radius,low); add(i+1,hi,r,ringColour); }
         if (j<stacks) { add(i,lo,radius,low); add(i+1,hi,r,ringColour); add(i,hi,r,ringColour); }
       }
@@ -432,7 +473,18 @@ export class Mesh {
       const a=around[i][0], c=around[i][1];
       this.vertex(x+r*a,at,z+r*c,cap ? 0 : a,cap || slope,cap ? 0 : c,at===lo?foot:lip);
     };
+    // Each capped segment is side, bottom, side, top. The two cap rims
+    // have different normals from the sides, even at the same position.
+    if(b&&t)this.reserveStrip(n*12);
     for (let i=0; i<n; i++) {
+      if(i&&b&&t){
+        const start=this.count,prev=start-12;
+        this.copyCorner(prev+1);add(i+1,b,lo);add(i+1,t,hi);
+        add(i+1,b,lo,-1);this.copyCorner(prev+3);this.copyCorner(prev+5);
+        this.copyCorner(start);this.copyCorner(start+2);this.copyCorner(prev+2);
+        this.copyCorner(prev+10);add(i+1,t,hi,1);this.copyCorner(prev+11);
+        continue;
+      }
       if (b) {
         add(i,b,lo); add(i+1,b,lo); add(i+1,t,hi);
         add(i+1,b,lo,-1); add(i,b,lo,-1); add(0,0,lo,-1);

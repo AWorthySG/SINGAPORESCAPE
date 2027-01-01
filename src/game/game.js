@@ -199,6 +199,7 @@ import * as Priest from './priest.js';   // the Priest's healing spells and smit
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
 import * as Culling from './culling.js';
+import { battleFood, healOf } from './quickuse.js';
 import { classPerks } from './classperks.js';
 import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_TOP_LEVEL, lifePerkNoteAt, lifePerkTotals, lifePerkText } from './lifeperks.js';
 import { TOPIC_BY_ID } from '../data/questions.js';
@@ -221,7 +222,7 @@ import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering 
 import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering level rises
 import { recordHarvest } from './jackpot.js';   // now and then a record harvest
 import { tickWarmth, warmthBonus } from './bonfire.js';   // bonfires and their warmth
-import { bestGatherTrip, bestGatherPick, bestWorkable, fishUnlock, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherValue, nextPickedGatherTrip, safeGatherReach, safeRouteCfg, specialNode } from './whatnext.js';
+import { bestGatherTrip, bestGatherPick, bestWorkable, fishUnlock, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherValue, nextPickedGatherTrip, objectsOfKind, safeGatherReach, safeRouteCfg, specialNode } from './whatnext.js';
 import { fishingBlocker, gatherAccess, gatherSourceSkill } from './gatheraccess.js';
 import { DEFAULT_GATHER_RANGE, GATHER_RANGES, inGatherArea, validGatherArea } from './gatherarea.js';
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
@@ -1739,13 +1740,25 @@ export class Game extends GameFields {
     // Harvest-judder timers on world objects (trees/rocks being worked).
     this.world.tickShakes(dt);
 
-    for (const p of this.particles) {
+    // Expire and compact particles in draw order while advancing them.
+    // A burst of confetti shares one drag calculation this frame.
+    const particles = this.particles;
+    let kept = 0, drag = 0, damping = 1;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       p.x += p.vx * adt; p.y += p.vy * adt; p.vy += p.g * adt; p.life -= adt;
-      if (p.drag) { const d = Math.pow(p.drag, adt / 16); p.vx *= d; p.vy *= d; }
+      if (p.drag) {
+        if (drag !== p.drag) { drag = p.drag; damping = Math.pow(drag, adt / 16); }
+        p.vx *= damping; p.vy *= damping;
+      }
       if (p.spin) p.rot += p.spin * adt;
       if (p.sway !== undefined) { p.sway += adt * 0.004; p.vx = Math.sin(p.sway) * 0.025; }   // leaves rock side to side as they fall
+      if (p.life > 0) {
+        if (kept !== i) particles[kept] = p;
+        kept++;
+      } else this._impacts.release(p);
     }
-    if (this.particles.length) keepLive(this.particles, Infinity, this._impacts.release);
+    if (kept < particles.length) particles.length = kept;
     if (!this.backgroundProgress) {
       footFx(this, this._footSt);   // dust at your feet, leaves from trees you pass
       this.updateHover(true);
@@ -2777,8 +2790,7 @@ export class Game extends GameFields {
     const near = [], far = [];
     // A spent local node grows back in seconds.
     let waiting = null, waitingDist = Infinity;
-    for (const o of this.world.objects) {
-      if (o.objId !== objId) continue;
+    for (const o of objectsOfKind(this.world, objId)) {
       const d = chebyshev(here.x, here.y, o.x, o.y);
       if (d > 30 && (!zone || this.world.zoneAt(o.x, o.y) !== zone)) continue;
       if (access(o, { ignoreDepleted: true })) continue;
@@ -3099,7 +3111,9 @@ export class Game extends GameFields {
   goToNearest(objIds, start = null, { safe = false } = {}) {
     if (!this.player.alive) return false;
     const ids = new Set(objIds);
-    const goals = this.world.objects.filter((o) => ids.has(o.objId) && !o.depleted);
+    // Mixed kinds keep world order for the route planner's distance ties.
+    const goals = ids.size === 1 ? objectsOfKind(this.world, ids.values().next().value).filter(o => !o.depleted)
+      : this.world.objects.filter(o => ids.has(o.objId) && !o.depleted);
     if (safe) {
       const trip = gatheringTravel(this, goals);
       if (!trip) { this.msg("I can't find a safe route to one of those.", 'system'); return false; }
@@ -3146,7 +3160,7 @@ export class Game extends GameFields {
 
   goToHunt({ npcId, family, zone }) {
     if (!this.player.alive) return false;
-    const targets = this.npcs.filter((n) => n.attackable && !n.temporary && !n.ally
+    const targets = this.npcsOfKind(npcId, family).filter((n) => n.attackable && !n.temporary && !n.ally
       && (!npcId || n.npcId === npcId) && (!family || n.def.family === family)
       && (!zone || (n._homeProfile?.zone ?? this.world.zoneAt(n.x, n.y)?.name) === zone));
     const trip = planTravel(this, targets, { range: this.attackRange() });
@@ -3712,6 +3726,12 @@ export class Game extends GameFields {
   /** A destination's NPCs without changing the player's nearby cache. */
   npcsNearTile(x, y, radius) {
     return this._npcIndex.sync().around(x, y, radius, false, true);
+  }
+
+  /** Borrowed in roster order for one search. Callers check live state,
+   *  including life, position, allegiance and quest-specific rules. */
+  npcsOfKind(id, family) {
+    return id || family ? this._npcIndex.sync().kind(id || null, family) : this.npcs;
   }
 
   /** Bucket candidates around the player, plus all allies. Read exact live
@@ -4899,8 +4919,7 @@ export class Game extends GameFields {
   _arrowInUse() { return this._loadedArrow() || this.inventory.slotAt(this._bestAmmoIdx())?.id || null; }
   /** Every arrow you carry, loaded and in the pack. */
   _arrowsLeft() {
-    return (this._loadedArrow() ? this.equipment.ammo.qty : 0)
-      + this.inventory.slots.reduce((n, slot) => n + (slot && Rounds.isArrow(slot.id) ? slot.qty : 0), 0);
+    return (this._loadedArrow() ? this.equipment.ammo.qty : 0) + Rounds.arrowsInBag(this.inventory);
   }
 
   /** Arrow recovery: ARROW_RECOVERY of the arrows shot into a monster (each
@@ -7076,7 +7095,10 @@ export class Game extends GameFields {
     if (back.length) this.msg(`You pick up ${back.join(', ')}.`, 'game', { kind: 'loot', quantity: backQty });
   }
 
-  _holdsClue() { return this.inventory.slots.some((s) => s && s.id.startsWith('clue_scroll_')); }
+  _holdsClue() {
+    for (const tier in CLUE_TIERS) if (this.inventory.has(CLUE_TIERS[tier].item)) return true;
+    return false;
+  }
 
   // ---------------- New skills: Prayer, Thieving, Agility ----------------
   /** Bury bones from a stack (any kind): 100 at a time by default, or `count` (Infinity = the whole stack).
@@ -8108,7 +8130,8 @@ export class Game extends GameFields {
     const wb = this._worldBoss;
     if (wb) {
       if (wb.alive) this.msg(`${wb.name} fades back into the wilds.`, 'system');
-      this.npcs = this.npcs.filter((n) => n !== wb); this._worldBoss = null;
+      this._npcIndex.sync().remove(new Set([wb]));
+      this._worldBoss = null;
     }
     Play.onDeath(this);   // a gravestone holds part of your pack until you walk back for it
     // Falling in the Endless Gate: you rise by its shrine a little later, and the run goes on (waves.js).
@@ -8266,19 +8289,13 @@ export class Game extends GameFields {
     //    what you have left (up to EAT_CROWD_CAP of your life). A fresh Rogue on
     //    30 life with four level 35-40 monsters on it went from 13 to dead in one
     //    tick, its food untouched.
-    if (this.autoCfg.eatAt > 0 && p.hp <= Math.max(this.maxHp() * this.autoCfg.eatAt,
-      Math.min(this.maxHp() * EAT_CROWD_CAP, this._autoCrowdBlow()))) {
+    const maxLife = this.autoCfg.eatAt > 0 ? this.maxHp() : 0;
+    if (this.autoCfg.eatAt > 0 && p.hp <= Math.max(maxLife * this.autoCfg.eatAt,
+      Math.min(maxLife * EAT_CROWD_CAP, this._autoCrowdBlow()))) {
       // The biggest dish that the missing life can take whole (else the smallest):
       // eating the first slot meant a kaya toast (3 life) mid-crowd with chicken
       // rice (9) still in the bag.
-      const miss = this.maxHp() - p.hp;
-      let idx = -1, best = 0;
-      this.inventory.slots.forEach((sl, i) => {
-        const h = sl && getItem(sl.id).heal;
-        if (!h) return;
-        const score = h <= miss ? h : -h;   // fits: bigger is better; overheals: smaller is better
-        if (idx === -1 || score > best) { idx = i; best = score; }
-      });
+      const idx = battleFood(this, maxLife).combat;
       if (idx !== -1) this.eatItem(idx);
       else this._autoAbility((ab) => ab.kind === 'heal');
     }
@@ -8372,8 +8389,7 @@ export class Game extends GameFields {
     // costing it more life than it had won back, until one killed it.
     if (this.autoCfg.eatAt > 0 && p.hp < this.maxHp() * REST_AT
       && !this.nearbyNpcs().some((n) => n.alive && n.target === p && !(this._autoRanFrom(n) && chebyshev(p.x, p.y, n.x, n.y) > 2))) {
-      const miss = this.maxHp() - p.hp;
-      const idx = this.inventory.slots.findIndex((sl) => sl && getItem(sl.id).heal && getItem(sl.id).heal <= miss);
+      const idx = battleFood(this).rest;
       if (idx !== -1) { this.eatItem(idx); return; }
       if (this._autoAbility((ab) => ab.kind === 'heal')) return;
       if (this.currentAbilities().some((ab) => ab.kind === 'heal' && this.abilityUnlocked(ab) && autoSkillAllowed(this, ab))) return;   // wait for it
@@ -8594,8 +8610,7 @@ export class Game extends GameFields {
       if (!t) return false;
       dps += t.theirDps; kill += t.myTime;
     }
-    let food = 0;
-    for (const sl of this.inventory.slots) if (sl && getItem(sl.id).heal) food += getItem(sl.id).heal * (sl.qty || 1);
+    const food = battleFood(this).reserve;
     if ((p.hp + food) / Math.max(0.01, dps) >= kill * FLEE_MARGIN) return false;
     // Away from their homes, to just past where the last stops chasing: straight
     // away if it can, else bending off to the side (backed against the sea at
@@ -9783,8 +9798,8 @@ export class Game extends GameFields {
     this.inventory.removeAt(index, 1);
     // Endgame dishes heal a share of your life (healPct), so they keep up as it grows.
     // (Stewardship's food perk adds a share on top, see culling.js.)
-    const heal = Math.round((item.healPct ? Math.max(item.heal, Math.round(this.maxHp() * item.healPct)) : item.heal) * Culling.foodMult(this));
-    this.player.hp = Math.min(this.maxHp(), this.player.hp + heal);
+    const max = this.maxHp();
+    this.player.hp = Math.min(max, this.player.hp + healOf(this, s.id, max));
     this.msg(`You ${item.drink ? 'drink' : 'eat'} the ${item.name.toLowerCase()}.`);
     if (item.meal) this._eatMeal(item);
     this.bus.emit('consumed', s.id);
@@ -10980,7 +10995,8 @@ export class Game extends GameFields {
         : g.target ? (n) => n.npcId === g.target
         : g.family ? (n) => !n.def.boss && n.def.family === g.family
         : (n) => !n.def.boss && (n.def.level || 1) <= cl + 5;
-      const targets = chosen ? [g.npc] : this.npcs.filter((n) => n.alive && n.attackable && !n.temporary && fits(n));
+      const candidates = g.kind === 'boss' ? this.npcs : this.npcsOfKind(g.target, g.family);
+      const targets = chosen ? [g.npc] : candidates.filter((n) => n.alive && n.attackable && !n.temporary && fits(n));
       const reachable = chosen || inWild ? targets : targets.filter(n => !this.world.zoneAt(n.x, n.y)?.wilderness);
       // A quest may name a species with several homes. Pick a fightable
       // population before a closer, much stronger one across the border.
@@ -11009,7 +11025,7 @@ export class Game extends GameFields {
   }
 
   _questNpcTravel(npcId, zone) {
-    const targets = this.npcs.filter((n) => n.alive && n.npcId === npcId
+    const targets = this.npcsOfKind(npcId).filter((n) => n.alive && n.npcId === npcId
       && (!zone || this.world.zoneAt(n.spawnX, n.spawnY)?.name === zone)).map((npc) => ({
       npc, x: npc.isMoving ? npc.tx : npc.x, y: npc.isMoving ? npc.ty : npc.y,
     }));
@@ -11017,7 +11033,7 @@ export class Game extends GameFields {
   }
 
   _questObjects(guide) {
-    return this.world.objects.filter((o) => o.objId === guide.objId && !o.depleted
+    return objectsOfKind(this.world, guide.objId).filter((o) => !o.depleted
       && (!guide.crop || (o.crop === guide.crop && !(o.growLeft > 0)))
       && (!guide.seed || !o.crop)
       && (!guide.zone || this.world.zoneAt(o.x, o.y)?.name === guide.zone));

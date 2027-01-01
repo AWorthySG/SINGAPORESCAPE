@@ -11,6 +11,7 @@ import { bossPhase, enterBossPhase } from './bossPhases.js';
 import { chebyshev } from '../core/utils.js';
 import { gameNow } from '../core/loop-controller.js';
 import { TICK_MS } from '../config.js';
+import { removeNpcs } from './removeNpcs.js';
 import { findPath } from '../engine/pathfinding.js';
 import { staggerFoe } from './combat.js';
 
@@ -92,8 +93,7 @@ export function clearMechanic(game, n, why = 'done') {
   if (m.adds) {
     const gone = new Set(m.adds);
     for (const a of m.adds) { a.alive = false; a.mechHealer = null; }
-    if (game._npcIndex) game._npcIndex.sync().remove(gone);
-    else game.npcs = game.npcs.filter((a) => !gone.has(a));
+    removeNpcs(game, gone);
     const pl = game.player;
     if (pl.target && gone.has(pl.target)) pl.target = null;
     if (pl.action?.type === 'attack' && gone.has(pl.action.npc)) pl.clearAction?.();

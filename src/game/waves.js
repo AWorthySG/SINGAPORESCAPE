@@ -11,6 +11,7 @@
 // world is built first and left untouched, so no tree, rock or monster moves.
 
 import { NPC, CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
+import { removeNpcs } from './removeNpcs.js';
 import { ARENA, gateArenaLayout } from '../data/gate-arena.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../data/npcs.js';
 import { AWORTHY_CREST } from '../data/aworthyEquipment.js';
@@ -567,9 +568,13 @@ export class Waves {
     const g = this.game, p = g.player;
     const reached = this.wave;
     // Its monsters, and anything a boss summoned, go with it (never mercenaries).
-    g.npcs = g.npcs.filter((n) => !(n.wave || (n.temporary && !n.ally && this.inArena(n.x, n.y))));
+    const leaving = new Set(this.mobs);
+    for (const n of this._arenaNpcs()) {
+      if (n.wave || (n.temporary && !n.ally && this.inArena(n.x, n.y))) leaving.add(n);
+    }
+    removeNpcs(g, leaving);
     g.hazards = g.hazards.filter((h) => !this.inArena(h.cx, h.cy));
-    if (g._ks && !g.npcs.includes(g._ks.npc)) { g.ui?.hideKnowledgeStrike?.(null, g._ks.q); g._ks = null; }
+    if (g._ks && !(g.hasNpc?.(g._ks.npc) ?? g.npcs.includes(g._ks.npc))) { g.ui?.hideKnowledgeStrike?.(null, g._ks.q); g._ks = null; }
     g.collectLoot(true);   // finish collecting rewards before leaving the arena
     if (p.action?.type === 'attack') p.clearAction();
     p.target = null;
@@ -638,10 +643,18 @@ export class Waves {
     g.bus.emit('waves');
   }
 
+  _arenaNpcs() {
+    const { x0, y0, x1, y1 } = this.arena.bounds;
+    // Include the surrounding wall, as in inArena. Use the arena's
+    // coordinates even if a teleport has already moved the player away.
+    const radius = 1 + Math.max(x1 - x0, y1 - y0) * .5;
+    return this.game.npcsNearTile?.((x0+x1)*.5, (y0+y1)*.5, radius) ?? this.game.npcs;
+  }
+
   _occupiedTiles() {
-    const { world, player, npcs } = this.game;
+    const { world, player } = this.game;
     const taken = new Set([world.idx(player.x, player.y)]);
-    for (const n of npcs) if (n.alive && this.inArena(n.x, n.y)) {
+    for (const n of this._arenaNpcs()) if (n.alive && this.inArena(n.x, n.y)) {
       taken.add(world.idx(n.x, n.y));
       if (n.isMoving) taken.add(world.idx(n.tx, n.ty));
     }
@@ -697,7 +710,11 @@ export class Waves {
   _cleared() {
     const g = this.game, n = this.wave, L = this.level;
     // A boss's summons don't outlive the wave.
-    g.npcs = g.npcs.filter((m) => !(m.temporary && !m.ally && m.alive && this.inArena(m.x, m.y)));
+    const summons = new Set();
+    for (const m of this._arenaNpcs()) {
+      if (m.temporary && !m.ally && m.alive && this.inArena(m.x, m.y)) summons.add(m);
+    }
+    removeNpcs(g, summons);
     const got = waveBonus(n, L);
     if (n % BOSS_EVERY === 0) got.push(...bossChest(n, L));
     // Modifiers: Swift foes doubles the bonus, each extra reward roll adds a cache prize.

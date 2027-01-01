@@ -12,7 +12,11 @@ import { ModelCache } from '../preview-3d/modelCache.js';
 import { texturedFace } from './surface.js';
 
 const N=16, span=N*TILE;
-const colours=['#92c66a','#dbad75','#469dc1','#f2cc8b','#e9ccb1','#b77a4d','#67a557'];
+// Pack using the host byte order so the same storage uploads as RGBA bytes.
+const colours=new Uint32Array(new Uint8Array([
+  0x92,0xc6,0x6a,255, 0xdb,0xad,0x75,255, 0x46,0x9d,0xc1,255,
+  0xf2,0xcc,0x8b,255, 0xe9,0xcc,0xb1,255, 0xb7,0x7a,0x4d,255, 0x67,0xa5,0x57,255,
+]).buffer);
 
 // A 16x16 patch follows the world's stairs and cliffs. It references the
 // same paintings and country-specific paving as the original renderer.
@@ -131,14 +135,13 @@ export class Ground {
     this.paint=document.createElement('canvas');
     this.paint.width=this.paint.height=span;
     this.ctx=this.paint.getContext('2d',{alpha:false});
-    this.tileMap=document.createElement('canvas');
-    this.tileMap.width=this.tileMap.height=N;
-    this.small=this.tileMap.getContext('2d',{alpha:false});
+    this.tiles=new Uint32Array(N*N);
+    this.preview={pixels:new Uint8Array(this.tiles.buffer),width:N,height:N};
     this.cover=new GroundCover(N);
   }
   dispose() {
     this.clear();
-    for(const canvas of [this.paint,this.tileMap,this.thumbnail?.canvas,this.cover.board]){
+    for(const canvas of [this.paint,this.thumbnail?.canvas,this.cover.board]){
       if(canvas)canvas.width=canvas.height=0;
     }
   }
@@ -164,61 +167,50 @@ export class Ground {
   }
   bake(w,p,quality,far=false) {
     const {renderer:r}=this, {x,z}=p;
-    const ctx=quality?this.ctx:this.small;
-    if(!ctx||ctx.isContextLost?.()){
-      // iOS can refuse another 2D backing store while WebGL is healthy.
-      // Upload the terrain directly rather than abandoning this camera.
-      const pixels=this.pixels??=new Uint8Array(N*N*4);
-      for(let j=0,i=0;j<N;j++)for(let k=0;k<N;k++,i+=4){
-        const hue=colours[x+k<w.width&&z+j<w.height?w.terrainAt(x+k,z+j):TERRAIN.WATER]||colours[0];
-        const c=parseInt(hue.slice(1),16);
-        pixels[i]=c>>16; pixels[i+1]=c>>8; pixels[i+2]=c; pixels[i+3]=255;
-      }
-      p.texture=this.surface.page({pixels,width:N,height:N},p.texture,false);
-      p.quality=quality;p.far=far;
+    const ctx=this.ctx;
+    const x1=Math.min(w.width,x+N),z1=Math.min(w.height,z+N);
+    if(!quality||!ctx||ctx.isContextLost?.()){
+      // Show the skyline immediately after a turn or teleport. One small
+      // upload replaces hundreds of canvas operations per arriving patch.
+      if(x1-x<N||z1-z<N)this.tiles.fill(colours[TERRAIN.WATER]);
+      for(let b=z;b<z1;b++)for(let a=x,i=(b-z)*N;a<x1;a++)
+        this.tiles[i++]=colours[w.terrainAt(a,b)]??colours[0];
+      p.texture=this.surface.page(this.preview,p.texture,false);
+      p.quality=0;p.far=far;
       return;
     }
-    const x1=Math.min(w.width,x+N),z1=Math.min(w.height,z+N);
     ctx.save();
-    if (quality===0) {
-      // The skyline is never blank during a teleport or a fast camera turn.
-      for (let b=z;b<z1;b++) for (let a=x;a<x1;a++) {
-        ctx.fillStyle=colours[w.terrainAt(a,b)]||colours[0];
-        ctx.fillRect(a-x,b-z,1,1);
-      }
-    } else {
-      r._paintTiles(ctx,x,z,x1,z1);
-      drawBoardwalkSurface(ctx,w,x,z,x1-1,z1-1,x*TILE,z*TILE);
-      drawDistrictFloors(ctx,w,x*TILE,z*TILE,span,span,r.groundTex?.[TERRAIN.WOOD]);
-    }
+    r._paintTiles(ctx,x,z,x1,z1);
+    drawBoardwalkSurface(ctx,w,x,z,x1-1,z1-1,x*TILE,z*TILE);
+    drawDistrictFloors(ctx,w,x*TILE,z*TILE,span,span,r.groundTex?.[TERRAIN.WOOD]);
     ctx.restore();
     // A distant street needs fewer texels than the one under the player.
     // Downsample once per upload. Keep the staging canvas off the GPU.
     let source=ctx.canvas;
-    if(far&&quality){
+    if(far){
       if(this.thumbnail===undefined){
         const target=document.createElement('canvas');
         target.width=target.height=span/2;
         this.thumbnail=target.getContext('2d',{alpha:false});
       }
-      if(this.thumbnail){
+      if(this.thumbnail&&!this.thumbnail.isContextLost?.()){
         this.thumbnail.drawImage(source,0,0,span/2,span/2);
         source=this.thumbnail.canvas;
       }
     }
-    p.texture=this.surface.page(source,p.texture,!!quality);
+    p.texture=this.surface.page(source,p.texture,true);
     p.quality=quality;p.finish=null;p.far=far;p.plants=null;
   }
   draw() {
     for(const p of this.active)this.surface.draw(p.buffer,p.texture,p.count);
   }
-  select(view,w,radius,limit) {
+  select(view,w,radius,limit,retain=limit) {
     const {sectors}=view;
     // Standing in a fight rarely changes which terrain we can see. Only
     // rebuild the ordered patch list when a projection or budget changes.
     if(sectors?.revision&&this.camera===sectors&&this.revision===sectors.revision&&
-        this.x===view.x&&this.z===view.z&&this.radius===radius&&this.limit===limit)return false;
-    this.camera=sectors;this.revision=sectors?.revision;this.limit=limit;
+        this.x===view.x&&this.z===view.z&&this.radius===radius&&this.limit===limit&&this.retain===retain)return false;
+    this.camera=sectors;this.revision=sectors?.revision;this.limit=limit;this.retain=retain;
     this.x=view.x;this.z=view.z;this.radius=radius;
     const chunks=this.sorted;
     chunks.length=0;
@@ -244,7 +236,7 @@ export class Ground {
       p.distance=d;
       active.push(p);
     }
-    while (pages.size>limit) {
+    while (pages.size>retain) {
       const stale=pages.shift();
       this.gl.deleteBuffer(stale.buffer);
       this.gl.deleteTexture(stale.texture);
@@ -259,17 +251,24 @@ export class Ground {
     }
     r.tfx ||= new TerrainFx();
     if (r.groundTex===undefined) r.groundTex=r._loadGroundTextures();
-    const desired=r.groundTex?.ready?2:1;
-    const phone=r.game.deviceProfile?.detected==='phone'||!this.surface.sun;
-    const changed=this.select(view,w,view.radius+6,!this.surface.sun?20:r.game.lowFx?22:phone?27:36);
-    const lean=r.game.lowFx||r.game.desktopEco||phone;
+    const desired=this.ctx&&!this.ctx.isContextLost?.()?(r.groundTex?.ready?2:1):0;
+    const phone=r.game.deviceProfile?.detected==='phone',lite=!this.surface.sun;
+    // Auto Lite can return to full detail after just three seconds. Reduce
+    // draw calls immediately but briefly keep already resident pages. Never
+    // grow the Lite cache beyond what was in memory at the switch.
+    const warm=lite&&this.liteUntil>performance.now();
+    const normal=r.game.lowFx?22:phone?27:36;
+    const limit=lite?20:normal;
+    const retain=warm?Math.max(limit,Math.min(this.pages.size,normal)):limit;
+    const changed=this.select(view,w,view.radius+6,limit,retain);
+    const lean=r.game.lowFx||r.game.desktopEco||phone||(lite&&!warm);
     if(changed||this.raining!==(wet>.039)){
       this.raining=wet>.039;
       this.shore=this.active.some(p=>p.shore&&visible(view,p,p.shore));
       this.street=this.raining&&this.active.some(p=>p.street&&visible(view,p,p.street));
     }
     // Continue painting any pending pages even if the camera is still.
-    const stagger=late||mobileBattleEnabled(r.game);
+    const stagger=late||crowd>0||lite||mobileBattleEnabled(r.game);
     this.frame=(this.frame||0)+1;
     let painted=0;
     for(const p of this.active) {
@@ -281,7 +280,7 @@ export class Ground {
       // repaints on one turn. Keep the closest sharp, and fill from there.
       // Every other late frame still advances the distant queue.
       const allow=painted<1?(!late||d<12||this.frame%2===0):(!stagger&&d<12&&p.quality<0);
-      if ((p.quality<desired || far!==p.far) && allow) {
+      if (desired && (p.quality<desired || far!==p.far) && allow) {
         this.bake(w,p,desired,far); painted++;
       } else if (p.quality<0) this.bake(w,p,0);
     }

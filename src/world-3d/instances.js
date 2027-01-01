@@ -13,9 +13,17 @@ class StationaryMesh {
   constructor(gl){
     this.wide=!!gl.getExtension('OES_element_index_uint');
     this.recent=new Int32Array(1024);
-    this.capacity=0;
+    this.capacity=this.quietMs=0;
+  }
+  age(dt){
+    // GPU buffers own the uploaded data. A single ornate boss need not
+    // pin a large staging buffer for the rest of the play session.
+    if(this.capacity<32768||(this.quietMs+=dt)<30000)return;
+    this.pos=this.normal=this.bytes=this.words=this.small=this.large=null;
+    this.capacity=this.quietMs=0;
   }
   grow(count){
+    if(count*4>=this.capacity)this.quietMs=0;
     if(this.capacity>=count)return;
     const n=this.capacity=Math.max(count,Math.min(65535,this.capacity*2),1024);
     const data=new ArrayBuffer(n*20);
@@ -32,10 +40,11 @@ class StationaryMesh {
     const {pos,normal,bytes,words,recent}=this;
     const indices=n<24?null:n<=65535?this.small:this.large;
     if(indices)recent.fill(-1);
-    let out=0;
+    let out=0,r2=0;
     for(let v=0,i=0;v<n;v++,i+=9){
       const k=out*5,b=out*20;
       pos[k]=raw[i];pos[k+1]=raw[i+1];pos[k+2]=raw[i+2];
+      r2=Math.max(r2,raw[i]*raw[i]+raw[i+1]*raw[i+1]+raw[i+2]*raw[i+2]);
       const x=raw[i+3],y=raw[i+4],z=raw[i+5],d=127/(Math.sqrt(x*x+y*y+z*z)||1);
       normal[b+12]=Math.round(x*d);normal[b+13]=Math.round(y*d);normal[b+14]=Math.round(z*d);
       bytes[b+16]=Math.round(255*raw[i+6]);bytes[b+17]=Math.round(255*raw[i+7]);bytes[b+18]=Math.round(255*raw[i+8]);
@@ -58,7 +67,9 @@ class StationaryMesh {
     const buffer=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,bytes.subarray(0,out*20),gl.STATIC_DRAW);
-    const model={buffer,count:n,frame:-1,at:[],bytes:out*20};
+    // A stride displaces at most half a unit per axis (placeInWorld).
+    const radius=Math.sqrt(r2)+(steps?Math.sqrt(.75):0);
+    const model={buffer,count:n,frame:-1,at:[],bytes:out*20,radius};
     if(indices){
       model.faces=gl.createBuffer();
       model.type=indices.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
@@ -73,13 +84,23 @@ class StationaryMesh {
 
 function bindPacked(gl,buffer,depth) {
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);
   if(depth)return;
-  gl.enableVertexAttribArray(1);
-  gl.enableVertexAttribArray(2);
   gl.vertexAttribPointer(1,3,gl.BYTE,true,20,12);
   gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,20,16);
+}
+
+// Project a conservative bounding sphere with the same slope and snapped
+// centre as sunUV. Include scale, elevation, wind and a border for rounding.
+// A distant tower can still cast into the atlas at a low sun angle.
+function outsideSun(at,i,radius,sun) {
+  const {grid,light:{slope}}=sun;
+  const dx=at[i]-grid[0]+slope[0]*at[i+1],dz=at[i+2]-grid[1]+slope[1]*at[i+1];
+  const gap=Math.max(Math.abs(dx),Math.abs(dz))-.5/grid[2]-.125;
+  if(gap<=0)return false;
+  const tilt=Math.max(Math.abs(slope[0]),Math.abs(slope[1]))+Math.abs(at[i+6]);
+  const scale2=at[i+4]*at[i+4]+at[i+5]*at[i+5];
+  return gap*gap>radius*radius*scale2*(1+tilt*tilt);
 }
 
 // Group by model for a single draw of each grove, flock or set of lights.
@@ -108,6 +129,7 @@ export class Instances {
     // A suspended tab shouldn't come back to an empty model cache.
     const dt=Math.min(100,Math.max(0,scene.dt||0));
     this.activeMs+=dt;
+    this.packer.age(dt);
     this.bake.reset(dt);
     if(!this.learning){
       this.steps.rest.reset(dt);
@@ -256,15 +278,22 @@ export class Instances {
     this.painter.begin(view,tint);
     this.render(false);
   }
-  render(depth) {
+  render(depth,sun=null) {
     const {gl,list,ext}=this;
+    if(!list.length)return;
+    gl.enableVertexAttribArray(0);
     if(depth) {gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);}
-    for(const {buffer,count,faces,type,at,steps} of list){
+    else {gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);}
+    for(const {buffer,count,faces,type,at,steps,radius} of list){
       if(ext&&at.length>8||!count)continue;
+      let first=0;
+      if(sun)while(first<at.length&&outsideSun(at,first,radius,sun))first+=8;
+      if(first===at.length)continue;
       bindPacked(gl,buffer,depth);
       if(faces)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
       if(steps)stepsOn(gl,steps);
-      for(let i=0;i<at.length;i+=8){
+      for(let i=first;i<at.length;i+=8){
+        if(sun&&i!==first&&outsideSun(at,i,radius,sun))continue;
         gl.vertexAttrib4f(3,at[i],at[i+1],at[i+2],at[i+3]);
         gl.vertexAttrib4f(4,at[i+4],at[i+5],at[i+6],at[i+7]);
         if(faces)gl.drawElements(gl.TRIANGLES,count,type,0);
@@ -277,17 +306,26 @@ export class Instances {
       gl.enableVertexAttribArray(i);
       ext.vertexAttribDivisorANGLE(i,1);
     }
-    for(const {buffer,count,faces,type,offset,at,steps} of list){
+    for(const {buffer,count,faces,type,offset,at,steps,radius} of list){
       if(at.length<=8||!count)continue;
+      // Trim the ends in place. Keep the original order and a single draw
+      // for mixed groups, sharing the very same buffer with the colour pass.
+      let first=0,end=at.length;
+      if(sun){
+        while(first<end&&outsideSun(at,first,radius,sun))first+=8;
+        if(first===end)continue;
+        while(end>first+8&&outsideSun(at,end-8,radius,sun))end-=8;
+      }
+      const start=offset+first*4,qty=(end-first)/8;
       gl.bindBuffer(gl.ARRAY_BUFFER,this.stream);
-      gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,offset);
-      gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,offset+16);
+      gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,start);
+      gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,start+16);
       bindPacked(gl,buffer,depth);
       if(steps)stepsOn(gl,steps);
       if(faces){
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
-        ext.drawElementsInstancedANGLE(gl.TRIANGLES,count,type,0,at.length/8);
-      }else ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,count,at.length/8);
+        ext.drawElementsInstancedANGLE(gl.TRIANGLES,count,type,0,qty);
+      }else ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,count,qty);
       if(steps)stepsOff(gl);
     }
     for(let i=3;i<=4;i++){

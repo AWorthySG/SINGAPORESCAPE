@@ -143,7 +143,7 @@ export class Sun {
     gl.useProgram(this.p);
     gl.uniform3fv(this.u.sunGrid,this.grid);
     gl.uniform2fv(this.u.sunSlope,this.light.slope);
-    instances.render(true);
+    instances.render(true,this);
     if(figures.count) {
       bindMesh(gl,stream);
       gl.vertexAttrib3f(3,0,0,0);

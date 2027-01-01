@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Portrait } from '../src/world-3d/portrait.js';
-import { raidDensity, raidPrompt } from '../src/ui/islandRaidView.js';
+import { raidDensity, raidPrompt, raidInputState, raidQueuedState } from '../src/ui/islandRaidView.js';
 import { createRaid, publicRaid } from '../tools/shared-island/raid.js';
 
 function sample() {
@@ -12,6 +12,41 @@ function sample() {
   raid.warning = { targets: ['a'], name: 'Pounce', damage: 42, startedAt: 4400, hitsAt: 7000 };
   return raid;
 }
+
+test('only the last 150ms of a valid party action accept an early press', () => {
+  const raid = sample(), [me, friend] = raid.players;
+  me.cd.attack = 6000;
+  assert.equal(raidInputState(raid, me, 'attack', 5849), 'locked');
+  assert.equal(raidInputState(raid, me, 'attack', 5850), 'queue');
+  assert.equal(raidInputState(raid, me, 'attack', 6000), 'ready');
+  assert.equal(raidInputState(raid, me, 'attack', 6000, true), 'locked');
+  assert.equal(raidInputState(raid, me, 'guard', raid.startsAt - 1), 'locked');
+  assert.equal(raidInputState(raid, me, 'aid', 6000), 'locked');
+  friend.hp = 0;
+  assert.equal(raidInputState(raid, me, 'aid', 6000), 'ready');
+  me.hp = 0;
+  assert.equal(raidInputState(raid, me, 'attack', 5900), 'locked');
+  me.hp = 1;
+  assert.equal(raidInputState(raid, me, 'attack', raid.endsAt), 'locked');
+  raid.status = 'won';
+  assert.equal(raidInputState(raid, me, 'attack', 6000), 'locked');
+});
+
+test('an early party action can benefit from a combo but never survives a stall, disconnect or changed action', () => {
+  const raid = sample(), [me] = raid.players;
+  const press = { id: 'skill', ready: 6000, expires: 430 };
+  me.cd.skill = 6000;
+  assert.equal(raidQueuedState(raid, me, press, 5900, 210), 'queue');
+  assert.equal(raidQueuedState(raid, me, press, 6000, 310), 'ready');
+  assert.equal(raidQueuedState(raid, me, press, 6000, 310, true), 'locked');
+  assert.equal(raidQueuedState(raid, me, press, 6400, 710), 'locked');
+  me.cd.skill = 6100;
+  assert.equal(raidQueuedState(raid, me, press, 6000, 310), 'locked');
+  me.cd.skill = 5900;
+  assert.equal(raidQueuedState(raid, me, press, 5900, 210), 'ready');
+  me.hp = 0;
+  assert.equal(raidQueuedState(raid, me, press, 5900, 210), 'locked');
+});
 
 test('party prompts distinguish who is marked, the guard window and existing protection', () => {
   const raid = sample();

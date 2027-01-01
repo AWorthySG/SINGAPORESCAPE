@@ -2,6 +2,7 @@ import { TILE } from '../config.js';
 import { chebyshev } from '../core/utils.js';
 import { hidesPoint } from '../render/ambience.js';
 import { NPC } from './npc.js';
+import { removeNpcs } from './removeNpcs.js';
 
 const REGION = 'Kampong Glam';
 const CHAPTER = 'ch12';
@@ -119,7 +120,7 @@ function syncHomecoming(game) {
   let scene = scenes.get(game);
   if (!game.story.done.has(CHAPTER)) {
     if (scene) {
-      game.npcs = game.npcs.filter((n) => !scene.guests.includes(n));
+      removeNpcs(game, new Set(scene.guests));
       scenes.delete(game);
     }
     return;

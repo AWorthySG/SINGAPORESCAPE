@@ -73,14 +73,36 @@ export function roundsForArrow(arrowId, tier = Infinity, classId = null) {
   return ITEMS[id] ? supplyAtLevel(roundsForClass(id, classId), tier) || null : null;
 }
 
+// Cache the catalogue, never a player's ammo counts or slot numbers. The
+// live inventory index follows reloads, loot, sorting and split stacks.
+const families = new Map();
+function ammoIds(kind) {
+  if (!families.has(kind)) families.set(kind, Object.keys(ITEMS).filter(id => ofKind(id, kind)));
+  return families.get(kind);
+}
+
+export function arrowsInBag(inventory) {
+  if (!inventory.count || !(inventory.size > 64)) {
+    return inventory.slots.reduce((n, s) => n + (s && isArrow(s.id) ? s.qty : 0), 0);
+  }
+  let count = 0;
+  for (const id of ammoIds('arrow')) count += inventory.count(id);
+  return count;
+}
+
 /** The pack slot holding the strongest ammo of `kind` (highest roundStr or arrowStr), or -1. */
 export function bestAmmoIdx(inventory, kind) {
+  if (!kind) return -1;
   let best = -1, bs = -1;
-  inventory.slots.forEach((sl, i) => {
-    if (!sl || !ofKind(sl.id, kind)) return;
+  const consider = (sl, i) => {
     const st = ammoStr(sl.id);
     if (st > bs) { bs = st; best = i; }
-  });
+  };
+  if (inventory.indicesFor && inventory.size > 64) {
+    for (const i of inventory.indicesFor(ammoIds(kind))) consider(inventory.slotAt(i), i);
+  } else {
+    inventory.slots.forEach((sl, i) => { if (sl && ofKind(sl.id, kind)) consider(sl, i); });
+  }
   return best;
 }
 

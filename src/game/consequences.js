@@ -7,6 +7,7 @@
 import { CONSEQUENCES, RESIDENTS } from '../data/consequences.js';
 import { moodFor } from '../render/ambience.js';
 import { NPC } from './npc.js';
+import { removeNpcs } from './removeNpcs.js';
 import { findResidentPost } from './townResidents.js';
 import { findPath } from '../engine/pathfinding.js';
 import { chebyshev } from '../core/utils.js';
@@ -78,7 +79,7 @@ export function residentPresent(game, id) {
 /** Put a resident on the nearest free tile to their spot, in their region. */
 export function spawnResident(game, id) {
   const r = RESIDENTS[id];
-  if (!r || game.npcs.some((n) => n.npcId === id)) return null;
+  if (!r || (game.npcsOfKind?.(id).length ?? game.npcs.some((n) => n.npcId === id))) return null;
   const authored = { x: r.at[0], y: r.at[1] };
   const spot = findResidentPost(game, game.world.authoredTile(authored), r.region);
   if (!spot) return null;
@@ -101,9 +102,9 @@ export function spawnResident(game, id) {
 
 /** Send a resident away (they pack up and leave). */
 export function removeResident(game, id) {
-  const n = game.npcs.find((x) => x.npcId === id);
+  const n = game.npcsOfKind ? game.npcsOfKind(id)[0] : game.npcs.find((x) => x.npcId === id);
   if (!n) return false;
-  game.npcs = game.npcs.filter((x) => x !== n);
+  removeNpcs(game, new Set([n]));
   if (game._life) game._life.list = game._life.list.filter((x) => x !== n);
   return true;
 }
@@ -122,21 +123,11 @@ export function syncConsequences(game, quiet = false, onSpawn = null) {
     seen.add(c.id);
     fresh.push(c);
   }
-  // Which residents are about, from one pass over the NPCs: asking once per
-  // resident walked the whole world's ten thousand for each one not there.
-  // (Placing or sending one away never changes whether another is about.) The
-  // answer is kept while the NPC list is the same list at the same length: an
-  // NPC's id is settled before it joins the list, so only a new or shorter
-  // list can bring a resident or take one away.
-  const was = game._residentsAbout;
-  let about = was && was.arr === game.npcs && was.len === game.npcs.length ? was.about : null;
-  if (!about) {
-    about = new Set();
-    for (const n of game.npcs) if (RESIDENT_IDS.has(n.npcId)) about.add(n.npcId);
-    game._residentsAbout = { arr: game.npcs, len: game.npcs.length, about };
-  }
-  for (const id of Object.keys(RESIDENTS)) {
-    const here = about.has(id);
+  // A raid or a summon changes the headcount, not who lives here.
+  const index = game._npcIndex?.sync();
+  const about = !index || index.foreign.length || index.duplicates ? new Set(game.npcs.map(n => n.npcId)) : null;
+  for (const id of RESIDENT_IDS) {
+    const here = about ? about.has(id) : index.kind(id).length > 0;
     const want = residentPresent(game, id);
     if (want && !here) { const n = spawnResident(game, id); if (n) onSpawn?.(n); }
     else if (!want && here) removeResident(game, id);
