@@ -7032,17 +7032,17 @@ export class Game extends GameFields {
     const p = this.player;
     const got = [], back = [];   // back: your own arrows, picked back up from a kill
     let quantity = 0, backQty = 0;
-    let special = false, pillageReceipts;
+    let special = false, pillageReceipts, centre;
     // The bag is told once, after the sweep: a busy fight's dozens of drops a
     // tick each had every bag listener rescan the whole (late-game, huge) pack.
     const held = this.inventory.hold();
     try {
-      for (const gi of [...this.world.groundItems]) {
-        if (!force && gi.fromKill && this.tickCount < gi.lootAt) continue;   // let the rarity effect finish
+      this.world.sweepGroundItems(gi => {
+        if (!force && gi.fromKill && this.tickCount < gi.lootAt) return false;   // let the rarity effect finish
         // Your own arrows go back into the ammo slot when it holds the same kind.
         const toSlot = gi.recovered && this.equipment.ammo?.id === gi.id;
         const added = toSlot ? (this.equipment.changeAmmo(gi.qty), gi.qty) : this.inventory.add(gi.id, gi.qty, gi.q);
-        if (added <= 0) continue;
+        if (added <= 0) return false;
         const rar = RARITY[gi.rarity];
         if (gi.recovered) { backQty += added; back.push(`${added} ${Rounds.ammoName(gi.id, added)}`); }
         else if (gi.pillageSource) {
@@ -7056,12 +7056,13 @@ export class Game extends GameFields {
           got.push(`${added > 1 ? added + ' x ' : ''}${qualityName(gi.id, gi.q)}${rar && rar.rank > 0 && !gi.q ? ` (${rar.label})` : ''}`);
         }
         if (!this.skipPresentation) {
-          const c = p.renderCenter();
+          const c = centre ??= p.renderCenter();
           this.effects.push({ type: 'lootfly', id: gi.id, rarity: gi.rarity, x: gi.x * TILE + TILE / 2 + (gi.ox || 0), y: gi.y * TILE + TILE * 0.62 + (gi.oy || 0), ex: c.x, ey: c.y - 10, life: 420, maxLife: 420 });
         }
-        if (added === gi.qty) this.world.removeGroundItem(gi);
-        else gi.qty -= added;
-      }
+        if (added === gi.qty) return true;
+        gi.qty -= added;
+        return false;
+      });
     } finally { if (held) this.inventory.release(); }
     if (pillageReceipts) {
       for (const [name, items] of pillageReceipts) this.msg(`${name} · Looted ${items.join(', ')}.`, 'level');
