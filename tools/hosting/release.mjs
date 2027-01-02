@@ -26,7 +26,7 @@ export async function withRelease(publish, { parent = tmpdir(), build = buildSit
   process.once('exit', remove);
   try {
     await build({ online: true, out: online });
-    await build({ browser3D: true, out: browser });
+    await build({ browser3D: true, iphone: true, out: browser });
     return await publish({ root, online, browser });
   } finally {
     process.off('exit', remove);

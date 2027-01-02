@@ -31,6 +31,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildPhone } from './iphone.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const ESBUILD_VERSION = '0.28.2';
@@ -193,7 +194,7 @@ function worldPack(out, outputs, entryKey, rel) {
 }
 
 /** Builds the site into `out` and returns what it wrote (paths relative to `out`). */
-export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D = false, online = false, log = console.log } = {}) {
+export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D = false, online = false, iphone = online, log = console.log } = {}) {
   if (online && browser3D) throw new Error('Choose either --online or --static-3d');
   out = resolve(out);
   if (out === resolve(ROOT)) throw new Error('refusing to build into the repository root');
@@ -301,15 +302,19 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, browser3D 
   }
 
   if (browser3D) {
-    // No authentication pages, service worker or duplicate offline art pack.
+    // No account service or root service worker. A published phone edition
+    // manages its own optional download strictly within /iphone/.
     const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
     manifest.name = 'A-Worthy Adventure 3D';
     manifest.short_name = 'A-Worthy 3D';
     manifest.shortcuts = manifest.shortcuts.filter(s => /open=(map|skills)$/.test(s.url));
     writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify(manifest));
+    if (iphone && assets) buildPhone(out, true, log);
     log(`Static 3D site: ${entry}, ${scripts.length} scripts, ${cssFile}, browser saves`);
     return { entry, eager, scripts, css: cssFile, sheets };
   }
+
+  if (iphone && assets) buildPhone(out, false, log);
 
   // 5. The service worker's precache list names the bundle and joined sheet
   // instead of src/main.js and the separate sheets (which are not published).

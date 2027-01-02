@@ -19,6 +19,11 @@ nav { justify-content: space-between; color: #addfcc; font-size: .88rem; font-we
 nav a, #save { color: #acf0ce; text-underline-offset: .25rem; }
 nav a { text-decoration: none; }
 nav a:hover { text-decoration: underline; }
+#iphone { display: flex; gap: .55rem; align-items: center; margin-top: 1.35rem; padding: .6rem 1rem;
+  color: #b9f4d7; background: #133441; border: 1px solid #54817e; border-radius: .85rem;
+  font-weight: 900; text-decoration: none; }
+#iphone span { margin-left: auto; font-size: 1.5rem; line-height: 1; }
+#iphone:hover { background: #1a4852; }
 header { display: block; position: relative; margin-top: clamp(2rem, 8vh, 5.5rem); }
 .eyebrow, footer { text-transform: uppercase; color: #ffc769; font-size: .8rem; font-weight: 950; letter-spacing: .14em; }
 .eyebrow { margin-bottom: .65rem; }

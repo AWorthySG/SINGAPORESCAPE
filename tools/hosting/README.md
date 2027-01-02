@@ -32,3 +32,22 @@ The previous Shared island Worker version is `c9faec8d-e098-412f-a426-668c58686d
 A command-line publisher can use `npm run deploy -- <publisher> [arguments]`. The wrapper appends the absolute paths of the online and browser directories, in that order. The publisher must wait for both uploads to finish before exiting. Temporary files beneath their shared parent are removed when it exits, including on errors. A standalone `node tools/build-site.mjs --out <path>` still keeps its output for packaging or an intentional backup.
 
 Hosting the game files as static assets keeps them off the API origin and avoids a second server build. The existing API, save storage, live sockets and Durable Objects still use the account’s allowances. Asset uploads cannot establish a future zero-cost guarantee.
+
+## iPhone releases
+
+The account website serves its Home Screen guide at `/iphone/`. Its
+manifest starts the existing game at `/`. Publish this with the rest of
+the account client. The download site forwards iPhone and iPad users to
+the guide unless they explicitly chose the Mac or Windows download.
+
+The separate browser site includes the optional A-Worthy Solo download.
+The connector build calls `buildPhone` after producing the static game, both
+camera views, the gallery and practice. Each part has a content-derived URL
+under `/iphone/parts/`. Keep the game, installer, release index and parts
+in a single static site release. The install page itself doesn't fetch the
+world. The player chooses when to start. The nested worker is limited to
+`/iphone/` on the account-free host. The live account site still uses
+its original worker. The desktop game does not include a second copy of
+the world. Rolling back a site doesn't remove an already downloaded
+release or change device saves.
+

@@ -94,9 +94,13 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     private func deliverRoute() {
-        // Only change the fragment on the current document. The web game's
-        // hashchange listener waits for save decisions and ongoing duels.
+        // Practice and the gallery have no invitation handler. Keep the
+        // invitation queued until the main game document has loaded.
         guard ready, let pending, let browser, let url = browser.url, Self.allows(url) else { return }
+        if !Self.mainPaths.contains(url.path) {
+            start()
+            return
+        }
         self.pending = nil
         // An explicit load can recreate the document, dropping the live
         // socket. Pass only the validated route as data to a fixed script.
@@ -104,14 +108,43 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
                                     in: nil, contentWorld: .page, completionHandler: nil)
     }
 
+    private static let mainPaths: Set<String> = ["", "/", "/index.html"]
+
     private static func allows(_ url: URL) -> Bool {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme == "https", parts.host == GameRoute.home.host,
-              parts.user == nil, parts.password == nil, parts.port == nil,
-              parts.path == "/" || parts.path == "/index.html",
-              parts.query == nil || parts.query == "open=arena" else { return false }
-        guard let fragment = parts.percentEncodedFragment else { return true }
-        return fragment == "arena" || GameRoute(url: url) != nil
+              parts.user == nil, parts.password == nil, parts.port == nil else { return false }
+        let path = parts.percentEncodedPath
+        let fragment = parts.percentEncodedFragment ?? ""
+        if mainPaths.contains(path) {
+            guard ["", "open=arena", "view=2d", "view=3d"].contains(parts.percentEncodedQuery ?? "") else { return false }
+            // The camera preference can coexist with a validated room code.
+            return fragment.isEmpty || fragment == "arena" ||
+                (fragment.hasPrefix("duel=") && URL(string: "#" + fragment, relativeTo: GameRoute.home)
+                    .flatMap { GameRoute(url: $0.absoluteURL) } != nil)
+        }
+        // Cloudflare canonicalises index.html requests to a trailing slash.
+        // These are the other two documents linked from the title screen.
+        switch path {
+        case "/preview-3d/", "/preview-3d/index.html":
+            let options = parts.queryItems ?? []
+            guard fragment.isEmpty, options.count <= 4 else { return false }
+            return options.allSatisfy { item in
+                guard let value = item.value else { return false }
+                switch item.name {
+                case "practice": return value == "1"
+                case "graphics": return value == "software"
+                case "path": return ["0", "1", "2"].contains(value)
+                case "class": return value.range(of: "^[a-zA-Z0-9_-]{1,64}$", options: .regularExpression) != nil
+                default: return false
+                }
+            }
+        case "/gallery-3d/", "/gallery-3d/index.html":
+            return parts.query == nil && (fragment.isEmpty || fragment == "match=arena" ||
+                fragment == "match=party" || fragment.hasPrefix("piece="))
+        default:
+            return false
+        }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

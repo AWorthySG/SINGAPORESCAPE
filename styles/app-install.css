@@ -121,3 +121,10 @@ html.app-launching #splash.loading #splash-loader::before { display: none; }
   html.app-launching .app-welcome::before { margin-bottom: 6px; width: 56px; }
   .app-welcome strong span { display: inline; }
 }
+
+/* iPhone players can install before typing account details. */
+#acct-overlay .acct-install-iphone {
+  display: flex; justify-content: center; align-items: center; min-height: 44px;
+  margin-block: 4px; color: #16484c; font-size: 16px; font-weight: 900;
+  text-decoration: underline; text-underline-offset: .16em;
+}

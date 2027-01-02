@@ -7,3 +7,5 @@ export const privateEdition = browserEdition || (globalThis.location?.hostname =
 // Presentation only. Session type and account access still come from the
 // build and server, never from a user agent supplied by a client.
 export const desktopApp = /\bAWorthyApp\/1 Desktop\b/.test(globalThis.navigator?.userAgent || '');
+export const phoneSolo = browserEdition &&
+  globalThis.document?.querySelector?.('meta[name="aw-offline-solo"]')?.content === 'iphone';
