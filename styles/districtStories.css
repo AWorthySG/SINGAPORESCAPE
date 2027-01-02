@@ -1,0 +1,493 @@
+/* District stories. Keep the Journal's cream stock, plum tabs and mint
+   action buttons. Scenic paint belongs to the location a player has seen. */
+#game-root #sidepanel.phone-enhanced .pd-tools[data-tab="quests"],
+#game-root #sidepanel.phone-enhanced #panel-subtabs + .pd-tools[data-tab="quests"] {
+  float: none;
+  width: auto;
+  display: grid;
+  grid-template-columns: 1.12fr 1fr 1fr;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 3px 1px 5px;
+}
+#game-root #sidepanel.phone-enhanced .pd-tools[data-tab="quests"][hidden] { display: none; }
+#game-root #sidepanel.phone-enhanced .pd-tools[data-tab="quests"] :is(.pd-action, .journal-find-all):not([hidden]) {
+  min-inline-size: 0;
+  min-height: 44px;
+  width: auto;
+  margin: 0;
+  padding-inline: 3px;
+  white-space: normal;
+  text-wrap: balance;
+  font-size: var(--fs-xs);
+  font-weight: 850;
+}
+#game-root #sidepanel.phone-enhanced .pd-tools[data-tab="quests"] .journal-find-all img { display: none; }
+#game-root #sidepanel.phone-enhanced .panel-tools[data-list-controls="quests"] { grid-template-columns: minmax(0, 1fr); }
+#game-root #panel-view-quests .panel-list-empty:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 4px 6px;
+  flex-wrap: wrap;
+  padding: 0 0 2px;
+  color: #26494a;
+  font: 800 var(--fs-xs)/1.3 var(--font);
+}
+#game-root #panel-view-quests .panel-list-empty span { flex: 1 1 auto; }
+#game-root #panel-view-quests .panel-list-empty button {
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1.5px solid #26494a;
+  border-radius: 12px;
+  background: #d9f4df;
+  color: #183a3c;
+  font: 900 var(--fs-xs)/1.25 var(--font);
+}
+#game-root #panel-view-quests .panel-list-empty [data-clear-quests] { background: #fffaf0; }
+#game-root #quest-panel.journal-searching :is(.journal-extras, .journal-empty, .journal-heading) { display: none; }
+
+/* Give suggested tasks the same pictures as the menus they open. */
+#game-root #quest-panel .wn-row:not(.wn-journey) .wn-ic {
+  width: 34px;
+  height: 38px;
+  background: none;
+  border: 0;
+}
+#game-root #quest-panel .wn-row .wn-ic :is(img, svg) { width: 100%; height: auto; object-fit: contain; }
+#game-root #quest-panel .wn-row.wn-district {
+  padding: 10px 12px 10px 7px;
+  background: linear-gradient(110deg, #bedfce 0%, #e3f3df 22%, #fff9e9 81%);
+  border-color: var(--jp-petrol);
+  box-shadow: inset 0 2px #fff8, 0 2px #487565, 0 5px 10px #2546341c;
+}
+#game-root #quest-panel .wn-row.wn-district .wn-ic { width: 48px; height: 52px; }
+#game-root #quest-panel .wn-row.wn-district .q-desc { display: block; margin-top: 3px; color: #335752; }
+#game-root #quest-panel .wn-row.wn-district .wn-go { min-width: 56px; padding-inline: 10px; }
+#game-root #quest-panel .ds-byline {
+  display: block;
+  font: 750 var(--fs-xs)/1.35 var(--font);
+  margin-top: 4px;
+  color: #435e5c;
+}
+#game-root #quest-panel .journal-card > .journal-meter { margin-top: 6px; }
+#game-root #quest-panel .journal-card .ds-read {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 14px;
+  align-items: center;
+  width: 100%;
+  gap: 6px;
+  min-height: 46px;
+  margin-block: 10px;
+  padding: 3px 9px;
+  border: 1px solid #85aa98;
+  background: #e6f5e5;
+  border-radius: 12px;
+  color: var(--jp-petrol);
+  font: 850 var(--fs-xs)/1.32 var(--font);
+  text-align: start;
+}
+#game-root #quest-panel .ds-read span:last-child { font-size: 1.45em; }
+
+/* Regions is a field guide. Filters come before the current story.
+   Rank information remains a separate, quieter line below the person. */
+#game-root #region-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 2px 10px;
+}
+#game-root #region-panel .ds-filters {
+  display: grid;
+  grid-template-columns: .82fr 1.1fr 1.12fr;
+  align-items: stretch;
+  border-radius: 14px;
+  padding: 2px;
+  background: #f1e9dd;
+  box-shadow: inset 0 0 0 1px var(--jp-line);
+}
+#game-root #region-panel .ds-filters button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 2px;
+  color: #393c46;
+  background: none;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  box-shadow: none;
+  font: 850 var(--fs-xs)/1.15 var(--font);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+#game-root #region-panel .ds-filters button[aria-pressed="true"] {
+  color: #fffaf0;
+  background: var(--jp-petrol);
+  border-color: #172635;
+  box-shadow: inset 0 2px #ffffff20, 0 1px 2px #22333142;
+}
+#game-root #region-panel .ds-filters span { margin-inline-start: 2px; }
+#game-root #region-panel .rep-row {
+  grid-template-columns: 39px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 9px;
+  background: #fff8ea;
+  border-color: #9a8c74;
+  box-shadow: 0 2px 0 #806b4926;
+}
+#game-root #region-panel .rep-row.here {
+  border-color: #295754;
+  border-width: 2px;
+  background: linear-gradient(156deg, #e3f4e6, #fff9ec 48%);
+  box-shadow: 0 2px #699278, 0 5px 10px #25463420, inset 0 2px #ffffffe6;
+}
+#game-root #region-panel .rep-row:not(.dim) .rep-main { grid-column: 2 / -1; }
+#game-root #region-panel .rep-top { gap: 3px 7px; align-items: center; }
+#game-root #sidepanel #region-panel .rep-row .rep-top b {
+  flex: 1 1 auto;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+#game-root #region-panel .rep-row .rep-here { margin: 0; padding: 2px 8px; line-height: 1.15; }
+#game-root #region-panel :is(.rep-badge, .rep-badge-wrap) { width: 39px; height: 39px; }
+#game-root #region-panel .rep-row:not(.dim) .rep-badge { filter: drop-shadow(0 2px 1px #5c503a33); }
+#game-root #region-panel .rank-legend .rep-badge { filter: drop-shadow(0 0 4px #ffd24a); }
+#game-root #region-panel .rep-badge-wrap .rep-ribbon { width: 45px; height: 45px; left: -3px; bottom: -18px; }
+#game-root #region-panel .ds-unseen {
+  flex-basis: 100%;
+  font: 700 var(--fs-xs)/1.3 var(--font);
+  color: #586668;
+}
+#game-root #region-panel .ds-map {
+  min-height: 44px;
+  min-width: 48px;
+  color: var(--jp-petrol);
+  border: 1px solid #a5a28b;
+  background: var(--jp-cream-hi);
+  border-radius: 12px;
+  padding: 4px 10px;
+  font: 850 var(--fs-xs)/1.25 var(--font);
+}
+#game-root #region-panel .rep-row > :is(.ds-rank, .rep-title-btn, .rep-next, .rep-changes, .ds-contact) { grid-column: 1 / -1; }
+#game-root #region-panel .ds-contact {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #bdac92;
+  border-radius: 12px;
+  background: #fbefdb;
+  min-height: 54px;
+  padding: 4px 8px 4px 5px;
+  text-align: start;
+  color: #172635;
+  box-shadow: 0 1px 0 #66513230, inset 0 1px #ffffffad;
+}
+#game-root #region-panel .ds-mini { display: grid; place-items: center; }
+#game-root #region-panel .ds-contact .ds-face { width: 100%; object-fit: contain; }
+#game-root #region-panel .here .ds-contact {
+  grid-template-columns: clamp(64px, 22%, 82px) minmax(0, 1fr) 22px;
+  padding: 0 9px 0 0;
+  gap: 10px;
+  overflow: hidden;
+  background: linear-gradient(105deg, var(--ds-paper), #fffaf0 64%);
+  border-color: #466f63;
+}
+#game-root #region-panel .here .ds-mini {
+  align-self: stretch;
+  min-height: 84px;
+  isolation: isolate;
+  position: relative;
+}
+#game-root #region-panel .here .ds-mini::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to top, #14202b42, transparent 80%), var(--ds-image) center / var(--ds-fit) no-repeat;
+  box-shadow: inset -1px 0 #21392f3b;
+}
+#game-root #region-panel .here .ds-face {
+  height: 72px;
+  max-width: 100%;
+  filter: drop-shadow(0 1px 1px #fff) drop-shadow(0 3px 2px #16272766);
+}
+#game-root #region-panel .ds-label { display: grid; gap: 4px; padding-block: 7px; white-space: normal; }
+#game-root #region-panel .ds-label b { font: 900 var(--fs-sm)/1.2 var(--font); overflow-wrap: anywhere; }
+#game-root #region-panel .ds-label span { font: 750 var(--fs-xs)/1.3 var(--font); color: #445955; }
+#game-root #region-panel .ds-arrow {
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  color: #142930;
+  background: var(--jp-mint);
+  font: 900 23px/1 var(--font);
+}
+#game-root #region-panel .ds-rank {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font: 800 var(--fs-xs)/1.2 var(--font);
+  color: #47565c;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #region-panel .ds-rank .rep-bar { flex: 1; margin: 0; min-width: 12px; height: 8px; }
+#game-root #region-panel .ds-rank .rep-chip { font-weight: 850; }
+#game-root #region-panel .rep-changes { margin-top: 0; }
+#game-root #region-panel .ds-rules { color: #384949; font: 700 var(--fs-sm)/1.4 var(--font); }
+#game-root #region-panel .ds-rules summary { cursor: pointer; font-weight: 900; padding-block: 12px; min-height: 44px; }
+#game-root #region-panel .ds-rules p { margin: 4px 0 10px; }
+
+/* A postcard above the next decision. Only the person overlaps the
+   painting. Reading text always has a solid surface, even in dark scenery. */
+#game-root #modal-body .ds-guide {
+  --ds-seam: #b4a485;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  color: #183138;
+  font: 700 var(--fs-sm)/1.42 var(--font);
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .ds-postcard {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  align-items: end;
+  grid-template-columns: minmax(80px, 32%) minmax(0, 1fr);
+  border-radius: 18px;
+  background: var(--ds-paper);
+  border: 2px solid #203438;
+  box-shadow: 0 3px #14202b30;
+  overflow: hidden;
+  min-height: clamp(103px, 17svh, 160px);
+}
+#game-root #modal-body .ds-view {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(to top, #0a292d59, transparent 55%), var(--ds-image) 68% center / var(--ds-fit) no-repeat,
+    linear-gradient(145deg, #ffffff8c, var(--ds-paper));
+  box-shadow: inset 0 -2px #ffffff45;
+}
+#game-root #modal-body .ds-portrait {
+  display: grid;
+  place-items: end center;
+  padding: 4px;
+  filter: drop-shadow(0 2px 2px #fff7e7) drop-shadow(0 4px 3px #182f36a0);
+}
+#game-root #modal-body .ds-portrait img {
+  width: clamp(80px, 29vw, 140px);
+  height: clamp(90px, 16svh, 150px);
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+#game-root #modal-body .ds-name {
+  justify-self: end;
+  padding: 4px 12px;
+  margin: 8px;
+  border: 1.5px solid #263434;
+  border-radius: 11px;
+  background: #fff8e9;
+  color: #183238;
+  box-shadow: 0 2px 0 #1a34395c;
+  font: 950 var(--fs-sm)/1.25 var(--font);
+}
+#game-root #modal-body .ds-copy { display: grid; gap: 7px; min-width: 0; align-content: center; }
+#game-root #modal-body .ds-copy h3 {
+  margin: 0;
+  padding: 0;
+  color: #142833;
+  font: 950 var(--fs-lg)/1.17 var(--font);
+  text-wrap: balance;
+}
+#game-root #modal-body .ds-status {
+  color: var(--ds-ink);
+  background: var(--ds-paper);
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font: 900 var(--fs-xs)/1.3 var(--font);
+}
+#game-root #modal-body .ds-guide p { margin: 0; text-wrap: pretty; }
+#game-root #modal-body .ds-guide .ds-hint { color: #495c58; font-size: var(--fs-xs); }
+#game-root #modal-body :is(.ds-guide button, .ds-objective button) {
+  color: #143737;
+  font: 900 var(--fs-sm)/1.18 var(--font);
+  min-height: 46px;
+  min-width: 0;
+  white-space: normal;
+  padding: 8px;
+  text-wrap: balance;
+  border-radius: 13px;
+  border: 1.5px solid #335559;
+  background: #fffaf0;
+  box-shadow: inset 0 1px #ffffffad, 0 2px #24444a38;
+}
+#game-root #modal-body .ds-copy :is(.ds-primary, .ds-other),
+#game-root #modal-body .ds-objective [data-first-step] {
+  min-height: 50px;
+  color: #112831;
+  background: linear-gradient(177deg, #b0ebbe, #8edbae 76%);
+  border: 2px solid #152937;
+  box-shadow: inset 0 2px #ffffff80, 0 3px #305850;
+  margin: 3px 0;
+}
+#game-root #modal-body .ds-copy .ds-other { background: #e0f4de; }
+#game-root #modal-body .ds-other span { display: block; font-size: var(--fs-xs); font-weight: 750; margin-bottom: 3px; }
+#game-root #modal-body :is(.ds-unlock, .ds-promise) {
+  display: block;
+  background: #fff0c9;
+  border: 1px solid #d1b677;
+  border-radius: 12px;
+  color: #473718;
+  font: 720 var(--fs-xs)/1.4 var(--font);
+  padding: 9px 12px;
+}
+#game-root #modal-body :is(.ds-unlock, .ds-promise) b { display: block; color: #6c4b14; font-weight: 950; }
+#game-root #modal-body .ds-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(86px, 100%), 1fr));
+  gap: 6px;
+}
+#game-root #modal-body .ds-links button { font-size: var(--fs-xs); }
+#game-root #modal-body .ds-standing {
+  display: grid;
+  gap: 5px;
+  padding-block: 10px 2px;
+  border-top: 1px dashed var(--ds-seam);
+  font-size: var(--fs-xs);
+  color: #415956;
+}
+#game-root #modal-body .ds-standing div { display: flex; gap: 4px 12px; justify-content: space-between; flex-wrap: wrap; }
+#game-root #modal-body .ds-standing progress { display: block; width: 100%; height: 9px; accent-color: #28705d; }
+#game-root #modal-body .ds-error:empty { display: none; }
+#game-root #modal-body .ds-error:not(:empty) { margin: 7px 0; color: #843824; font-weight: 800; grid-column: 1 / -1; }
+#game-root #modal-body .ds-link-name { display: none; }
+@media (min-width: 680px) {
+  #game-root #modal-body .ds-guide { grid-template-columns: minmax(0, .95fr) minmax(0, 1.2fr); gap: 15px; }
+  #game-root #modal-body .ds-postcard { grid-template-columns: minmax(0, 1fr); }
+  #game-root #modal-body .ds-portrait { align-self: end; padding: 4px 2px 0; }
+  #game-root #modal-body .ds-name { margin: 4px auto 7px; text-align: center; }
+  #game-root #modal-body .ds-unlock,
+  #game-root #modal-body .ds-links,
+  #game-root #modal-body .ds-standing { grid-column: 1 / -1; }
+  #game-root #modal-body .ds-link-name { display: inline; }
+}
+
+/* A story is credited to the right NPC even when several jobs use the
+   same speaker. The portrait can fall back to the game's 3D model. */
+#game-root #modal-body .ds-context {
+  display: flex;
+  gap: 3px 10px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--ds-ink);
+  border-bottom: 1px dashed #bba98e;
+  padding: 1px 2px 7px;
+  font: 800 var(--fs-xs)/1.25 var(--font);
+}
+#game-root #modal-body .ds-context b { color: #142d34; font-size: var(--fs-sm); font-weight: 950; }
+#game-root #modal-body .talk[data-stage] .talk-line.has-portrait {
+  grid-template-columns: clamp(74px, 21vw, 110px) minmax(0, 1fr);
+  gap: 12px;
+}
+#game-root #modal-body .talk[data-stage] .dlg-portrait {
+  align-self: start;
+  border-radius: 15px;
+  border: 1.5px solid #233638;
+  padding: 6px 1px;
+  background: var(--ds-paper) var(--ds-image) center / var(--ds-fit) no-repeat;
+  box-shadow: 0 2px #23363835, inset 0 2px #ffffff8a;
+}
+#game-root #modal-body .talk[data-stage] .dlg-portrait::before {
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse, #fff9dfdd 10%, #fff6e073 51%, transparent 79%);
+}
+#game-root #modal-body .talk[data-stage] .dlg-portrait img { filter: drop-shadow(0 2px 1px #21343940); }
+#game-root #modal-body .ds-objective {
+  display: flex;
+  gap: 7px;
+  padding: 9px 10px;
+  align-items: center;
+  background: #e8f2e3;
+  border: 1px solid #8ca793;
+  border-radius: 12px;
+  flex-wrap: wrap;
+  color: #163636;
+  font: 750 var(--fs-xs)/1.32 var(--font);
+}
+#game-root #modal-body .ds-objective div { display: grid; gap: 3px; flex: 2 1 160px; }
+#game-root #modal-body .ds-objective b { font-size: var(--fs-sm); font-weight: 900; }
+#game-root #modal-body .ds-objective [data-first-step] { flex: 1 1 84px; min-height: 46px; }
+#game-root #modal-body .talk[data-stage] .talk-echo { margin-top: 0; }
+#game-root #modal-body .talk[data-stage] :is(.dialogue-option, .dlg-bye) { min-height: 44px; }
+#game-root #notice-lane .nl-card.nl-arrival {
+  background: linear-gradient(to right, #ffefc3, #fff8e8);
+  border-color: #192f36;
+}
+#game-root #notice-lane .nl-card.nl-arrival .nl-text {
+  display: block;
+  line-height: 1.22;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+#game-root #notice-lane .nl-card.nl-arrival .nl-act {
+  font-weight: 900;
+  padding: 4px 10px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  #game-root #notice-lane .nl-arrival .nl-chip { display: none; }
+  #game-root #notice-lane .nl-arrival .nl-text b { display: block; }
+}
+
+/* The player has just tapped the reply. In short landscape, make room for
+   the actual offer and response without shrinking either button. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #game-root #sidepanel.phone-enhanced .pd-tools[data-tab="quests"],
+  #game-root #sidepanel.phone-enhanced #panel-subtabs + .pd-tools[data-tab="quests"] { padding: 0 1px 2px; margin-bottom: 2px; }
+  #game-root #region-panel { gap: 6px; }
+  #game-root #region-panel .here .ds-mini { min-height: 64px; }
+  #game-root #region-panel .here .ds-mini img { height: 58px; }
+  #game-root #region-panel .rep-row { gap: 5px 7px; padding: 6px; }
+  #game-root #modal-body .talk[data-stage] { gap: 5px; }
+  #game-root #modal-body .talk[data-stage] .talk-echo { display: none; }
+  #game-root #modal-body .talk[data-stage] .talk-line.has-portrait { grid-template-columns: 64px 1fr; }
+  #game-root #modal-body .talk[data-stage] .dlg-portrait { padding-block: 1px; }
+  #game-root #modal-body .talk[data-stage] .dlg-words { padding: 6px 10px; }
+  #game-root #modal-body .talk[data-stage] .ds-context { padding-bottom: 4px; }
+  #game-root #modal-body .talk[data-stage] .ds-objective { padding: 2px 7px; }
+  #game-root #modal-body .ds-objective div { flex: 3 1 210px; }
+  #game-root #modal-body :is(.ds-promise, .ds-unlock) { padding: 5px 8px; }
+  #game-root #modal-body :is(.ds-promise, .ds-unlock) b { display: inline; margin-inline-end: 4px; }
+  #game-root #modal-body .ds-guide { gap: 9px; }
+  #game-root #modal-body .ds-postcard { min-height: 0; }
+  #game-root #modal-body .ds-copy { gap: 4px; }
+  #game-root #modal-body .ds-copy h3 { font-size: var(--fs-md); }
+}
+@media (min-width: 610px) and (max-height: 500px) {
+  #game-root #modal-body .talk[data-stage="offer"] { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  #game-root #modal-body .talk[data-stage="offer"] :is(.talk-line, .ds-context, .ds-promise) { grid-column: 1 / -1; }
+  #game-root #modal-body .talk[data-stage="offer"] .talk-options { grid-template-columns: minmax(0, 1fr); }
+}
+#game-root :is(#region-panel, #panel-view-quests, #modal-body) :is(.ds-guide button, .ds-objective button, .ds-filters button, .ds-contact, .ds-read, .ds-map, .ds-rules summary, .panel-list-empty button):focus-visible {
+  outline: 3px solid #125f59;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  #game-root #region-panel :is(.ds-contact, .ds-map, .ds-filters button:not([aria-pressed="true"])):hover,
+  #game-root #quest-panel .ds-read:hover,
+  #game-root #modal-body :is(.ds-links button, .ds-copy button, .ds-objective button):hover {
+    border-color: #214641;
+    box-shadow: inset 0 0 0 2px #4d9d82, 0 2px #14202b30;
+  }
+}
+#game-root #region-panel :is(.ds-contact, .ds-map):active,
+#game-root #modal-body :is(.ds-guide button, .ds-objective button):active { translate: 0 2px; box-shadow: none; }

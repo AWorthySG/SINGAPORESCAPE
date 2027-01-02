@@ -11,7 +11,7 @@
 // (which change as you play) are gathered afresh on each search, from the
 // ~30 bag slots, the bank and what you wear.
 import { SKILLS } from '../data/skills.js';
-import { QUESTS } from '../data/quests.js';
+import { QUESTS, questKeywords } from '../data/quests.js';
 import { getNpc } from '../data/npcs.js';
 import { getItem, ITEMS } from '../data/items.js';
 import { POTIONS } from '../data/trades.js';
@@ -111,7 +111,7 @@ export function staticEntries() {
     if (s.hidden) continue;
     out.push({ kind: 'skill', id: s.id, label: s.name, words: SKILL_WORDS[s.id] || '', icon: { skill: s.id }, go: GO_SKILLS.includes(s.id) });
   }
-  for (const q of QUESTS) out.push({ kind: 'quest', id: q.id, label: q.name, words: 'quest', icon: { tab: 'quests' } });
+  for (const q of QUESTS) out.push({ kind: 'quest', id: q.id, label: q.name, words: questKeywords(q), region: q.region, icon: { tab: 'quests' } });
   for (const id of CODEX_IDS) {
     const d = getNpc(id);
     out.push({ kind: 'monster', id, label: d.name, words: d.boss ? 'boss' : '', icon: { skill: 'slayer' }, boss: !!d.boss, level: d.level || 1 });

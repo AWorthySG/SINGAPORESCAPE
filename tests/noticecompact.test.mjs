@@ -109,3 +109,15 @@ test('a Golden hours reminder moves to the log during combat without removing a 
   lane.push(reminder);
   assert.equal(lane.has('banner'), true);
 });
+
+test('an arrival gets time to read over general tips and never covers a boss warning', () => {
+  const q = new NoticeLane({}).queue;
+  q.push({ kind: 'note', html: 'New tree', priority: 1 });
+  const arrival = q.push({ kind: 'arrival', html: 'First quest', priority: 3, ttl: 8500 });
+  assert.equal(q.visible()[0], arrival);
+  assert.equal(laneTtl(arrival, 4), 8500);
+  q.setWarning(true, 150);
+  const warning = q.push({ kind: 'boss-warning', html: 'Move now', priority: 5 });
+  assert.deepEqual(q.visible(), [warning]);
+  assert.ok(q.queued().includes(arrival));
+});

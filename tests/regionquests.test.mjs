@@ -375,3 +375,26 @@ test('auto quest can start and hand in a region line', () => {
   g._autoQuestTalk(kg.id, g.npcs.find((n) => n.npcId === kg.giver));
   assert.equal(g.quests[kg.id].step, 2);
 });
+
+test('each district has a personal first clue and keeps its own dialogue actions', () => {
+  const g = newGame();
+  g.fightLevel = () => 5000;
+  const voices = new Set();
+  for (const line of REGION_LINES) {
+    const npc = g._rqGivers[line.giver];
+    const tree = regionDialogue(g, npc, line.id);
+    const offer = tree.offer;
+    const yes = offer.options.find(o => o.action === 'rq:start:' + line.id);
+    assert.equal(offer.storyRegion, line.region);
+    assert.equal(yes.next, 'accepted');
+    assert.ok(offer.options.some(o => !o.action && o.next === 'end'));
+    g.handleDialogueAction(yes.action);
+    const next = tree[yes.next];
+    assert.equal(next.storyRegion, line.region);
+    assert.equal(next.text, line.accepted);
+    assert.ok(next.options.some(o => o.next === 'end'));
+    assert.doesNotMatch(next.text, /How is it going/);
+    voices.add(next.text);
+  }
+  assert.equal(voices.size, REGION_LINES.length);
+});

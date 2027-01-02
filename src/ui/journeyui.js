@@ -2,6 +2,7 @@ import {
   chooseFirstJourney, chooseFirstDestination, firstJourneyGoal, journeyStep,
   FIRST_JOURNEY_PLACES, FIRST_JOURNEY_REWARD, FIRST_JOURNEY_TITLE, resumeFirstJourney, skipFirstJourney,
 } from '../game/firstjourney.js';
+import { DISTRICT_STORIES } from '../data/regionQuests.js';
 import { bestSource, runGoal } from '../game/whatnext.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { openBossPractice } from './bosspracticeui.js';
@@ -13,7 +14,7 @@ const PLACES = {
   Chinatown: ['chinatown', 'Visit the market and meet Madam Tan.'],
 };
 
-function revealJourney(ui) {
+export function revealJourney(ui) {
   if (ui.phoneField?.readingGoals?.()) ui.phoneField.close();
   if (ui._touchLayout?.matches && !ui._collapse?.panelPinned) ui._closeSidePanel?.();
 }
@@ -77,7 +78,12 @@ export function openFirstJourney(ui) {
       };
     }
     if (phase === 'done') {
-      hint.textContent = `You finished your first quest and earned ${FIRST_JOURNEY_REWARD} coins. You can find more quests in the Journal.`;
+      hint.textContent = `You finished your first quest and earned ${FIRST_JOURNEY_REWARD} coins.`;
+      const story = DISTRICT_STORIES.get(j.destination);
+      if (story && !game.world?.country) {
+        choice(story.name, `Explore the story in ${story.region}.`, 'places/street-district-' + PLACES[j.destination][0],
+          () => ui.openDistrictGuide?.(story.region, { back: () => openFirstJourney(ui), backLabel: 'First quest' }));
+      }
       return;
     }
     if (phase === 'skipped') {
@@ -145,12 +151,17 @@ const esc = (value) => String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&a
 export function installJourneyNotices(ui) {
   ui.game.bus.on('firstjourney', phase => {
     if (phase !== 'done') return;
-    ui.lane?.push({ kind: 'note', key: 'first-journey-complete', priority: 2, ttl: 9500,
-      html: `<b>First quest complete</b> · You earned ${FIRST_JOURNEY_REWARD} coins.` });
+    const story = DISTRICT_STORIES.get(ui.game.firstJourney?.destination);
+    const action = story ? ` <button type="button" class="nl-act" data-act="arrival-story" aria-label="Local story in ${esc(story.region)}">Local story</button>` : '';
+    ui.lane?.push({ kind: 'arrival', icon: 'tab-quests', key: 'first-journey-complete', priority: 3, ttl: 8500,
+      html: `<b>First quest</b> · +${FIRST_JOURNEY_REWARD} coins${action}` });
   });
   const previous = ui.noticeAct;
   ui.noticeAct = (action) => {
-    if (action === 'resume-task' || action === 'dismiss-resume') {
+    if (action === 'arrival-story') {
+      const j = ui.game.firstJourney;
+      if (j?.phase === 'done') ui.openDistrictGuide?.(j.destination);
+    } else if (action === 'resume-task' || action === 'dismiss-resume') {
       if (finishResumeTask(ui.game, action === 'resume-task') || action === 'dismiss-resume') ui.lane?.dismissTag('resume-task');
     } else if (action.startsWith('practice:')) openBossPractice(ui, action.slice(9));
     else if (action.startsWith('unlock:')) {

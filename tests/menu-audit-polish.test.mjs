@@ -5,7 +5,12 @@ import { Game } from '../src/game/game.js';
 import { classJobsFor, classJobsReady, freshClassJobs } from '../src/game/classquests.js';
 import { PANEL_TABS, UI } from '../src/ui/ui.js';
 import { pathJournalHTML } from '../src/ui/pathui.js';
-import { questObjectiveAmount } from '../src/ui/questjournal.js';
+import { QUESTS } from '../src/data/quests.js';
+import { searchCommands } from '../src/game/cmdindex.js';
+import { searchAll } from '../src/game/encyclopedia.js';
+import { searchResultsHTML } from '../src/ui/searchui.js';
+import { entryVerbs } from '../src/ui/cmdsearch.js';
+import { questObjectiveAmount, otherJournalMatches } from '../src/ui/questjournal.js';
 
 function withDocument(doc, check) {
   const original = globalThis.document;
@@ -230,4 +235,42 @@ test('the opening Journal gives the first task its own action before the queue',
   assert.match(html, /wn-journey[\s\S]*?>Pick a task<\/button>/);
   assert.ok(html.indexOf('>Pick a task<') < html.indexOf('class="journal-plan"'));
   assert.doesNotMatch(html, /data-wn-journey>Options/);
+});
+
+test('remembering the person, place or title finds the same quest across statuses and search surfaces', () => {
+  const game = new Game();
+  const q = QUESTS.find(d => d.id === 'rq_chinatown');
+  const lists = { active: [], notStarted: [q], done: [], classJobs: [] };
+  for (const query of ['Madam Tan', 'Chinatown', 'Lanterns of Pagoda Street', 'Tan lanterns']) {
+    const words = query.toLowerCase().split(' ');
+    assert.deepEqual(otherJournalMatches({ lists, id: 'active' }, words), [{ key: 'notStarted', name: 'Not started', count: 1 }]);
+    assert.ok(searchCommands(game, query).some(e => e.kind === 'quest' && e.id === q.id), query);
+    assert.ok(searchAll(game, query).quests.some(e => e.id === q.id), query);
+  }
+  lists.done.push(lists.notStarted.pop());
+  assert.equal(otherJournalMatches({ lists, id: 'notStarted' }, ['tan'])[0].key, 'done');
+  assert.deepEqual(otherJournalMatches({ lists, id: 'done' }, ['tan']), []);
+  const town = searchAll(game, 'Jia Min').quests;
+  assert.ok(town.some(row => row.id === 'town_tea_under_the_verandah'));
+  game.jobClass = 'swordsman';
+  game.fightLevel = () => 3;
+  const high = searchCommands(game, 'The Highest Hill').find(e => e.id === 'rq_bukit_timah');
+  assert.deepEqual(entryVerbs(game, high), ['Journal']);
+  const html = searchResultsHTML({ game }, 'The Highest Hill');
+  assert.match(html, /Fight level 14 needed/);
+  assert.doesNotMatch(html, /data-questgo="rq_bukit_timah"/);
+});
+
+test('the active story card separates the step number from one measured objective', () => {
+  const game = new Game();
+  game.quests.rq_chinatown = { state: 'active', step: 0, n: 2 };
+  game.zonesVisited.add('Chinatown');
+  const questPanel = { querySelector: () => null, querySelectorAll: () => [] };
+  UI.prototype.renderQuestPanel.call({ game, el: { questPanel }, _panelHidden: () => false, _filterPanelList() {} });
+  const card = questPanel.innerHTML.slice(questPanel.innerHTML.indexOf('data-quest="rq_chinatown"')).split('</article>')[0];
+  assert.match(card, /Madam Tan · Chinatown/);
+  assert.match(card, /Step 1\/4/);
+  assert.equal(card.match(/2\/5/g)?.length, 1);
+  assert.match(card, /progress[^>]+value="2" max="5"/);
+  assert.match(card, /data-district="Chinatown"/);
 });

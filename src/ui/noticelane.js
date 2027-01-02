@@ -21,7 +21,7 @@ export const LANE_LIST_MS = 8000;
 /** How long a showing card stays up: its own time, but no more than the cycle
  *  while others wait (tips, which need reading, keep theirs). Pure, for the tests. */
 export function laneTtl(item, waiting) {
-  if (!waiting || item.kind === 'tip') return item.ttl;
+  if (!waiting || item.kind === 'tip' || item.kind === 'arrival') return item.ttl;
   return Math.min(item.ttl, item.kind === 'celebration' || item.kind === 'boss-warning' ? 4300 : LANE_CYCLE_MS);
 }
 

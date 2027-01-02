@@ -1,5 +1,6 @@
 import { speakerModel } from './speakerModel.js';
 import { speakerArt } from './storyui.js';
+import { districtStory, storyScene, takeStoryStep } from './districtguide.js';
 import { easeHeight } from './motion.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -11,6 +12,23 @@ export function farewellSplit(options = []) {
   const last = options.at(-1);
   const bye = options.length > 1 && last && !last.action && (!last.next || last.next === 'end') ? last : null;
   return { main: bye ? options.slice(0, -1) : options, bye };
+}
+
+function storyContext(story) {
+  if (!story) return '';
+  const { line, status, active } = story;
+  const caption = active ? status : line.region;
+  return `<header class="ds-context"><b>${esc(line.name)}</b><span>${esc(caption)}</span></header>`;
+}
+
+function storyTask(story, id, auto) {
+  if (!story) return '';
+  if (id === 'offer') return `<div class="ds-promise"><b>When you finish</b> ${esc(story.line.unlock.text)}.</div>`;
+  if (!story.active || id !== 'accepted') return '';
+  return `<div class="ds-objective"><div><b>${esc(story.step.text)}</b>
+    ${story.fight ? '<span>Auto Battle starts on arrival.</span>' : ''}</div>
+    ${!auto && story.action ? `<button type="button" data-first-step>${esc(story.action)}</button>` : ''}
+    <p class="ds-error" role="status"></p></div>`;
 }
 
 /** Present the NPC's existing dialogue tree through native reply buttons. */
@@ -29,11 +47,15 @@ export function openConversation(ui, npc, tree) {
     const art = guest ? null : portrait;
     const render = (body) => {
       const pic = art ? `<span class="dlg-portrait" aria-hidden="true"><img alt="" width="72" height="72" src="${esc(art.src)}"></span>` : '';
-      body.innerHTML = `<section class="talk">
+      const story = !guest && node.storyRegion ? districtStory(ui.game, node.storyRegion) : null;
+      const scene = story ? ` data-stage="${esc(id)}" style="${storyScene(story.line.region)}"` : '';
+      body.innerHTML = `<section class="talk"${scene}>
+        ${storyContext(story)}
         ${reply ? `<p class="talk-echo"><b>You</b> <span>${esc(reply)}</span></p>` : ''}
         <div class="dialogue talk-line${art ? ' has-portrait' : ''}">
           ${pic}<div class="dlg-words" tabindex="-1">${guest ? `<p class="talk-speaker">${esc(node.speaker)}</p>` : ''}<p class="talk-copy">${esc(node.text)}</p></div>
         </div>
+        ${storyTask(story, id, ui.game?.autoQuest)}
         <div class="dialogue-options talk-options" role="group" aria-label="Replies"></div>
       </section>`;
       const talk = body.querySelector('.talk'), options = talk.querySelector('.talk-options');
@@ -48,6 +70,16 @@ export function openConversation(ui, npc, tree) {
       }
       const { main, bye } = farewellSplit(node.options);
       let picked = false;
+      talk.querySelector('[data-first-step]')?.addEventListener('click', () => {
+        if (picked || ui.modal?.render !== render) return;
+        if (takeStoryStep(ui, story, () => ui.openDistrictGuide(story.line.region))) {
+          picked = true;
+          return;
+        }
+        if (ui.modal?.render !== render) return;
+        if (districtStory(ui.game, story.line.region)?.key !== story.key) { show('start'); return; }
+        talk.querySelector('.ds-error').textContent = 'You can’t set off just now. The next step is in your Journal.';
+      });
       const button = (option, isBye = false) => {
         const b = document.createElement('button');
         b.type = 'button';

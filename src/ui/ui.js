@@ -51,7 +51,7 @@ import { installEconomyUI, coinRerollButton } from './economyui.js';
 import { installStoryUI } from './storyui.js';
 import { installOverheadHud } from './overheadhud.js';
 import { openConversation } from './dialogueui.js';
-import { renderQuestJournal } from './questjournal.js';
+import { journalResults, renderQuestJournal } from './questjournal.js';
 import { restoreQueueEdit } from './questqueue.js';
 import { classJobLine } from '../game/classquests.js';
 import { deferSlotArt, placeSlots, rememberViewportRows, showViewportRows, watchBagWindow } from './slotgrid.js';
@@ -2111,6 +2111,12 @@ export class UI {
     }
     this._renderSubtabs(tab, view);
     this.phoneDock?.show(tab);
+    // Reuse the same search button beside the two phone shortcuts. The
+    // landscape panel has room for the current story as soon as it opens.
+    if (tab === 'quests' && this._journalSearch && this.el.sidepanel?.classList.contains('phone-enhanced')) {
+      const row = this.el.sidepanel.querySelector('.pd-tools[data-tab="quests"]');
+      if (row && !row.hidden) row.append(this._journalSearch);
+    }
     this._catchUpPanels();   // before the view's scroll is put back, so it lands on what will show
     if (view === 'stats') this.renderStatsPanel();   // it only redraws while showing, so bring it up to date
     if (view === 'passives') this._renderClassPassives();
@@ -2699,7 +2705,9 @@ export class UI {
         for (const heading of list.querySelectorAll('[data-filter-heading]')) heading.hidden = active && !groups.has(heading.dataset.filterHeading);
         const jumps = panel.querySelector('#skills-jump');
         if (jumps) jumps.hidden = active;
-        panel.querySelector('.panel-list-empty').hidden = !active || visible > 0;
+        const empty = panel.querySelector('.panel-list-empty');
+        if (view === 'quests') journalResults(this, panel, input, empty, terms, visible);
+        else empty.hidden = !active || visible > 0;
       };
       input.addEventListener('input', tools._apply);
       select?.addEventListener('change', tools._apply);

@@ -17,7 +17,7 @@
 import { ITEMS, getItem } from '../data/items.js';
 import { getNpc, NPCS } from '../data/npcs.js';
 import { SKILLS, SKILL_BY_ID } from '../data/skills.js';
-import { QUESTS } from '../data/quests.js';
+import { QUESTS, questKeywords, questLevelNeeded } from '../data/quests.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { REGION_LINES, REGION_SHOPS, REGION_GIVERS } from '../data/regionQuests.js';
 import { SHOPS } from '../data/shops.js';
@@ -82,7 +82,7 @@ export function lookupIndex() {
   for (const id of Object.keys(ITEMS)) if (id !== 'coins') add({ kind: 'item', id, label: getItem(id).name });
   for (const id of CODEX_IDS) { const d = getNpc(id); add({ kind: 'monster', id, label: d.name, words: d.boss ? 'boss' : '', boss: !!d.boss, level: d.level || 1 }); }
   for (const s of SKILLS) if (!s.hidden) add({ kind: 'skill', id: s.id, label: s.name, words: `${SKILL_WORDS[s.id] || ''} skill train unlock` });
-  for (const q of QUESTS) add({ kind: 'quest', id: q.id, label: q.name, words: 'quest' });
+  for (const q of QUESTS) add({ kind: 'quest', id: q.id, label: q.name, words: questKeywords(q), region: q.region });
   for (const a of ACHIEVEMENTS) add({ kind: 'achievement', id: a.id, label: a.name, words: `award achievement ${a.cat} ${a.desc}` });
   const story = new Set(QUESTS.map((q) => q.id));   // the region quests are mostly in QUESTS already
   for (const l of REGION_LINES) if (!story.has(l.id)) add({ kind: 'quest', id: l.id, label: l.name, words: `quest ${l.region}`, region: l.region });
@@ -310,7 +310,11 @@ export function lookupSub(game, e) {
       const st = game?.quests?.[e.id]?.state;
       const q = QUESTS.find((x) => x.id === e.id) || REGION_LINES.find((x) => x.id === e.id);
       // Its first sentence: the rest (level, reward) is on the quest's own page.
-      return `${e.region ? `Quest in ${e.region}` : 'Quest'} · ${st === 'done' ? 'done' : st === 'active' ? 'in progress' : 'not started'} · ${String(q?.desc || '').split(/(?<=[.!?])\s/)[0]}`;
+      const intro = String(q?.desc || '');
+      const line = e.region && intro.startsWith(e.region) ? intro.slice(e.region.length).replace(/^[.:]\s*/, '') : intro;
+      const level = questLevelNeeded(game, e.id);
+      const status = level ? `Fight level ${level} needed` : st === 'done' ? 'done' : st === 'active' ? 'in progress' : 'not started';
+      return [e.region ? `Quest in ${e.region}` : 'Quest', q?.giverName, status, line.split(/(?<=[.!?])\s/)[0]].filter(Boolean).join(' · ');
     }
     case 'shop': {
       const sh = SHOPS[e.id] || REGION_SHOPS[e.id], k = shopKeeper(e.id);

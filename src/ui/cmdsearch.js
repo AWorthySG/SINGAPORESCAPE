@@ -9,7 +9,7 @@ import { searchCommands, itemVerb, CMD_LIMIT } from '../game/cmdindex.js';
 import { QB_ACTIONS, runQuickAction, goSkill, lifeCommandLabel } from '../game/quickbar.js';
 import { regionInfo } from '../game/regioninfo.js';
 import { getItem } from '../data/items.js';
-import { QUESTS } from '../data/quests.js';
+import { QUESTS, questLevelNeeded } from '../data/quests.js';
 import { qbIconHTML, typing } from './quickbar.js';
 import { openEntry, openSearch } from './encyclopediaui.js';
 import { lookupSub, shopKeeper } from '../game/lookup.js';
@@ -34,7 +34,12 @@ export function entrySub(game, e) {
       return on === null ? 'Action' : `Action · ${on ? 'on' : 'off'}`;
     }
     case 'skill': case 'monster': return lookupSub(game, e);   // a skill's next unlock, where a monster lives
-    case 'quest': { const st = game?.quests?.[e.id]?.state; return `Quest · ${st === 'done' ? 'done' : st === 'active' ? 'in progress' : 'not started'}`; }
+    case 'quest': {
+      const st = game?.quests?.[e.id]?.state;
+      const level = questLevelNeeded(game, e.id);
+      const status = level ? `Fight level ${level} needed` : st === 'done' ? 'done' : st === 'active' ? 'in progress' : 'not started';
+      return ['Quest', e.region, status].filter(Boolean).join(' · ');
+    }
     case 'place': return 'Place';
     case 'item': if (e.lookup) return `Item · ${lookupSub(game, e)}`;
       return ['Item', e.bag && `bag ×${e.bag}`, e.worn && 'worn', e.bank && `bank ×${e.bank}`].filter(Boolean).join(' · ');
@@ -54,7 +59,7 @@ export function entryVerbs(game, e) {
       return [{ eat: 'Eat', potion: 'Drink', equip: 'Equip', home: 'Teleport', grave: 'Teleport' }[e.id] || 'Go'];
     }
     case 'skill': return e.go ? ['Guide', 'Go'] : ['Guide'];
-    case 'quest': return game?.quests?.[e.id]?.state === 'done' ? ['Journal'] : ['Go', 'Journal'];
+    case 'quest': return game?.quests?.[e.id]?.state === 'done' || questLevelNeeded(game, e.id) ? ['Journal'] : ['Go', 'Journal'];
     case 'place': return ['Go', 'Map'];
     case 'monster': return ['Codex'];
     case 'achievement': return ['Awards'];

@@ -5,7 +5,7 @@ import { courseQuestPayout, QUEST_PAYOUTS } from './questRewards.js';
 // quest-point value awarded on completion (see game.questPoints()).
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD, LIFE_GRAD, LIFE_GRAD_ADV, LIFE_GRAD_WILD } from './lifeskills.js';
 import { countBones } from './bones.js';
-import { REGION_QUEST_META } from './regionQuests.js';
+import { REGION_QUEST_META, REGION_LINES } from './regionQuests.js';
 import { resourceLevel } from './resourcelevels.js';
 
 // Quest points needed before the Kampong Guide offers the grandmaster capstone.
@@ -14,6 +14,21 @@ export const CHAMPION_QP = 6;
 // Karma thresholds for the redemption / corruption arc.
 export const REDEMPTION_GOAL = 30; // good karma to atone
 export const CORRUPTION_GOAL = 25; // evil karma to fully corrupt
+
+// A player may remember a person or a street before the name of the story.
+// The Journal, Search all and command menu use the same names.
+export function questKeywords(q) {
+  return [q.giverName, q.region, 'quest', q.name].filter(Boolean).join(' ');
+}
+
+// Search only needs to know the gate. Asking the travel engine for a
+// destination on every keystroke could spawn a story's named opponent.
+const levels = new Map(REGION_LINES.map(line => [line.id, line.level]));
+export function questLevelNeeded(game, id) {
+  const level = levels.get(id);
+  if (!level || !game?.jobClass || game.quests?.[id]?.state !== 'notStarted') return 0;
+  return game.fightLevel() < level ? level : 0;
+}
 
 // Shared progress label for a staged life-skills course.
 function stageProgress(g, key, stages) {

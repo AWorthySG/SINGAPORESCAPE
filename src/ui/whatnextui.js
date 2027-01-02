@@ -11,7 +11,8 @@ import { whatNext, packUpgrades, firstPackUpgrade } from '../game/whatnext.js';
 import { qualityName } from '../game/loot.js';
 import { refineTag } from '../game/refine.js';
 import { gearMarkIcon } from './gearmarkui.js';
-import { glyphArtHTML } from '../render/icons.js';
+import { glyphArtHTML, skillIconSVG, tabIconSVG } from '../render/icons.js';
+import { storyPortrait } from './districtguide.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // A timer that never keeps Node (the headless tests) waiting; straight away without timers.
@@ -56,6 +57,18 @@ function afterFight(ui, run, recheckMs = FIGHT_RECHECK_MS) {
   };
 }
 
+function suggestionArt(g) {
+  switch (g.kind) {
+    case 'district': return storyPortrait(g.giver, 48);
+    case 'skill': return skillIconSVG(g.skill, 32);
+    case 'fight': return tabIconSVG('combat', 32);
+    case 'gear': return tabIconSVG('equipment', 32);
+    case 'quest': return tabIconSVG('quests', 32);
+    case 'purse': return glyphArtHTML('ui-places', '', 32);
+    default: return glyphArtHTML('ui-objective', '&#9733;', 30);
+  }
+}
+
 /** The journal card (a string; '' when there is nothing to suggest). */
 export function whatNextHTML(game, goals = whatNext(game), { disclosure = false, open = false } = {}) {
   const paused = game?.firstJourney?.phase === 'skipped' && game.firstJourney.paused;
@@ -68,11 +81,11 @@ export function whatNextHTML(game, goals = whatNext(game), { disclosure = false,
   goals.forEach((g, i) => {
     const journey = g.kind === 'journey';
     const steps = journey && ['field', 'bank'].includes(game.firstJourney?.phase);
-    const icon = journey ? glyphArtHTML('ui-objective', '&#9733;', 24) : g.icon;
+    const icon = suggestionArt(g);
     html += `<div class="quest-row can-go wn-row wn-${g.kind}" data-wn="${i}"><div class="q-foot">`
       + `<span class="wn-ic" aria-hidden="true">${icon}</span>`
       + `<span class="wn-text"><b>${esc(g.title)}</b><span class="q-desc">${journey ? 'Step ' + g.step + ' of 3 · ' : ''}${esc(g.text)}</span></span>`
-      + `<button class="q-go wn-go" data-wn="${i}">${esc(g.go)}</button>`
+      + `<button class="q-go wn-go" data-wn="${i}"${g.kind === 'district' ? ' aria-haspopup="dialog" aria-label="View ' + esc(g.title) + '"' : ''}>${esc(g.go)}</button>`
       + (g.kind === 'resume' ? '<button class="q-go" data-wn-dismiss>Dismiss</button>' : '')
       + (steps ? '<button class="q-go" data-wn-journey>Quest steps</button>' : '') + '</div></div>';
   });
@@ -122,7 +135,8 @@ export function startTrackerGoal(ui) {
 export function whatNextTrackerRows(ui, goal = nextTrackerGoal(ui)) {
   if (!goal) return [];
   const journey = goal.kind === 'journey';
-  const label = goal.kind === 'quest' ? `${goal.title}: ${goal.text}`
+  const label = goal.kind === 'district' ? goal.short
+    : goal.kind === 'quest' ? `${goal.title}: ${goal.text}`
     : !journey ? goal.title : ui.game.firstJourney.phase === 'offer' ? 'Your first quest'
     : ui.game.firstJourney.destination || `Step ${goal.step} of 3`;
   return [`<button type="button" class="trk-row trk-next${journey ? ' trk-journey' : ''}" title="${esc(goal.title)} · ${esc(goal.text)}">`

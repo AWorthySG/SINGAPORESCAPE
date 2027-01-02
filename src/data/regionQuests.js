@@ -5,7 +5,7 @@
 //
 // A line: { id, region, name, giver, level (fight level to start),
 //   life (life skill rewarded on completion), desc,
-//   intro (the giver's greeting), offer (the job), thanks (said once it's done),
+//   intro (greeting), offer (the job), accepted (a first clue), thanks,
 //   steps, unlock, sideStory?, localDialogue? }.
 // Steps, done in order (the last is always a talk back to the giver):
 //   { kind: 'kill', npc, qty, text }      defeat that many of a monster
@@ -27,6 +27,7 @@
 import { regionQuestPayout } from './questRewards.js';
 import { resourceLevel } from './resourcelevels.js';
 import { TOWN_ERRANDS } from './townErrands.js';
+import { TOWN_RESIDENTS } from './townResidents.js';
 
 export const REGION_LINES = [
   {
@@ -34,6 +35,7 @@ export const REGION_LINES = [
     desc: "Help Mak Cik Zainab put her batik stall on Arab Street back in order.",
     intro: 'Selamat datang! Mind the cloth, ya. My batik stall is in such a state today.',
     offer: "Aiyo, look at my stall! The rats from the hill nibble my cloth, the frame is wobbly, and a big rooster keeps knocking everything down. Can help or not?",
+    accepted: 'Here, look at the edge of this cloth. Tiny teeth marks. Those rats come down from Bukit Timah.',
     thanks: 'My stall has never looked so nice. Come by any time, ya!',
     steps: [
       { kind: 'kill', npc: 'rat', qty: 4, text: 'Chase off rats on the Bukit Timah slopes' },
@@ -51,6 +53,7 @@ export const REGION_LINES = [
     desc: 'Win back Madam Tan’s Mid-Autumn lanterns from the Bukit Timah goblins.',
     intro: 'Come in, come in. Tea? My medicine hall has a cure for nearly everything.',
     offer: 'Nearly everything except goblins! They ran down from Bukit Timah and took my Mid-Autumn lanterns. Without them Pagoda Street will be so dark, how?',
+    accepted: 'Thank you. I saw them heading back up Bukit Timah. One had a red lantern twice his size.',
     thanks: 'The whole street is glowing again. My shelves are open to you, friend.',
     steps: [
       { kind: 'kill', npc: 'goblin', qty: 5, text: 'Defeat goblins on Bukit Timah' },
@@ -67,6 +70,7 @@ export const REGION_LINES = [
     desc: 'Stop the MacRitchie macaques snatching hikers’ snacks on the TreeTop Walk.',
     intro: 'Morning! Stay on the boardwalk and don’t feed the monkeys, okay?',
     offer: 'Too late for that, someone already did. Now the macaques grab every bag on the TreeTop Walk. Help me teach them some manners?',
+    accepted: 'Thanks. Keep your bag zipped on the TreeTop Walk. They’ve learnt what a packet of biscuits sounds like.',
     thanks: 'The trail is calm again. You have a ranger’s eye now, I can tell.',
     steps: [
       { kind: 'kill', npc: 'macaque', qty: 6, text: 'Shoo away macaques by the reservoir' },
@@ -85,6 +89,7 @@ export const REGION_LINES = [
     desc: 'Help Nur Aisyah put the Rain-Tree Verge back on the map.',
     intro: 'I’m Aisyah. I draw the paths around here, though the rain keeps adding new puddles to my maps.',
     offer: 'The rain washed the trail marks away. The puddle wisps are getting underfoot and a great moth has taken over the trail lamp. Will you help me clear the way?',
+    accepted: 'Try the verge under the rain trees. I keep seeing little lights in the puddles there.',
     thanks: 'The trail marks are up, the lamp is shining, and Ravi’s kettle is on. Drop by any time.',
     steps: [
       { kind: 'kill', npc: 'transit_puddle_wisp', qty: 2, text: 'Chase off two puddle wisps at Rain-Tree Verge' },
@@ -101,6 +106,7 @@ export const REGION_LINES = [
     desc: 'Help Uncle Ah Seng look after the old kampong houses on Pulau Ubin.',
     intro: 'Rent a bicycle? Five dollars, whole day, very cheap.',
     offer: 'No customers lah, the mosquitoes chase them all away. And the kampong houses need patching before the rain. You young, you help Uncle?',
+    accepted: 'Good, good. Start by the quarry ponds. Roll your sleeves down first, ah.',
     thanks: 'The kampong will stand another fifty years. Use my old quarry seam whenever you like.',
     steps: [
       { kind: 'kill', npc: 'mosquito', qty: 8, text: 'Swat mosquitoes by the quarry ponds' },
@@ -117,6 +123,7 @@ export const REGION_LINES = [
     desc: 'Make the summit trail of Bukit Timah safe for Mr Rajoo’s morning walkers.',
     intro: 'Every morning I climb to the summit. One hundred and sixty-three metres, you know!',
     offer: 'But now there are cobras on the trail and a huge old boar charging the walkers. The railings are rusting too. Will you help an old hill keeper?',
+    accepted: 'I’ll wait here and turn the walkers back. Watch where you put your feet on that trail.',
     thanks: 'My walkers are back, and you climb this hill like it’s nothing.',
     steps: [
       { kind: 'kill', npc: 'king_cobra', qty: 6, text: 'Clear king cobras off the trail' },
@@ -133,6 +140,7 @@ export const REGION_LINES = [
     desc: 'Protect the nests of the migrating birds at Sungei Buloh.',
     intro: 'Shh! A whimbrel, just there. They fly all the way from Siberia, you know.',
     offer: 'The monitor lizards are raiding the nests, and the rescued herons are hungry. Can you lend a hand?',
+    accepted: 'The lizards are getting close to the nests. I’ll stay with the rescued birds.',
     thanks: 'The chicks hatched this morning! I set some snares for you along the boardwalk.',
     steps: [
       { kind: 'kill', npc: 'monitor_lizard', qty: 6, text: 'Drive off monitor lizards from the nests' },
@@ -149,6 +157,7 @@ export const REGION_LINES = [
     desc: 'Help Lifeguard Darren reopen Siloso Beach.',
     intro: 'Swim between the flags, yeah? Sorry, beach is closed today.',
     offer: 'Box jellyfish all over the shallows, and a giant scorpion in the dunes. We’re meant to have a beach barbecue tonight. Help me save it?',
+    accepted: 'Thanks, I’ll keep everyone out of the water. Watch for the jellyfish in the shallows.',
     thanks: 'Best barbecue Siloso has ever had. My surf shack is open to you any time.',
     steps: [
       { kind: 'kill', npc: 'box_jellyfish', qty: 6, text: 'Clear box jellyfish from the shallows' },
@@ -165,6 +174,7 @@ export const REGION_LINES = [
     desc: 'Help Auntie Rosnah and the Changi fishermen keep their nets whole.',
     intro: 'Nasi lemak, three dollars! Extra sambal, no charge.',
     offer: 'But no fish, no nasi lemak. Giant crabs keep cutting the fishermen’s nets, and I’m out of chillies for my sambal!',
+    accepted: 'Start with the crabs along the shore. I’ll see how much of the net we can still mend.',
     thanks: 'My cousin’s bumboat goes out to Pulau Tekong. Tell him Auntie sent you, he won’t charge.',
     steps: [
       { kind: 'kill', npc: 'giant_crab', qty: 6, text: 'Defeat giant crabs along the shore' },
@@ -182,6 +192,7 @@ export const REGION_LINES = [
     desc: 'Save Farmer Kumar’s vegetables from the crows.',
     intro: 'Kangkong, chye sim, long beans. All grown right here in Kranji!',
     offer: 'If the crows leave me any. And my old scarecrow walked off on its own last night. Walked! Can you help me?',
+    accepted: 'Hear that racket in the fields? They’ve had half my breakfast already.',
     thanks: 'Best harvest in years. I dug you a couple of traps at the edge of my fields.',
     steps: [
       { kind: 'kill', npc: 'house_crow', qty: 8, text: 'Chase house crows out of the fields' },
@@ -198,6 +209,7 @@ export const REGION_LINES = [
     desc: 'Stop the bandits trapping Jurong’s birds.',
     intro: 'I kept birds at the old Jurong Bird Park for thirty years. Now I keep watch here.',
     offer: 'Bandits are setting traps in the forest and selling the hornbills. The aviary perches are broken too. Will you help?',
+    accepted: 'Look for the bandits in the forest. I’ll get the aviary ready for the birds.',
     thanks: 'The hornbills sing again. You fight with a keeper’s heart.',
     steps: [
       { kind: 'kill', npc: 'bandit', qty: 6, text: 'Defeat bandits in Jurong Forest' },
@@ -214,6 +226,7 @@ export const REGION_LINES = [
     desc: 'Lay to rest the ghosts haunting the Helix Bridge.',
     intro: 'Good evening, welcome to Marina Bay. May I help with your bags?',
     offer: 'Between us, the guests are scared. Pontianak on the Helix Bridge every night, and something worse at midnight. Can you help discreetly?',
+    accepted: 'Start by the Helix Bridge. If anyone asks, you’re out for an evening stroll.',
     thanks: 'The guests are strolling the bridge again. My friend at the jeweller will look after you.',
     steps: [
       { kind: 'kill', npc: 'pontianak', qty: 5, text: 'Lay pontianak to rest around the bay' },
@@ -232,6 +245,7 @@ export const REGION_LINES = [
     desc: 'Help the wandering monk calm the restless dead of the Wilderness.',
     intro: 'Peace be with you, traveller. Few walk this way on purpose.',
     offer: 'The dead here do not rest. Skeletons walk at night, and an old golem guards their bones. Will you help me bring them peace?',
+    accepted: 'Be careful out there. Even the bones under your feet can get up and walk in the Wilderness.',
     thanks: 'The Wilderness sleeps a little easier. I know a fisherman’s path to Pulau Hantu, if ever you need it.',
     steps: [
       { kind: 'kill', npc: 'skeleton', qty: 6, text: 'Lay skeletons in the Wilderness to rest' },
@@ -248,6 +262,7 @@ export const REGION_LINES = [
     desc: 'Help Old Fisherman Osman fish Punggol Point in peace.',
     intro: 'Sixty years I fish at Punggol Point. Back then, the whole jetty smelled of satay and chilli crab.',
     offer: 'Now the mudskippers steal my bait and an old crocodile watches my boat. Help me, and I will teach you how a fisherman stays strong.',
+    accepted: 'The mudskippers are at the jetty again. I’ll move my bait before they finish the lot.',
     thanks: 'My boat is safe again. Remember what Osman taught you.',
     steps: [
       { kind: 'kill', npc: 'mudskipper', qty: 8, text: 'Chase mudskippers off the jetty' },
@@ -264,6 +279,7 @@ export const REGION_LINES = [
     desc: 'Help Gardener Priya save the flowers of Gardens by the Bay.',
     intro: 'Mind the orchids! Each one took me months.',
     offer: 'Ghosts are wilting the flower beds and something huge stomps round the Supertrees at night. Lemongrass keeps them off, but I’ve run out.',
+    accepted: 'Look for the wraiths among the flower beds. The petals curl up wherever they pass.',
     thanks: 'The Supertrees glow and nothing stomps. You move like the wind through my gardens.',
     steps: [
       { kind: 'kill', npc: 'jungle_wraith', qty: 6, text: 'Drive jungle wraiths out of the gardens' },
@@ -280,6 +296,7 @@ export const REGION_LINES = [
     desc: 'Survive Encik Hafiz’s outfield exercise on Pulau Tekong.',
     intro: 'Recruit! Stand up straight. You look like you’ve never done an outfield.',
     offer: 'Pirates raiding the shore, pocong in the training area. Today’s exercise: clear them, build the campfire, take out their captain. Understood?',
+    accepted: 'Training area first. Keep an eye out for the pocong. They cover a lot of ground in one hop.',
     thanks: 'Not bad, recruit. Not bad at all. You hit where it hurts now.',
     steps: [
       { kind: 'kill', npc: 'pocong', qty: 6, text: 'Clear pocong from the training area' },
@@ -296,6 +313,7 @@ export const REGION_LINES = [
     desc: 'Help Diver Kai dive the reefs of Pulau Hantu without being haunted.',
     intro: 'Best coral in Singapore, right here. Pity about the ghosts.',
     offer: 'Pocong on the beach, and the penanggal queen floats over the reef at night. Help me lay them to rest and I’ll get you out of here any time.',
+    accepted: 'Look along the beach first. We can worry about the reef once the shore is quiet.',
     thanks: 'Clear water, no ghosts. Need a lift home? My boat’s always ready.',
     steps: [
       { kind: 'kill', npc: 'pocong', qty: 6, text: 'Lay pocong on Pulau Hantu to rest' },
@@ -312,6 +330,7 @@ export const REGION_LINES = [
     desc: 'Help Ranger Boon protect the famous lone cow of Coney Island.',
     intro: 'Have you seen a cow? Brown, friendly, lives here all by herself. Really!',
     offer: 'She’s hiding because of the tarantulas in the casuarinas, and a rustler is trying to steal her. The boardwalk needs fixing too. Can you help?',
+    accepted: 'Thanks. Start with the spiders in the casuarinas. I’ll keep an eye out for our cow.',
     thanks: 'She came out to say hello! You’re a natural at bringing down the big ones.',
     steps: [
       { kind: 'kill', npc: 'dire_tarantula', qty: 6, text: 'Clear dire tarantulas from the casuarinas' },
@@ -328,6 +347,7 @@ export const REGION_LINES = [
     desc: 'Help Zookeeper Aisha calm the Mandai rainforest.',
     intro: 'Welcome to Mandai. Keep your voice down, the animals are jumpy tonight.',
     offer: 'The bunian spirits are stirring everything up, the fences are down, and a shadow leopard is prowling the trails. Help me settle the forest?',
+    accepted: 'Listen for the bunian in the trees. The animals can hear them long before we can.',
     thanks: 'The forest is calm. Funny, you strike like a leopard yourself now.',
     steps: [
       { kind: 'kill', npc: 'bunian', qty: 6, text: 'Calm the bunian spirits of the rainforest' },
@@ -344,6 +364,7 @@ export const REGION_LINES = [
     desc: 'Keep the pilgrims to Kusu Island safe.',
     intro: 'Long ago a giant tortoise turned into this island to save two shipwrecked sailors. Now pilgrims come every year.',
     offer: 'This year, sea snakes in the lagoon and a ghost shark circling the jetty. The pilgrims need feeding too. Will you help an old temple keeper?',
+    accepted: 'Thank you. There are sea snakes in the lagoon. I’ll ask the pilgrims to wait here.',
     thanks: 'The pilgrims crossed safely. Our stall is open to you, friend.',
     steps: [
       { kind: 'kill', npc: 'mythic_sea_snake', qty: 6, text: 'Clear mythic sea snakes from the lagoon' },
@@ -360,6 +381,7 @@ export const REGION_LINES = [
     desc: 'Help Scout Kamal hold back the dark at the Rift Outpost.',
     intro: 'Keep close to the lanterns. Out there, the dark bites.',
     offer: 'Imps pour out of the Rift every night and something ancient leads them. My wards are failing. I need chaos runes and a strong arm.',
+    accepted: 'Keep the imps away from the outpost while I see to these wards.',
     thanks: 'The wards hold. Carry some of their light with you.',
     steps: [
       { kind: 'kill', npc: 'primordial_imp', qty: 8, text: 'Hold back primordial imps from the outpost' },
@@ -376,6 +398,7 @@ export const REGION_LINES = [
     desc: 'Help Harbourmaster Goh break the Tuas smuggling ring.',
     intro: 'Busiest port in the world, this. Every container counted. Well, nearly every.',
     offer: 'Smugglers are hiding goods in my containers and the dock rats have chewed through the crates. I need someone tough.',
+    accepted: 'Try the container yard first. The rats have chewed right through the corners of the crates.',
     thanks: 'Ring broken, goods seized. I can sell you some of them, all above board.',
     steps: [
       { kind: 'kill', npc: 'dock_rat', qty: 8, text: 'Clear dock rats from the container yard' },
@@ -392,6 +415,7 @@ export const REGION_LINES = [
     desc: 'Help Dr Nadia uncover the secrets of the old Temasek kingdom.',
     intro: 'Careful where you step! This could be seven hundred years old.',
     offer: 'Wraiths drift through my dig site and a bronze sentinel guards the deepest chamber. I need protection, and a translation.',
+    accepted: 'Start with the wraiths around the dig. I’ll gather up the notes we need for the translation.',
     thanks: 'The inscription is finally read. You’ve a sharp eye for weak spots, like a true scholar.',
     steps: [
       { kind: 'kill', npc: 'ruin_wraith', qty: 6, text: 'Clear ruin wraiths from the dig site' },
@@ -408,6 +432,7 @@ export const REGION_LINES = [
     desc: 'Help Stargazer Lin find out why the stars are falling.',
     intro: 'Look up. See the gap there? Three stars fell last night.',
     offer: 'Divine imps chase the falling stars and a jinn eats them before they cool. I’ve watched so long I forgot to eat. Help me?',
+    accepted: 'Go where the stars have fallen. The imps can spot a fresh one from halfway up the mountain.',
     thanks: 'The sky is whole again. A little starlight stays with you, I think.',
     steps: [
       { kind: 'kill', npc: 'divine_imp', qty: 8, text: 'Chase divine imps away from the fallen stars' },
@@ -531,9 +556,11 @@ export const REGION_SHOPS = {
 
 // The town errands share the journal and dialogue engine without becoming
 // regional story lines, which own the town's story, quest points and perks.
+export const DISTRICT_STORIES = new Map(REGION_LINES.map(line => [line.region, line]));
 export const QUEST_LINES = [...REGION_LINES, ...TOWN_ERRANDS];
 export const REGION_QUEST_META = QUEST_LINES.map((l) => ({
   id: l.id, name: l.name, qp: l.townErrand ? 0 : 1, region: l.region, townErrand: l.townErrand, payout: regionQuestPayout(l),
+  giver: l.giver, giverName: (REGION_GIVERS[l.giver] || TOWN_RESIDENTS[l.giver])?.name,
   desc: l.townErrand ? `${l.region}. ${l.desc}`
     : `${l.region}: ${l.desc} (Fight level ${l.level}+) ${l.unlock.text}.`,
   progress: (g) => {
