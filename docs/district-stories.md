@@ -30,7 +30,10 @@ quests, a main quest, a queue or an unfinished first task.
 - At 320 × 568, check Siloso Surf Shack, Marina Bay Jeweller, Kusu Pilgrims’
   Stall and Tuas Seized Goods. Keep all six Codex tabs in two rows with the
   icons and labels visible. Map and Quest should sit together below the
-  unlock condition, ahead of the buyback terms.
+  unlock condition, ahead of the buyback terms. Follow Quest into the
+  Journal. The title and the person to meet should be in view, even if
+  the open reward list is taller than the sheet. Repeat in landscape and
+  from the desktop search, including a shorter quest near the list end.
 - Pass an MRT station such as Keppel or Promenade. The arrival stamp
   reuses the painted entrance on the map. Frame a photo and check that
   Keppel’s note about the little tugboat fits above the signature. District
