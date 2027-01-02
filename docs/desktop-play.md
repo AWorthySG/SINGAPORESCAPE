@@ -1,6 +1,6 @@
 # Desktop and laptop play
 
-[Install A-Worthy Adventure](https://aworthy-adventure-downloads.jeremylimguanfong.workers.dev/)
+[Install A-Worthy Adventure](https://adventure.a-worthy.com/download)
 on macOS 13 or later with Apple silicon, or 64-bit Windows 10 or 11. Start the game
 from Applications or the Start menu. Use **Play online** for your account and
 friends, or **Offline solo** for a separate character stored on your computer.

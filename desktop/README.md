@@ -1,6 +1,7 @@
 # A-Worthy Adventure for desktop
 
-Get the [Mac app](https://aworthy-adventure-downloads.jeremylimguanfong.workers.dev/#mac)
+Visit [adventure.a-worthy.com/download](https://adventure.a-worthy.com/download)
+or go directly to the [Mac app](https://aworthy-adventure-downloads.jeremylimguanfong.workers.dev/#mac)
 or [Windows installer](https://aworthy-adventure-downloads.jeremylimguanfong.workers.dev/#windows).
 Both use their own Electron runtime. No Safari, Chrome, Edge, Node or local server is
 needed to play.
