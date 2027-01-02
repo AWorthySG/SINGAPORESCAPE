@@ -33,6 +33,20 @@ const VIEWS = [
 
 const searchWords = questKeywords;
 
+// A shop, story or search can open a brief longer than the whole sheet.
+// Centre short cards in the readable area. Start a long one at its title,
+// clear of the pinned tabs. A detached Journal has its own scroll and no tabs.
+export function scrollToQuestCard(card) {
+  const sheet = card.closest('.dw-scroll, #panel-body');
+  if (!sheet) return card.scrollIntoView({ block: 'start', inline: 'nearest' });
+  const frame = sheet.getBoundingClientRect();
+  const tabs = sheet.querySelector('#panel-subtabs');
+  const top = Math.max(frame.top, tabs?.getBoundingClientRect().bottom ?? frame.top);
+  const row = card.getBoundingClientRect();
+  const gap = Math.max(8, (frame.bottom - top - row.height) / 2);
+  sheet.scrollTop += row.top - top - gap;
+}
+
 // Count other tabs from their metadata. Searching must not plot a route,
 // resolve a foe or render the other 100+ journal rows on each keystroke.
 export function otherJournalMatches({ id, lists, raidState }, terms) {
