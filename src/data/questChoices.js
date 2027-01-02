@@ -163,7 +163,7 @@ export const LINE_CHOICES = {
       after: 'The market uncle says that rooster pecked three customers. Serves you right, ah.' },
   },
   rq_chinatown: {
-    who: 'rq_madam_tan', title: 'The goblins’ dark',
+    who: 'rq_madam_tan', title: 'The pouch of stolen coins',
     text: 'The Lantern-Snatcher drops a jingling pouch of coins it pinched from Pagoda Street. Behind it, the little goblins cower from the dark.',
     good: { label: 'Give the goblins an old lantern so they’re not afraid', karma: 6, skill: 'magic', xp: 0.3, bless: true,
       outcome: 'You hang a spare lantern at the mouth of their cave. The goblins crowd round its glow, blinking happily. One promises to visit Lantern Court and show you an old hill passage.',

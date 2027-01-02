@@ -7,6 +7,7 @@ import { Game } from '../src/game/game.js';
 import { localStoryGoal, whatNext } from '../src/game/whatnext.js';
 import { districtStory, storyHTML, storyScene, takeStoryStep } from '../src/ui/districtguide.js';
 import { regionsPanelHTML } from '../src/ui/reputationui.js';
+import { scrollToQuestCard } from '../src/ui/questjournal.js';
 import { runJourneyGoal, visitDistrictGiver } from '../src/ui/journeyui.js';
 import { whatNextHTML, whatNextTrackerRows, wireWhatNext } from '../src/ui/whatnextui.js';
 import { FIRST_JOURNEY_PLACES, chooseFirstDestination, chooseFirstJourney, firstJourneyGoal, loadFirstJourney, resumeFirstJourney, skipFirstJourney } from '../src/game/firstjourney.js';
@@ -349,6 +350,33 @@ test('travelling from the guide checks the current objective, pin and replacemen
   assert.deepEqual(events, []);
   game.quests.rq_chinatown.state = 'active';
   assert.equal(takeStoryStep(ui, model), false, 'a meet button cannot start a new fight');
+});
+
+test('a long quest opened from a shop starts below the Journal tabs on short screens', () => {
+  for (const [top, bottom, tabsEnd] of [[137, 510, 190], [54, 266, 106], [314, 676, 367]]) {
+    const sheet = {
+      scrollTop: 790, getBoundingClientRect: () => ({ top, bottom }),
+      querySelector: sel => sel === '#panel-subtabs' ? { getBoundingClientRect: () => ({ bottom: tabsEnd }) } : null,
+    };
+    const card = {
+      closest: () => sheet,
+      getBoundingClientRect: () => ({ top: top + 1200 - sheet.scrollTop, height: 460 }),
+    };
+    scrollToQuestCard(card);
+    assert.equal(card.getBoundingClientRect().top, tabsEnd + 8);
+    scrollToQuestCard(card);
+    assert.equal(card.getBoundingClientRect().top, tabsEnd + 8);
+  }
+});
+
+test('a short quest remains centred in the readable part of a docked or detached Journal', () => {
+  const sheet = { scrollTop: 550, getBoundingClientRect: () => ({ top: 80, bottom: 480 }) };
+  const card = { closest: () => sheet, getBoundingClientRect: () => ({ top: 380 - sheet.scrollTop, height: 160 }) };
+  for (const tabs of [null, { getBoundingClientRect: () => ({ bottom: 140 }) }]) {
+    sheet.querySelector = () => tabs;
+    scrollToQuestCard(card);
+    assert.equal(card.getBoundingClientRect().top, tabs ? 230 : 200);
+  }
 });
 
 test('a story visit preserves the return task, an open fare prompt and a pinned Journal', () => {

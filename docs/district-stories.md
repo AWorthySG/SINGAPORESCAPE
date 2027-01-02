@@ -22,6 +22,14 @@ quests, a main quest, a queue or an unfinished first task.
   Return the ore to Madam Tan, read her reply and choose whether to go
   after the Lantern-Snatcher. Check that the choice at the end is still
   the player’s and the shop opens as before.
+- In a district with a choice, check the scene after the hand-in. Both
+  paths have an icon and a written label. Defer the decision, open it
+  again using See choices in the Journal and check that the decision
+  has not paid out yet. On a 320 × 568 screen, Let me think about it
+  must follow the options without covering them.
+  The outcome belongs to the district. The next spoken line brings the
+  portrait back. Check a Friend can still ask for news and check an
+  unrelated chapter still uses its original conversation.
 - After the lanterns are home, look for Madam Tan again. Start from the
   completed story and from the medicine hall in both searches. She can be
   several stalls away from her usual spot. Follow her to the conversation,
@@ -30,7 +38,10 @@ quests, a main quest, a queue or an unfinished first task.
 - At 320 × 568, check Siloso Surf Shack, Marina Bay Jeweller, Kusu Pilgrims’
   Stall and Tuas Seized Goods. Keep all six Codex tabs in two rows with the
   icons and labels visible. Map and Quest should sit together below the
-  unlock condition, ahead of the buyback terms.
+  unlock condition, ahead of the buyback terms. Follow Quest into the
+  Journal. The title and the person to meet should be in view, even if
+  the open reward list is taller than the sheet. Repeat in landscape and
+  from the desktop search, including a shorter quest near the list end.
 - Pass an MRT station such as Keppel or Promenade. The arrival stamp
   reuses the painted entrance on the map. Frame a photo and check that
   Keppel’s note about the little tugboat fits above the signature. District

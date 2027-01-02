@@ -51,7 +51,7 @@ import { installEconomyUI, coinRerollButton } from './economyui.js';
 import { installStoryUI } from './storyui.js';
 import { installOverheadHud } from './overheadhud.js';
 import { openConversation } from './dialogueui.js';
-import { journalResults, renderQuestJournal } from './questjournal.js';
+import { journalResults, renderQuestJournal, scrollToQuestCard } from './questjournal.js';
 import { restoreQueueEdit } from './questqueue.js';
 import { classJobLine } from '../game/classquests.js';
 import { deferSlotArt, placeSlots, rememberViewportRows, showViewportRows, watchBagWindow } from './slotgrid.js';
@@ -6766,7 +6766,8 @@ export class UI {
       if (brief) brief.open = true;
       card.tabIndex = -1;
       card.focus({ preventScroll: true });
-      card.scrollIntoView({ block: 'center', inline: 'nearest' });
+      if (quest) scrollToQuestCard(card);
+      else card.scrollIntoView({ block: 'center', inline: 'nearest' });
     });
     return true;
   }

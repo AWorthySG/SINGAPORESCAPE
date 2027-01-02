@@ -6,7 +6,7 @@
 // yet met, and the sun / moon marks on every quest and chapter that holds a
 // choice. ui.js calls installPathUI and puts pathJournalHTML in the
 // journal; the builders return plain strings so the tests can render them.
-import { questChoice } from '../data/questChoices.js';
+import { LINE_CHOICES, questChoice } from '../data/questChoices.js';
 import { MORAL_EVENTS } from '../data/moralEvents.js';
 import * as QC from '../game/questchoices.js';
 import { speakerName } from '../game/story.js';
@@ -34,6 +34,8 @@ export function choiceLineHTML(game, key) {
   if (pick) return `<div class="qc-line ${pick}">${pick === 'good' ? SUN : MOON} ${esc(c[pick].done)}</div>`;
   if (QC.choiceUnavailable(game, key)) return '<div class="qc-line">Completed before choices were added</div>';
   if (QC.choicePending(game, key)) {
+    if (LINE_CHOICES[key]) return `<div class="qc-line ds-later"><span><b>Still to decide</b>${esc(c.title)}</span>`
+      + `<button class="q-go qc-choose" type="button" data-qc="${esc(key)}" aria-haspopup="dialog">See choices</button></div>`;
     return `<div class="qc-line wait"><span>${SCALES} A choice waits: ${esc(c.title)}</span>`
       + `<button class="path-go qc-choose" type="button" data-qc="${key}" title="Make the choice">Choose</button></div>`;
   }
