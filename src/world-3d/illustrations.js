@@ -87,7 +87,7 @@ export class Illustrations {
   }
   npc(n,game) {
     const id=n.artId||n.npcId,d=n.def;
-    const plan=!n.pet&&(d.boss||n.champion)&&partVisual(n);
+    const plan=!n.pet&&d.boss&&partVisual(n);
     const partArt=plan?preparePartArt(game,n,plan):null;
     const art=creatureCastArt(id,d,{});
     const key='n:'+id+(partArt?'#'+n.uid:'');

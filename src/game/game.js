@@ -4759,9 +4759,9 @@ export class Game extends GameFields {
   _applyPlayerHit(npc, dmg, opts = {}) {
     const counter = this.armedCounter;
     if (counter && dmg > 0 && !opts.aoe && this._hand !== 'off') dmg = counterDamage(this, npc, dmg);
-    const eliteHit = dmg > 0 && !opts.aoe && (npc.def.boss || npc.champion);
-    const aim = eliteHit && BossParts.aimedStrike(this, npc, counter && !this.armedCounter);
-    const breach = eliteHit && BossParts.directBonus(npc);
+    const bossHit = dmg > 0 && !opts.aoe && npc.def.boss;
+    const aim = bossHit && BossParts.aimedStrike(this, npc, counter && !this.armedCounter);
+    const breach = bossHit && BossParts.directBonus(npc);
     if (breach) dmg = Math.round(dmg * (100 + breach) / 100);
     if (dmg > 0 && npc.mechOpeningUntil > this.tickCount) dmg = Math.max(1, Math.round(dmg * npc.mechOpeningDamage));
     // An evasive boss slips your blows: slow swings do less to it than quick
@@ -6079,7 +6079,7 @@ export class Game extends GameFields {
     const p = this.player;
     if (!p.alive) return;
     this._swingToward(npc, p);
-    if (npc.def.boss || npc.champion) BossParts.recordRecovery(this, npc);
+    if (npc.def.boss) BossParts.recordRecovery(this, npc);
     if (this.timedGuard && catchBlow(this, npc)) return;
     // Dealt now, but shown as the blow lands: your flinch, number and sparks
     // wait for the foe's swing to reach you (visual only; motionkit.js).
@@ -6115,7 +6115,7 @@ export class Game extends GameFields {
     if (heavy && dmg === 0) dmg = Math.max(1, Math.round(max * 1.2)); // a telegraphed blow always stings
     if (heavy) { this._slash(p, '#ff6a5a'); this.addShake(4, 260); }
     if (npc.slowTicks > 0) dmg = Math.floor(dmg * (1 - ELEMENTS.water.chill));   // Water's Chill: a chilled foe hits softer
-    dmg = BossParts.softenBlow(npc, dmg, heavy);
+    if (npc.def.boss) dmg = BossParts.softenBlow(npc, dmg);
     const incoming = dmg;
     const prot = this.protectFactor();
     if (prot) dmg = Math.floor(dmg * (1 - prot));
@@ -6970,7 +6970,7 @@ export class Game extends GameFields {
       if (q === 'mythic') consider(l, 'Mythic drop', def.boss ? 3 : 35);
       else if (q === 'legendary') consider(l, 'Legendary drop', 2);
     }
-    if (!bonusLoot) BossParts.finishParts(this, npc, loot);
+    if (def.boss && !bonusLoot) BossParts.finishParts(this, npc, loot);
     Play.trimLoot(this, loot);   // automatic play with no Focus left: a lighter haul
     this.collection.onDrops(npc, loot);   // tick off the Collection log
     this._autoLoot(loot, npc.x, npc.y);
@@ -8044,7 +8044,7 @@ export class Game extends GameFields {
         if (p.hp <= 0) { this.playerDeath(h.monsterMove ? null : { boss: h.npc.npcId, pattern: h.kind }); break; }
       } else {
         this.addHitsplat(p, 0, { text: 'Dodged!' });
-        BossParts.recordRecovery(this, h.npc, true);
+        if (h.npc?.def?.boss) BossParts.recordRecovery(this, h.npc, true);
         this._gainAdrenaline(h.monsterMove ? 4 : 8);           // a clean dodge pays out
         this._dodgeXp(h.npc, h.monsterMove ? 1 : HAZARD_DODGE_MULT);
         this.msg(`You dodge ${h.npc.name}'s attack!`, 'combat');

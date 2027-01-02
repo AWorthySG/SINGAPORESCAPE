@@ -54,6 +54,7 @@ import { EVENT_KINDS, EVENT_GAP, WEEKLY_TASKS } from './worldevents.js';
 import { BOSS_MECHANICS, MECH_KINDS } from './bossMechanics.js';
 import { BOSS_TYPES } from './bossTypes.js';
 import { SIGNATURE_DROP_CHANCE } from './bossWeapons.js';
+import { CLASS_EQUIPMENT_DROP_CHANCE } from './classEquipment.js';
 import { CHAMPION_GEAR_DROP_CHANCE } from './championGear.js';
 import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, DROP_QUALITY_TIERS, combatDropChance, lootUnlock } from './combatDrops.js';
 import { ALTAR_XP_MULT } from './bones.js';
@@ -757,8 +758,8 @@ export const CHAPTERS = [
             'At twice the listed boss level or higher, a scaled rematch at its permanent lair earns **three clears** towards your chosen trophy in the Collection log. You still get one kill and one set of drops.',
             'A boss rolls its drop table ten times and the rare drop table five times. It also rolls for an accessory and up to three pieces suited to your class. The boss’s original level limits the gear tier and [[quality]] even in a scaled rematch.',
             'Bosses in the open world can also drop a gathering tool. The boss must reach the tool’s life skill level. It rolls for the highest eligible metal, starting at iron and skipping tools that can only be crafted.',
-            'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons for your class.',
-            `A regular boss rolls **${pct(SIGNATURE_DROP_CHANCE)}** for each signature on its list. A field lair boss shares one **${pct(SIGNATURE_DROP_CHANCE)}** roll equally among its fitted signatures. Either can reward any class. Check the Monster Codex for the chance of each weapon.`,
+            'Open **Boss Finder → Drops my signature weapon** to see 15 Singapore bosses, one Malaysian boss and one Indonesian boss for your class. Sort by **Level** to plan your next hunt. Several bosses can drop the same weapon.',
+            `A boss rolls **${pct(SIGNATURE_DROP_CHANCE)}** separately for each named weapon. Any class can receive it. Use **Drops my class gear** to find the base and Gilded pieces. Each rank has two bosses with a **${pct(CLASS_EQUIPMENT_DROP_CHANCE, 1)}** chance to award your class’s piece on a regular clear.`,
             'A signature’s name tells you which boss inspired it. Look up the weapon in the Item Encyclopedia to see which bosses actually drop it.',
             'Through gear tier 40, signature weapons have **50% higher core combat stats** than their basic design and an extra **5% damage against bosses and champions**. At tiers 41–80 the bonuses are **40%** and **3%**. Core stats round to whole numbers before grip bonuses and upgrades.',
             'Signatures starting at tier 80 or below can grow to **Aurora (900)**. Open **Gear → Improve** while wearing one or choose **Upgrade signature** in your bag. Reach each step in both Combat and the listed skill, then spend one tier material and one Trophy Exchange credit from a boss that drops the design.',
@@ -777,11 +778,11 @@ export const CHAPTERS = [
         summary: 'Choose a target, time a hit and combine two breaks.',
         body: [
           'Tap one of the three buttons under a world boss’s life bar. Mint marks your aim. Tap again to stop, or switch parts and keep your progress. The arrow beside the break count opens tactics, exact progress and material rewards.',
-          'Break **two** parts on a boss or **one** on a champion. Each bar measures direct hits against a share of the enemy’s maximum life. Damage to healed life, splash and damage over time give no progress. Each broken part awards one material when you win.',
+          'Only bosses have targetable parts. You can break **two** per fight. Each bar measures direct hits against a share of the boss’s maximum life. Damage to healed life, splash and damage over time give no progress. Each broken part awards one material when you win.',
           { list: [
             `**Armour** (${pct(PART_COSTS[ARMOUR])}) gives +${PIERCE}% armour pierce. Strike after a swing, a stagger or a successful ground dodge.`,
             `**Weapon** (${pct(PART_COSTS[WEAPON])}) reduces incoming blows by ${BLOW_REDUCTION}%. Break it while the foe winds up to stop that swing.`,
-            `**Special source** (${pct(PART_COSTS[SOURCE])}) can interrupt a cast in progress. Otherwise it blocks one signature attack, or one heavy blow from a champion. Keep dodging red ground attacks and dealing with healers.`,
+            `**Special source** (${pct(PART_COSTS[SOURCE])}) can interrupt a cast in progress. Otherwise it blocks one signature attack, or the next blow if the boss has no special. Keep dodging red ground attacks and dealing with healers.`,
           ] },
           `Gold marks an opening for **${OPEN_BOOST}× break progress**. Parry and arm a counter with the reaction button for **${COUNTER_BOOST}×** on the counter hit. These multipliers fill the part bar. The ordinary counter damage bonus still applies.`,
           `After the first break, choose a second target for **${FOLLOW_BOOST}×** progress for ${FOLLOW_MS / 1000}s. Only the strongest multiplier applies. You can still earn a pair bonus after the timer ends. Both orders work.`,

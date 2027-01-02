@@ -1,7 +1,7 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { partCue } from '../src/ui/bossParts.js';
+import { partCue, renderBossParts } from '../src/ui/bossParts.js';
 
 function fight() {
   const parts = ['Hide', 'Tusks', 'Snout'].map(name => ({ name, broken: false, effect: name + ' weakened' }));
@@ -34,12 +34,21 @@ test('a follow-up or counter works on any unbroken part and never auto-selects o
   assert.equal(partCue(plan, outlook).label, 'Tusks');
 });
 
-test('finished breaks show the earned pair or the spent champion block', () => {
+test('switching from a boss to a champion removes the chooser and its shortcuts', () => {
+  let removed = false;
+  const ui = {
+    game: { player: { alive: true } },
+    el: { bossBar: { ownerDocument: { createElement() {} }, appendChild() {} } },
+    _partChooser: { plan: {}, remove() { removed = true; } }
+  };
+  renderBossParts(ui, { alive: true, attackable: true, champion: true, def: { champion: true } });
+  assert.ok(removed);
+  assert.equal(ui._partChooser, null);
+});
+
+test('finished boss breaks show the earned pair', () => {
   const { plan, outlook } = fight();
   plan.parts[2].broken = true;
-  plan.count = plan.limit = 1;
-  plan.spent = true;
-  assert.deepEqual(partCue(plan, outlook), { label: 'Snout broken', hint: 'Attack blocked' });
   plan.count = plan.limit = 2;
   plan.parts[0].broken = true;
   outlook.combo = 'Breach';

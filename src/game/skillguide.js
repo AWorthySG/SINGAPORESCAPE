@@ -13,7 +13,7 @@ import { TRAIL_BY_ITEM } from '../data/hiddenTrails.js';
 import { OBJECTS } from '../data/objects.js';
 import { PORT_BY_NODE } from '../data/portResources.js';
 import { TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleForItem, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
-import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
+import { NPCS, RARE_DROP_TABLE, SIGNATURE_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { combatDropChance, lootTier, rewardLevel } from '../data/combatDrops.js';
 import { equipmentPower, gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
@@ -868,9 +868,22 @@ function sourceIndex() {
   const first = (table) => { const map = new Map(); for (const e of table) if (!map.has(e.id)) map.set(e.id, e); return map; };
   const patterns = new Map();
   for (const p of PATTERNS) listed(patterns, p.reward, p);
+  // The Singapore region index does not include foreign maps. Attach only
+  // their named drops here, without creating regional monsters or loading a map.
+  const overseasSignatures = new Map();
+  for (const npcId of SIGNATURE_BOSS_IDS) {
+    const def = getNpc(npcId);
+    if (!def.country) continue;
+    for (const drop of bossBonusDrops(npcId, def)) {
+      if (drop.signature) listed(overseasSignatures, drop.id, {
+        ...drop, kind: 'drop', boss: true, npcId, name: def.name, level: def.level,
+        country: def.country, region: def.zone,
+      });
+    }
+  }
   return (_sourceIndex = {
     nodes: byItem(gatherSources().map((s) => [s, null, s.gives]), (s, _t, g) => [s, g]),
-    patterns,
+    patterns, overseasSignatures,
     shops: byItem(Object.entries(SHOPS).map(([shopId, sh]) => [shopId, sh, sh.stock]), (shopId, sh) => [shopId, sh]),
     caskets: byItem(Object.entries(CLUE_TIERS).map(([tier, t]) => [tier, t, t.reward])),
     cull: byItem([...Object.entries(CULL_GOODS.family), ...Object.entries(CULL_GOODS.race)].map(([k, list]) => [k, null, list]), (k) => k),
@@ -901,6 +914,7 @@ export function itemSources(id, game) {
   for (const r of madeBy.get(id) || []) out.push({ kind: 'recipe', recipe: r });
   for (const p of index.patterns.get(id) || []) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
   for (const d of drops.map.get(id) || []) out.push({ kind: 'drop', ...d });
+  for (const d of index.overseasSignatures.get(id) || []) out.push({ ...d });
   // The discovery index covers Singapore. A trophy from another country
   // still needs its actual boss, travel destination and independent roll.
   const npcId = ITEMS[id]?.bossReward;

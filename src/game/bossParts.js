@@ -1,4 +1,4 @@
-// A part is a secondary objective on an existing foe. The attack still does
+// A part is a secondary objective on a boss. The attack still does
 // its usual damage. Only new HP lost to a directed hit counts towards a break.
 import { TICK_MS } from '../config.js';
 import { BOSS_MECHANICS } from '../data/bossMechanics.js';
@@ -14,7 +14,12 @@ const plans = new WeakMap();
 // or a second opportunity to claim the drops.
 const fallen = new WeakMap();
 
+// Champions share the large health bar and parry prompts with bosses.
+// Neither the shared HUD nor a recycled actor grants them break effects.
+const isPartBoss = npc => npc?.def?.boss && !npc.champion && !npc.def.champion;
+
 export function partVisual(npc) {
+  if (!isPartBoss(npc)) return null;
   const plan = npc.alive ? current(npc) : fallen.get(npc);
   return plan && (plan.active != null || plan.count) ? plan : null;
 }
@@ -31,7 +36,7 @@ function current(npc) {
   if (!plan) return;
   // Rematch scaling can change the health pool. Respawn explicitly clears
   // the plan, including when the player never hit the selected part.
-  if (plan.maxHp !== npc.maxHp) {
+  if (!isPartBoss(npc) || plan.maxHp !== npc.maxHp) {
     plans.delete(npc);
     return;
   }
@@ -39,7 +44,7 @@ function current(npc) {
 }
 
 export function partPlan(game, npc) {
-  if (!npc?.alive || !npc.attackable || !game.player?.alive || !(npc.def?.boss || npc.champion)
+  if (!isPartBoss(npc) || !npc.alive || !npc.attackable || !game.player?.alive
     || npc.temporary || npc.wave || npc.arenaGhost || npc.ally || npc.townGuard || game.arenaDuel || game.pvpScene) return null;
   const existing = current(npc);
   if (existing) return existing;
@@ -88,7 +93,7 @@ function opening(game, npc, plan, index, counter) {
     const distance = Math.max(Math.abs(npc.x - game.player.x), Math.abs(npc.y - game.player.y));
     const cast = npc.mech?.type === 'cast' && npc.mech.until >= tick;
     const close = distance <= 1 && !(npc.groundMoveUntil > tick + 1);
-    const swing = close && !cast && !(npc.stunTicks > 0) && !(plan.boss && npc.aoeCooldown <= 1)
+    const swing = close && !cast && !(npc.stunTicks > 0) && !(npc.aoeCooldown <= 1)
       && npc.attackCooldown <= 2;
     if (index === WEAPON && swing) {
       return exposed(npc.windup ? 'Heavy wind-up' : 'Winding up', Math.max(1, npc.attackCooldown));
@@ -98,8 +103,8 @@ function opening(game, npc, plan, index, counter) {
       if (plan.signature && canEnrage(npc)) {
         if (game._ks?.npc === npc && game._ks.until > tick) return exposed('Charging', game._ks.until - tick);
         if (close && npc.specialCooldown <= 2) return exposed('Special soon', Math.max(1, npc.specialCooldown));
-      } else if (!plan.signature && swing && (plan.boss || npc.windup)) {
-        return exposed(plan.boss ? 'Blow soon' : 'Heavy wind-up', Math.max(1, npc.attackCooldown));
+      } else if (!plan.signature && swing) {
+        return exposed('Blow soon', Math.max(1, npc.attackCooldown));
       }
     }
   }
@@ -126,7 +131,7 @@ export function partOutlook(game, npc, plan) {
       : index === WEAPON ? 'Break during wind-up to stop the blow.'
       : (bossPhase(npc)?.mechanic || BOSS_MECHANICS[npc.npcId])?.type === 'cast' ? 'Break during a cast to interrupt it instead of saving the block.'
       : plan.signature ? 'Aim as the special charges. Keep dodging ground attacks.'
-      : plan.boss ? 'Aim just before a blow.' : 'Aim during a heavy wind-up.';
+      : 'Aim just before a blow.';
     return { ...opening(game, npc, plan, index, counter), hint, bonus: bonusPreview(npc, plan, part),
       pair: pair ? pair.name + ' · ' + pair.effect : '' };
   });
@@ -221,10 +226,10 @@ export function partTotals(npc) {
   return { pierce: brokenPierce(npc), damage: directBonus(npc), reduction: partModifier(npc, plan, 'reduction') };
 }
 
-export function softenBlow(npc, dmg, heavy) {
+export function softenBlow(npc, dmg) {
   const plan = current(npc);
   if (!plan || dmg <= 0) return dmg;
-  if (!plan.signature && (plan.boss || heavy) && plan.parts[SOURCE].broken && !plan.spent) {
+  if (!plan.signature && plan.parts[SOURCE].broken && !plan.spent) {
     plan.spent = true;
     return 0;
   }

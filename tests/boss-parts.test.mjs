@@ -8,8 +8,9 @@ import { Game } from '../src/game/game.js';
 import { fakeStorage } from '../tools/balance/common.mjs';
 import {
   partPlan, choosePart, strikePart, brokenPierce, softenBlow, blockSignature, finishParts,
-  partOutlook, recordRecovery, aimedStrike, directBonus,
+  partOutlook, recordRecovery, aimedStrike, directBonus, partVisual, partTotals,
 } from '../src/game/bossParts.js';
+import { partInfo } from '../src/game/bossPartInfo.js';
 import { startMechanic, MECH_EVERY_TICKS } from '../src/game/bossmech.js';
 
 function fight(id = 'boar_king') {
@@ -71,18 +72,25 @@ test('an interrupt waits for an actual enrage, then stops exactly one special', 
   assert.equal(blockSignature(game, npc), false);
 });
 
-test('champions allow one break and only spend the block on a damaging heavy blow', () => {
+test('champions have no targets, break effects, visual markers or part loot', () => {
   const { game, npc, hit } = fight('rat');
   npc.makeChampion();
-  const plan = partPlan(game, npc);
-  choosePart(game, npc, 2);
-  hit(plan.parts[2].need);
-  assert.equal(softenBlow(npc, 10, false), 10);
-  assert.equal(softenBlow(npc, 0, true), 0);
-  assert.equal(softenBlow(npc, 20, true), 0);
-  assert.equal(softenBlow(npc, 20, true), 20);
-  choosePart(game, npc, 0);
-  assert.equal(plan.active, null);
+  assert.equal(partInfo('rat', npc.def), null);
+  assert.equal(partPlan(game, npc), null);
+  for (const i of [0, 1, 2]) choosePart(game, npc, i);
+  recordRecovery(game, npc, true);
+  assert.equal(aimedStrike(game, npc, true), null);
+  assert.equal(partVisual(npc), null);
+  assert.equal(partTotals(npc), null);
+  assert.equal(brokenPierce(npc), 0);
+  assert.equal(directBonus(npc), 0);
+  assert.equal(softenBlow(npc, 20), 20);
+  assert.equal(blockSignature(game, npc), false);
+  hit(npc.hp);
+  const loot = [];
+  finishParts(game, npc, loot);
+  assert.deepEqual(loot, []);
+  assert.equal(partVisual(npc), null);
 });
 
 test('ordinary foes, duels, summons and wave enemies cannot offer part loot', () => {

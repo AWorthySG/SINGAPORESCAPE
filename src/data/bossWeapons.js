@@ -13,9 +13,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { combatDropChance } from './combatDrops.js';
 import { PROFESSIONS } from './professions.js';
 import { WILDLIFE_BOSSES } from './wildlife.js';
-import { MONSOON_BOSSES } from './monsoonHunts.js';
-import { PARADE_BOSSES } from './paradeHunts.js';
-import { SUMMIT_BOSSES } from './summitHunts.js';
+import { SIGNATURE_HUNTS } from './signatureHunts.js';
 import { bandOf, signatureDistribution, TARGET_SOURCES } from './signatureDistribution.js';
 
 /** Chance of a signature weapon per boss loot roll. */
@@ -254,19 +252,26 @@ export function authoredSigDropsFor(bossId) {
     ...EXTRA_SIGS.filter((a) => a.boss === bossId).map(({ id, classId }) => ({ id, classId }))];
 }
 
-// Keep the existing sources stable. New hunts can share designs from nearby
-// tiers without borrowing a slot from another boss or moving a saved weapon.
-const newHunts = new Set(WILDLIFE_BOSSES.filter(b => b.expansion).map(b => b.id));
-for (const b of [...MONSOON_BOSSES, ...PARADE_BOSSES, ...SUMMIT_BOSSES]) newHunts.add(b.id);
-const originalBosses = SIG_BOSSES.filter(([id]) => !newHunts.has(id));
-const planned = signatureDistribution(originalBosses, SIG_CLASSES, authoredSigDropsFor);
-for (const id of newHunts) planned.set(id, authoredSigDropsFor(id));
+// Keep the original deal independent of expansion order and geography.
+// Resolve class IDs from the actual weapons so a source cannot assign an
+// item to a different job than the one which can equip it.
+function planSources() {
+  const original = SIG_BOSSES.filter(([id]) => !Object.hasOwn(SIGNATURE_HUNTS, id));
+  const sources = signatureDistribution(original, SIG_CLASSES, authoredSigDropsFor);
+  const designs = new Map(SIG_BOSSES.flatMap(([id]) => authoredSigDropsFor(id).map(item => [item.id, item])));
+  for (const [id, keys] of Object.entries(SIGNATURE_HUNTS)) {
+    sources.set(id, keys.map(key => designs.get(key)));
+  }
+  return sources;
+}
+const planned = planSources();
 let DROP_SOURCES = planned;
 
 // Once the final encounter levels are known, publish one set of sources
 // for kills, trophy exchange, collections and both directions of the Codex.
 export function fitSignatureDrops(ids, definitions, minimumDropLevel) {
-  const bosses = [...ids].filter(id => !newHunts.has(id)).sort((a, b) => definitions[a].level - definitions[b].level);
+  const bosses = [...ids].filter(id => planned.has(id) && !Object.hasOwn(SIGNATURE_HUNTS, id))
+    .sort((a, b) => definitions[a].level - definitions[b].level);
   const band = boss => bandOf(definitions[boss].tierLevel);
   const fits = (boss, entry) => minimumDropLevel(entry.id, true) <= definitions[boss].level;
   const all = new Map(), counts = new Map(), byClass = new Map(), routes = new Map();
@@ -333,23 +338,8 @@ export function fitSignatureDrops(ids, definitions, minimumDropLevel) {
     }
   }
   for (const boss of ids) {
-    if (!newHunts.has(boss)) continue;
-    const level = definitions[boss].tierLevel;
-    const limit = band(boss) === 3 ? 5 : 4;
-    const drops = planned.get(boss).filter(entry => fits(boss, entry));
-    routes.set(boss, drops);
-    const peers = originalBosses.filter(([, tier]) => bandOf(tier) === band(boss))
-      .sort((a, b) => Math.abs(level - a[1]) - Math.abs(level - b[1]));
-    // Rotate through eligible signature designs without displacing
-    // their existing sources or giving all 30 hunts the same loadout.
-    if (definitions[boss].summit && peers.length) {
-      const first = SUMMIT_BOSSES.findIndex(entry => entry.id === boss) * 3 % peers.length;
-      peers.push(...peers.splice(0, first));
-    }
-    for (const [id] of peers) {
-      const entry = { id: sigIdFor(id), classId: SIGNATURE_CLASS[id] };
-      if (accepts(boss, entry)) drops.push(entry);
-      if (drops.length >= limit) break;
+    if (Object.hasOwn(SIGNATURE_HUNTS, boss)) {
+      routes.set(boss, planned.get(boss).filter(entry => fits(boss, entry)));
     }
   }
   DROP_SOURCES = routes;

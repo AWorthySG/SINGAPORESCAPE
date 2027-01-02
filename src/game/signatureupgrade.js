@@ -1,5 +1,5 @@
 import { ITEMS, gearSignature } from '../data/items.js';
-import { ALL_BOSS_IDS } from '../data/npcs.js';
+import { SIGNATURE_BOSS_IDS } from '../data/npcs.js';
 import { trophyPool } from './bossexchange.js';
 import { gearSkillLevel } from './gear.js';
 import { signatureDesign, signatureSteps } from './signaturetiers.js';
@@ -11,7 +11,7 @@ export function signatureBosses(id) {
   const design = signatureDesign(id);
   if (!design) return [];
   if (!sources.has(design)) {
-    sources.set(design, Object.freeze(ALL_BOSS_IDS.filter(boss => trophyPool(boss).includes(design))));
+    sources.set(design, Object.freeze(SIGNATURE_BOSS_IDS.filter(boss => trophyPool(boss).includes(design))));
   }
   return sources.get(design);
 }

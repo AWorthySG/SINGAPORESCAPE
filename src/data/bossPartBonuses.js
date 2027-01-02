@@ -196,7 +196,7 @@ const bonuses = {
 };
 
 export function bossPartBonuses(id, def) {
-  if (!def.boss) return null;
+  if (!def?.boss || def.champion) return null;
   const row = bonuses[def.fieldParent || id];
   if (!row) return null;
   return [row[0], row[1], def.fieldParent ? row[3] ?? row[2] : row[2]];

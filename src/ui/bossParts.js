@@ -9,7 +9,7 @@ import { setText } from './uifx.js';
 const progress = part => Math.floor(100 * part.damage / part.need) + '%';
 const seconds = value => value > 0 ? (Math.ceil(value * 10) / 10).toFixed(1) + 's' : '';
 const effect = (plan, i) => i === 2 && plan.spent ? 'Attack blocked' : plan.parts[i].effect;
-const role = (plan, i) => ['Armour', 'Weapon', plan.boss ? 'Special' : 'Heavy blow'][i];
+const roles = ['Armour', 'Weapon', 'Special'];
 
 // Recommend, never retarget. On equal openings keep the player's current aim.
 export function partCue(plan, outlook) {
@@ -91,7 +91,7 @@ function makeChooser(ui, bar, npc, plan) {
         ${plan.parts.map((part, i) => `<button type="button">
           <span class="part-loot" aria-hidden="true">${itemIconSVG(part.item, 32)}</span>
           <span class="part-body">
-            <span class="part-line"><b></b><kbd></kbd><small>${role(plan, i)}</small></span>
+            <span class="part-line"><b></b><kbd></kbd><small>${roles[i]}</small></span>
             <strong></strong><span class="part-bonus"></span><span class="part-number"></span>
             <span class="part-hint"></span><span class="part-pair"></span>
             <span class="part-prize"></span>
@@ -233,7 +233,7 @@ export function renderBossParts(ui, npc) {
     attr(button, 'aria-pressed', String(aimed));
     attr(button, 'data-state', part.broken ? 'broken' : done ? 'locked' : bonus ? 'open' : 'ready');
     const detail = [caption, opening.bonus].filter(Boolean).join(' · ');
-    attr(button, 'aria-label', [part.name, role(plan, i), status, detail, bonus && bonus + ' break progress'].filter(Boolean).join(' · '));
+    attr(button, 'aria-label', [part.name, roles[i], status, detail, bonus && bonus + ' break progress'].filter(Boolean).join(' · '));
     const key = disabled ? '' : shortcutLabel(ui.game.shortcutBindings, BOSS_PART_KEYS[i]);
     keyHint(button, key, `${action} · ${part.name} · ${detail}`);
     setText(row.status, status);

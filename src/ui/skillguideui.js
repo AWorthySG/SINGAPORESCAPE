@@ -944,8 +944,10 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
       + list.slice(0, shownN).map((d) => {
         const who = d.classIds?.includes(game.jobClass) ? 'your class' : d.classIds?.map((id) => CLASS_BY_ID[id].name).join(', ');
         const conversion = d.convertedFrom ? ` · converts from ${iname(d.convertedFrom)}` : '';
-        const where = d.country ? d.region + ', ' + d.country : d.region || (hab.get(d.npcId) || []).slice(0, 2).join(', ');
-        const travel = d.country && d.country !== game.world?.country
+        const destination = d.country || (d.boss && 'Singapore');
+        const area = d.region || (hab.get(d.npcId) || []).slice(0, 2).join(', ') || (d.boss ? getNpc(d.npcId).zone : '');
+        const where = [area, destination].filter(Boolean).join(', ');
+        const travel = destination && destination !== (game.world?.country || 'Singapore')
           ? '<button type="button" class="wm-go" data-overseas="1">Travel map</button>'
           : sourceNpcButtons(d.npcId, d.name, !!(d.championStyle || d.champion), d.region);
         const amount = d.max > 1 ? (d.min === d.max ? formatNumber(d.min) : `${formatNumber(d.min)}–${formatNumber(d.max)}`) : '';
@@ -1035,7 +1037,11 @@ export function handleItemSourceAction(ui, d, { trigger, showStatus, returnTask 
     } else showStatus?.('There is no route to this source right now. Check its location on the map.');
   };
   if (d.fishingTackle) ui.openFishingTackle?.(null, { back: ui.rememberModal?.(trigger) });
-  else if (d.overseas) openCombatTool(ui, 'overseas', ui.rememberModal?.(trigger));
+  else if (d.overseas) {
+    const back = ui.rememberModal?.(trigger);
+    if (game.world?.country) ui.openWorldMap(null, { back });
+    else openCombatTool(ui, 'overseas', back);
+  }
   else if (d.gosrc) travel(() => goToSource(game, d.gosrc));
   else if (d.questgo) travel(() => game.questTravel(d.questgo));
   else if (d.go) {

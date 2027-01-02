@@ -5,7 +5,7 @@ import { EventBus } from '../src/core/events.js';
 import { equipmentPower } from '../src/data/dropEquipment.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { ITEMS } from '../src/data/items.js';
-import { ALL_BOSS_IDS } from '../src/data/npcs.js';
+import { ALL_BOSS_IDS, SIGNATURE_BOSS_IDS } from '../src/data/npcs.js';
 import { trophyPool } from '../src/game/bossexchange.js';
 import { Equipment } from '../src/game/equipment.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
@@ -32,7 +32,7 @@ test('each early signature has real trophy sources and improves through Aurora i
     assert.equal(signatureDesign(kit), id);
     const bosses = signatureBosses(id);
     assert.ok(bosses.length, id);
-    assert.deepEqual(new Set(bosses), new Set(ALL_BOSS_IDS.filter(boss => trophyPool(boss).includes(id))), id);
+    assert.deepEqual(new Set(bosses), new Set(SIGNATURE_BOSS_IDS.filter(boss => trophyPool(boss).includes(id))), id);
     assert.deepEqual(signatureBosses(kit), bosses);
     for (const copy of [id, kit]) {
       const steps = signatureSteps(copy);

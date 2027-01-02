@@ -19,10 +19,11 @@ import { hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { openBossPractice } from './bosspracticeui.js';
 import { openCodex } from './codexui.js';
+import { openCombatTool } from './combatWorkshop.js';
 import { isDiscovered, killsOf } from '../game/codex.js';
 import { badgeSprite } from '../render/minimapart.js';
 import {
-  BOSS_FINDER_IDS, FINDER_SORTS, DIFFICULTY, bossFinderList, refreshEntry, statusText, goToBoss, bossAlertCheck, bossEntry,
+  bossFinderIds, FINDER_SORTS, DIFFICULTY, bossFinderList, refreshEntry, statusText, goToBoss, bossAlertCheck, bossEntry,
   SUMMIT_FINDER_IDS, mySigDrop,
   bestBossFor, trackInfo, stopTracking, bossLairs, lairsByRegion, bossDifficulty, ARRIVE,
 } from '../game/bossfinder.js';
@@ -46,7 +47,12 @@ function portraitHTML(id, seen) {
 }
 
 const statusClass = (s) => (s?.state === 'roaming' ? 'roam' : s?.state === 'alive' ? 'up' : 'down');
-const distText = (e) => (Number.isFinite(e.dist) ? `${formatNumber(e.dist)} tiles away` : 'Lair unknown');
+const distText = (e) => e.away ? e.country : (Number.isFinite(e.dist) ? `${formatNumber(e.dist)} tiles away` : 'Lair unknown');
+function lootTag(id, label, chance) {
+  if (!id) return '';
+  const rate = chance == null ? '' : ' · ' + Math.round(chance * 1000) / 10 + '%';
+  return `<span class="bf-tag bf-sig">${itemIconSVG(id, 18)} ${label} · ${esc(getItem(id).name)}${rate}</span>`;
+}
 const rematchText = (r) => r?.armed ? `Rematch Lv ${formatNumber(r.level)}` +
   (r.trophyClears > 1 ? ` · ${r.trophyClears}× progress` : '') : '';
 const rematchLabel = (r) => r?.trophyClears > 1 && !r.armed ? `Scaled rematch · ${r.trophyClears}×` : 'Scaled rematch';
@@ -67,20 +73,21 @@ export function bossCardHTML(game, e, summit = false, expanded = false) {
   const guideId = summit && SUMMIT_PHASES[e.id]?.length ? 'bf-guide-' + esc(e.id) : '';
   const practise = e.discovered && knownBossMove(e.id)?.hazards?.length;
   const rematch = game.bossRematchState?.(e.lair);
-  const item = e.sig && getItem(e.sig);
   const rank = e.summitRank ? '<span class="bf-tag bf-rank">Summit ' + e.summitRank + '</span>' : '';
-  const sig = item ? `<span class="bf-tag bf-sig">${itemIconSVG(item.id, 16)} Signature drop · ${esc(item.name)}</span>` : '';
+  const sig = lootTag(e.sig, 'Signature drop', e.sigChance) + lootTag(e.gear, 'Class gear', e.gearChance);
+  const travel = game.world?.country ? 'Travel map' : 'Departures';
   const kc = e.kills ? `${formatNumber(e.kills)} kill${e.kills === 1 ? '' : 's'}` : 'Not yet beaten';
   return `<div class="bf-card bf-${diff.tone}${e.roaming ? ' bf-roaming' : ''}${guideId ? ' bf-has-guide' : ''}" data-id="${esc(e.id)}">` +
     `<div class="bf-row">${portraitHTML(e.id, e.discovered)}<div class="bf-main">` +
     `<div class="bf-name"><b>${e.discovered ? esc(e.name) : '???'}</b> <span class="bf-lvl">Lvl ${formatNumber(e.level)}</span></div>` +
-    `<div class="bf-sub"><span class="bf-region">${esc(e.region)}</span> · <span class="bf-dist">${distText(e)}</span></div>` +
-    `<div class="bf-tags">${rank}<span class="bf-tag bf-status ${statusClass(e.status)}">${esc(statusText(e.status))}</span>` +
+    `<div class="bf-sub"><span class="bf-region">${esc(e.region)}</span> · <span class="bf-dist">${esc(distText(e))}</span></div>` +
+    `<div class="bf-tags">${rank}<span class="bf-tag bf-status ${statusClass(e.status)}">${e.away ? 'Travel required' : esc(statusText(e.status))}</span>` +
     `<span class="bf-tag bf-diff ${diff.tone}">${diff.label}</span><span class="bf-tag bf-kc">${kc}</span>${sig}` +
     `<span class="bf-tag bf-rematch-status${rematch?.armed ? '' : ' hidden'}">${esc(rematchText(rematch))}</span></div>` +
     '</div></div><div class="bf-acts">' +
-    `<button type="button" class="wm-go bf-go${e.diff === 'hard' ? ' danger' : ''}" data-act="go"${e.x == null ? ' disabled' : ''}>Go</button>` +
-    `<button type="button" class="wm-go bf-alt" data-act="map"${e.x == null ? ' disabled' : ''}>Map</button>` +
+    (e.away ? `<button type="button" class="wm-go bf-go" data-act="travel">${travel}</button>` :
+      `<button type="button" class="wm-go bf-go${e.diff === 'hard' ? ' danger' : ''}" data-act="go"${e.x == null ? ' disabled' : ''}>Go</button>` +
+      `<button type="button" class="wm-go bf-alt" data-act="map"${e.x == null ? ' disabled' : ''}>Map</button>`) +
     '<button type="button" class="wm-go bf-alt" data-act="codex">Codex</button>' +
     (guideId ? `<button type="button" class="wm-go bf-alt" data-act="guide" aria-expanded="${expanded}" aria-controls="${guideId}">Phase guide</button>` : '') +
     (practise ? '<button type="button" class="wm-go bf-alt" data-act="practise">Practise</button>' : '') +
@@ -92,9 +99,10 @@ export function bossCardHTML(game, e, summit = false, expanded = false) {
 }
 
 /** The list: a count, then every matching card. */
-export function bossListHTML(game, list, summit = false, openGuides) {
-  const total = (summit ? SUMMIT_FINDER_IDS : BOSS_FINDER_IDS).length;
-  const head = `<div class="cx-count">${list.length === total ? 'All' : list.length + ' of'} ${total} ${summit ? 'Summit bosses' : 'bosses'}</div>`;
+export function bossListHTML(game, list, summit = false, openGuides, worldwide = false) {
+  const total = bossFinderIds(game, { summit, worldwide }).length;
+  const scope = worldwide && !summit ? ' · All countries' : '';
+  const head = `<div class="cx-count">${list.length === total ? 'All' : list.length + ' of'} ${total} ${summit ? 'Summit bosses' : 'bosses'}${scope}</div>`;
   if (!list.length) return `${head}<div class="modal-hint">No bosses match. Try clearing a filter.</div>`;
   return `${head}<div class="bf-list">${list.map((e) => bossCardHTML(game, e, summit, openGuides?.has(e.id))).join('')}</div>`;
 }
@@ -204,20 +212,22 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
   if (search != null || signatureOnly) ui._findSummit = false;
   let st = ui._findSummit ? summit : all;
   if (search != null) st.search = search;
-  if (signatureOnly) Object.assign(st, { search: '', sig: true, unbeaten: false });
+  if (signatureOnly) Object.assign(st, { search: '', sig: true, gear: false, unbeaten: false });
   let list = [], listEl = null, best = null, timer = 0;
   const openGuides = new Set();
 
   const draw = () => {
-    best.hidden = st.sig || !!st.summit;
-    list = bossFinderList(game, st);
-    listEl.innerHTML = bossListHTML(game, list, st.summit, openGuides);
+    const worldwide = !!(st.sig || st.gear);
+    best.hidden = worldwide || !!st.summit;
+    list = bossFinderList(game, { ...st, worldwide });
+    listEl.innerHTML = bossListHTML(game, list, st.summit, openGuides, worldwide);
     loadCutoutPortraits(listEl);
   };
   // Once a second, only the moving parts: alive or back in Ns, and how far.
   const tick = () => {
     if (ui.modal?.kind !== 'bossfinder' || !listEl?.isConnected) { clearGameTimer(timer); return; }
     for (const e of list) {
+      if (e.away) continue;
       const located = e.x != null;
       refreshEntry(game, e);
       const card = listEl.querySelector(`.bf-card[data-id="${e.id}"]`);
@@ -254,6 +264,10 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     if (!e) return;
     const label = e.discovered ? e.name : 'An undiscovered boss';
     switch (btn.dataset.act) {
+      case 'travel': {
+        const back = ui.rememberModal?.(btn);
+        return game.world?.country ? ui.openWorldMap(null, { back }) : openCombatTool(ui, 'overseas', back);
+      }
       case 'guide': {
         const guide = btn.closest('.bf-card').querySelector('.bf-phases');
         const show = guide.hidden;
@@ -328,7 +342,7 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     intro.className = 'modal-hint bf-intro';
     intro.textContent = st.summit
       ? 'Levels 10,000–120,000. Ranks 31–42 have four phases. Open Phase guide to see the HP thresholds, then choose Go to reach the lair.'
-      : 'Choose Scaled rematch after defeating a lair boss. At twice its listed level or higher, a win counts as three clears towards your chosen trophy.';
+      : 'Select a drop filter to search all countries. Select both for either item. Percentages show the base chance per roll. A scaled rematch at twice the listed level counts as three trophy clears.';
     body.appendChild(intro);
     // One tap to the boss that suits you best (or, for a new hero, the first
     // one and the level it becomes a fair fight at).
@@ -337,7 +351,7 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     loadCutoutPortraits(best);
     best.addEventListener('click', (ev) => { const b = ev.target.closest?.('button[data-act]'); if (b && !b.disabled) act(b); });
     body.appendChild(best);
-    const search = Object.assign(document.createElement('input'), { type: 'search', className: 'bank-search cx-search', placeholder: 'Search by boss, region or level…', value: st.search });
+    const search = Object.assign(document.createElement('input'), { type: 'search', className: 'bank-search cx-search', placeholder: 'Boss, region, level or class item…', value: st.search });
     search.setAttribute('aria-label', 'Search bosses');
     search.addEventListener('input', () => { st.search = search.value; draw(); });
     body.appendChild(search);
@@ -349,8 +363,8 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     sort.innerHTML = FINDER_SORTS.map((s) => `<option value="${s.id}"${st.sort === s.id ? ' selected' : ''}>Sort: ${esc(s.name)}</option>`).join('');
     sort.addEventListener('change', () => { st.sort = sort.value; draw(); });
     tools.appendChild(sort);
-    // Two on/off filters as chips, so a phone needs no menu to reach them.
-    for (const [key, name] of [['sig', 'Drops my signature weapon'], ['unbeaten', 'Not yet beaten']]) {
+    for (const [key, name] of [['sig', 'Drops my signature weapon'], ['gear', 'Drops my class gear'], ['unbeaten', 'Not yet beaten']]) {
+      if (key === 'gear' && st.summit) continue;
       if (key === 'sig' && st.summit && !SUMMIT_FINDER_IDS.some(id => mySigDrop(game, id))) continue;
       const chip = Object.assign(document.createElement('button'), { type: 'button', className: 'cx-filter-chip bf-chip', textContent: name });
       chip.setAttribute('aria-pressed', String(!!st[key]));
