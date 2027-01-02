@@ -107,6 +107,9 @@ test('the tracker and Journal lead to a meteor beside its blocked tile', () => {
     classList: { toggle() {} },
   };
   ui._trkChoices = new Set([`event:${meteor.id}`]);
+  // renderTracker delegates its visible rows to the same painter used by
+  // normal quest goals. Exercise that real markup and the actual click.
+  ui._paintTracker = UI.prototype._paintTracker;
   UI.prototype.renderTracker.call(ui);
   assert.match(ui.el.tracker.innerHTML, /trk-event-go/);
   const go = eventControl(ui.el.tracker.innerHTML, 'eventgo');

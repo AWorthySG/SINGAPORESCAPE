@@ -60,7 +60,7 @@
   #game-root #sidepanel.phone-enhanced .pd-tools[data-tab="quests"]:has(~ #panel-view-quests:not(.hidden))
     .pd-quest-tools[aria-expanded="false"] ~ :is(.pd-action, .journal-find-all),
   #game-root #sidepanel.phone-enhanced .pd-tools:has(.pd-quest-tools[aria-expanded="false"]) ~ #panel-view-quests
-    :is(.panel-tools:has(input:placeholder-shown), .journal-browse) { display: none; }
+    :is(.panel-tools:has(input:placeholder-shown):not(:focus-within), .journal-browse) { display: none; }
 }
 @media (orientation: landscape) and (max-height: 370px) {
   #game-root #sidepanel.phone-enhanced #quest-panel .journal-heading:first-child:has(+ .journal-card[data-state="active"]) {

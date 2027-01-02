@@ -283,11 +283,19 @@ test('a postcard shutter waits for its image and closing cancels a pending previ
   globalThis.document = { body: { classList }, createElement: () => ({ getContext: recordingCtx, toBlob: (done) => callbacks.push(done) }) };
   globalThis.window = { innerWidth: 390, innerHeight: 844 };
   t.after(() => { globalThis.document = oldDocument; globalThis.window = oldWindow; });
+  const nodes = new Map();
+  const querySelector = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, { classList, setAttribute(name, value) { this[name] = value; } });
+    return nodes.get(selector);
+  };
   const camera = Object.assign(Object.create(PhotoMode.prototype), {
     game: g, canvas: { width: 390, height: 844 }, state: 'framing',
-    el: { classList, querySelector: () => ({ classList }) }, _canShare: () => false,
+    el: { classList, querySelector }, _canShare: () => false,
+    controls: { start() {}, stop() {} },
   });
   camera.snap();
+  assert.equal(querySelector('.pm-preview')['aria-label'], 'Your postcard');
+  assert.equal(querySelector('.pm-img').alt, 'Your postcard');
   camera.snap();
   assert.equal(callbacks.length, 1);
   camera.close();
