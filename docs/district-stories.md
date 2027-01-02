@@ -30,6 +30,9 @@ quests, a main quest, a queue or an unfinished first task.
 - In the Journal, check that the current district tile, the guide and the
   conversation share a backdrop. Scene URLs must resolve from the game
   folder, even when a custom property is read by a bundled stylesheet.
+- On a 320 × 568 phone and in short landscape, open an active quest.
+  Open Search, filters & log, enter a name, then fold the tools. Check that
+  the query is still visible and that Regions retains the usual buttons.
 - Check touch in both orientations, keyboard navigation on desktop and
   returning from a map. Keep hidden areas hidden until discovered. Never
   start an action, change a title or change a tracked quest just by browsing.

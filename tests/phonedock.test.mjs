@@ -13,7 +13,8 @@ function fakeElement(tag) {
     tagName: tag.toUpperCase(), dataset: {}, style: {}, children: [], listeners: {}, isConnected: false,
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     append(...k) { this.children.push(...k); }, prepend(...k) { this.children.unshift(...k); },
-    replaceChildren(...k) { this.children = k; }, setAttribute() {}, after() {},
+    replaceChildren(...k) { this.children = k; }, after() {},
+    attributes: {}, setAttribute(k, v) { this.attributes[k] = v; }, getAttribute(k) { return this.attributes[k] ?? null; },
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
     querySelector: () => null,
     get firstElementChild() { return this.children[0] || null; },
@@ -57,4 +58,14 @@ test('the dock\'s shortcut row goes back to its start on a tab switch only when 
   scrolled(0);
   dock.show('quests');
   assert.equal(writes + frames.length, 1, 'once only');
+  const [toggle, inbox, log] = tools.children;
+  assert.equal(toggle.className, 'pd-quest-tools');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  toggle.onclick();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  dock.show('skills');
+  dock.show('quests');
+  assert.deepEqual(tools.children, [toggle, inbox, log], 'subviews keep the actual controls');
+  toggle.onclick();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
 });
