@@ -235,6 +235,19 @@ test('the photo postcard frames the view with the region, the game and where to 
   assert.doesNotThrow(() => composePostcard(recordingCtx(), 1600, 1100, {}));
 });
 
+test('rail photo postcards keep the whole neighbourhood note in the space above the signature', () => {
+  for (const [w, h] of [[1080, 1440], [1600, 1100]]) {
+    const g = recordingCtx();
+    composePostcard(g, w, h, { region: 'Keppel', name: 'A-Worthing', logo: { width: 300, height: 260 } });
+    const note = texts(g).join(' ');
+    assert.ok(note.includes('“At Keppel Harbour, a little tugboat nudges a ship many times its size.”'));
+    assert.doesNotMatch(note, /Wish you were here/);
+    const rows = g.calls.filter(c => c[0] === 'fillText' && /Keppel Harbour|many times/.test(c[1]));
+    assert.equal(rows.length, 2);
+    assert.ok(rows[0][3] < rows[1][3] && rows[1][3] < h - 28);
+  }
+});
+
 test('postcard mode builds a card from the game, names the file and words the share', async () => {
   const g = freshGame();
   g.currentZoneName = 'Kampong Glam';
@@ -270,11 +283,19 @@ test('a postcard shutter waits for its image and closing cancels a pending previ
   globalThis.document = { body: { classList }, createElement: () => ({ getContext: recordingCtx, toBlob: (done) => callbacks.push(done) }) };
   globalThis.window = { innerWidth: 390, innerHeight: 844 };
   t.after(() => { globalThis.document = oldDocument; globalThis.window = oldWindow; });
+  const nodes = new Map();
+  const querySelector = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, { classList, setAttribute(name, value) { this[name] = value; } });
+    return nodes.get(selector);
+  };
   const camera = Object.assign(Object.create(PhotoMode.prototype), {
     game: g, canvas: { width: 390, height: 844 }, state: 'framing',
-    el: { classList, querySelector: () => ({ classList }) }, _canShare: () => false,
+    el: { classList, querySelector }, _canShare: () => false,
+    controls: { start() {}, stop() {} },
   });
   camera.snap();
+  assert.equal(querySelector('.pm-preview')['aria-label'], 'Your postcard');
+  assert.equal(querySelector('.pm-img').alt, 'Your postcard');
   camera.snap();
   assert.equal(callbacks.length, 1);
   camera.close();

@@ -126,14 +126,16 @@ function questCard(game, d, state, guide, open, autoTarget) {
   // A district not yet visited keeps its painting back: the quest scroll stands in.
   const stamp = district ? `<span class="journal-art" style="--district-ink:${district.ink};--district-paper:${district.paper}"><img src="${esc(district.src)}" alt="" width="32" height="32" loading="lazy" decoding="async"></span>`
     : `<span class="jp-icon" aria-hidden="true">${glyphArtHTML('ui-quest-unknown', '&#128220;', 30)}</span>`;
+  const choice = choiceBadgeHTML(game, d.id);
+  const markedStamp = choice ? `<span class="ds-stamp">${stamp}${choice}</span>` : stamp;
   const contact = d.giverName && (first || !canGo) ? `<span class="ds-byline">${esc(d.giverName)} · ${esc(d.region)}</span>` : '';
   const guideButton = district && d.giver && !d.townErrand
-    ? `<button type="button" class="ds-read" data-district="${esc(d.region)}" aria-haspopup="dialog" data-journal-focus="district-${d.id}">${storyPortrait(d.giver, 38)}<span>${esc(d.giverName)} · ${esc(d.region)}</span><span aria-hidden="true">›</span></button>` : '';
+    ? `<button type="button" class="ds-read" data-district="${esc(d.region)}" aria-haspopup="dialog" data-journal-focus="district-${d.id}">${storyPortrait(d.giver, 38)}<span>Open story with ${esc(d.giverName)}</span><span aria-hidden="true">›</span></button>` : '';
   const brief = `<span class="q-desc">${linkHTML(game, d.desc)}</span>`;
   const xp = d.payout ? questXpHTML(game, d.payout) : '';
   // Old saves have no history of the bonuses active at hand-in.
   const reference = state === 'done' && xp ? `<span class="q-desc">XP at your current levels and bonuses</span>${xp}` : '';
-  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${guideButton}${rewardsHTML(d)}${reference}</details>`;
+  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${guideButton}${brief}${rewardsHTML(d)}${reference}</details>`;
   const main = first && d.id === game.primaryQuestId;
   const action = main ? `Clear ${d.name} as main quest` : `Set ${d.name} as main quest`;
   const pin = first ? `<button type="button" class="jp-main-quest" data-main-quest="${d.id}" data-journal-focus="main-${d.id}"
@@ -146,7 +148,7 @@ function questCard(game, d, state, guide, open, autoTarget) {
     <div class="q-next"><b>${heading}</b><span>${linkHTML(game, objective)}</span></div>
     ${canGo ? `<button type="button" class="q-go" data-quest="${d.id}" data-journal-focus="go-${d.id}" aria-label="Go to the next step for ${esc(d.name)}">Go</button>` : ''}</div>` : '';
   return `<article class="quest-row journal-card${ready ? ' ready' : ''}" data-quest="${d.id}" data-state="${state}" data-search="${esc(searchWords(d))}">
-    <div class="q-top">${stamp}<b>${esc(d.name)}${autoTarget ? ' <span class="jp-auto-flag">Auto</span>' : ''}${choiceBadgeHTML(game, d.id)}${contact}</b><span class="q-chip ${chip}"${count && !ready ? ` title="Progress ${count}"` : ''}>${status}</span></div>
+    <div class="q-top">${markedStamp}<b>${esc(d.name)}${autoTarget ? ' <span class="jp-auto-flag">Auto</span>' : ''}${contact}</b><span class="q-chip ${chip}"${count && !ready ? ` title="Progress ${count}"` : ''}>${status}</span></div>
     ${label && !staged ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span>${meter}</div>` : ''}
     ${next}${staged ? meter : ''}
     ${tp ? `<div class="q-foot"><button type="button" class="q-go q-tp" data-tp="${d.id}" data-journal-focus="tp-${d.id}" aria-label="Teleport to ${esc(d.region || d.name)}">Teleport</button></div>` : ''}

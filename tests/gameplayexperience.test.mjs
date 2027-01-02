@@ -1,9 +1,11 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { REGION_LINES } from '../src/data/regionQuests.js';
 import { Game } from '../src/game/game.js';
 import { localStoryGoal, whatNext } from '../src/game/whatnext.js';
-import { districtStory, storyHTML, takeStoryStep } from '../src/ui/districtguide.js';
+import { districtStory, storyHTML, storyScene, takeStoryStep } from '../src/ui/districtguide.js';
 import { regionsPanelHTML } from '../src/ui/reputationui.js';
 import { runJourneyGoal } from '../src/ui/journeyui.js';
 import { whatNextHTML, whatNextTrackerRows, wireWhatNext } from '../src/ui/whatnextui.js';
@@ -249,6 +251,21 @@ test('Kampong Glam shophouses use the depth treatment and the lower layer stays 
   drawLayeredObject(ctx, { naturalWidth: 200, naturalHeight: 100 }, 0, 0, 100, 50, .4, .2);
   drawLayeredObject(ctx, { width: 200, height: 100 }, 0, 0, 100, 50, .4, .2);
   assert.deepEqual(slices, [...expected, ...expected]);
+});
+
+test('all district paintings resolve from the game folder even when consumed by a bundled stylesheet', () => {
+  for (const base of ['https://example.org/', 'https://example.org/SINGAPORESCAPE/index.html?view=2d']) {
+    const sheet = new URL('styles/site-bundle.css', base);
+    const root = new URL('.', base);
+    for (const { region } of REGION_LINES) {
+      const scene = storyScene(region, base);
+      const image = scene.match(/--ds-image:url\('([^']+)'\)/)?.[1];
+      assert.ok(image, region);
+      const src = new URL(image, sheet);
+      assert.ok(src.href.startsWith(root.href + 'assets/'), src.href);
+      assert.ok(existsSync(new URL('../' + src.href.slice(root.href.length), import.meta.url)), src.href);
+    }
+  }
 });
 
 test('the first destination suggests its own story, respecting manual assignments and Auto', () => {

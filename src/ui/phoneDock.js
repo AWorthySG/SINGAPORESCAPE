@@ -32,6 +32,18 @@ function button(text, run, icon) {
   return b;
 }
 
+// The compact Journal only needs this disclosure on short screens. CSS
+// decides when it fits so rotating a phone keeps the same input and focus.
+function journalToolsToggle() {
+  const toggle = node('button', 'pd-quest-tools', 'Search, filters & log');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.onclick = () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  };
+  return toggle;
+}
+
 function leavePanel(ui) {
   // A shortcut in a floating window should never fold another open view.
   if (ui.el.sidepanel.classList.contains('desk-shortcuts')) return;
@@ -312,7 +324,7 @@ export function installPhoneDock(ui) {
       leavePanel(ui);
       ui.game.nextTarget();
     })],
-    quests: () => [notices.inbox(), button('Game log', () => {
+    quests: () => [...(touch ? [journalToolsToggle()] : []), notices.inbox(), button('Game log', () => {
       leavePanel(ui);
       ui._collapseApply.chat(false);
     })],

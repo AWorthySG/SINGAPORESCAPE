@@ -23,8 +23,16 @@ quests, a main quest, a queue or an unfinished first task.
   after the Lantern-Snatcher. Check that the choice at the end is still
   the player’s and the shop opens as before.
 - Pass an MRT station such as Keppel or Promenade. The arrival stamp
-  reuses the painted entrance on the map. A location without a badge
-  or a station keeps the sun and sea stamp.
+  reuses the painted entrance on the map. Frame a photo and check that
+  Keppel’s note about the little tugboat fits above the signature. District
+  notes take precedence when a station and district share a name. A place
+  without a badge or a station keeps the sun and sea stamp.
+- In the Journal, check that the current district tile, the guide and the
+  conversation share a backdrop. Scene URLs must resolve from the game
+  folder, even when a custom property is read by a bundled stylesheet.
+- On a 320 × 568 phone and in short landscape, open an active quest.
+  Open Search, filters & log, enter a name, then fold the tools. Check that
+  the query is still visible and that Regions retains the usual buttons.
 - Check touch in both orientations, keyboard navigation on desktop and
   returning from a map. Keep hidden areas hidden until discovered. Never
   start an action, change a title or change a tracked quest just by browsing.

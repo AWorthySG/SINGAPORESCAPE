@@ -272,5 +272,8 @@ test('the active story card separates the step number from one measured objectiv
   assert.match(card, /Step 1\/4/);
   assert.equal(card.match(/2\/5/g)?.length, 1);
   assert.match(card, /progress[^>]+value="2" max="5"/);
+  assert.match(card, /class="ds-stamp">.*class="qc-badge"/);
   assert.match(card, /data-district="Chinatown"/);
+  assert.match(card, /Open story with Madam Tan/);
+  assert.ok(card.indexOf('data-district="Chinatown"') < card.indexOf('class="q-desc"'), 'a short screen shows the story button before the description');
 });
