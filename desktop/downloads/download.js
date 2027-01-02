@@ -170,5 +170,11 @@ for (const tab of platforms) {
 window.addEventListener('hashchange', () => select(preferred()));
 byId('cancel').addEventListener('click', () => active?.abort());
 download.addEventListener('click', startDownload);
-select(preferred());
-loadRelease();
+const iphone = /iPhone|iPod|iPad/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (location.hash === '#iphone' || (iphone && !['#windows', '#mac'].includes(location.hash))) {
+  location.replace(byId('iphone').href);
+} else {
+  select(preferred());
+  loadRelease();
+}

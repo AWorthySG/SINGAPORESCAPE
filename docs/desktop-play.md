@@ -115,7 +115,8 @@ All three start with background progress on and the 30 FPS battery limit off. Yo
 
 Open **Settings → Account** for installation options. On phones, the title screen also offers installation. You can keep playing in the browser and install later.
 
-- On iPhone or iPad, open the game in Safari, tap **Share → Add to Home Screen**, leave **Open as Web App** on if shown, then tap **Add**.
+- On iPhone or iPad, open [Install A-Worthy](https://adventure.a-worthy.com/iphone/), tap **Share → Add to Home Screen**, leave **Open as Web App** on if shown, then tap **Add**. Open the icon and sign in for your existing character and multiplayer.
+- For offline play on iPhone or iPad, add [A-Worthy Solo](https://adventure-3d.a-worthy.com/iphone/) separately. Open that icon on Wi-Fi and tap **Download game**. Keep a backup of your separate Solo save in Files. See the [iPhone guide](../mobile/iphone/README.md).
 - On Android, accept the browser’s install prompt. If it is unavailable, open the game in Chrome and choose **Add to Home screen → Install** from its menu.
 
 Open the A-Worthy icon and sign in with the same account. The app may have separate storage from the browser. Let your cloud save sync before switching. An internet connection is required to sign in. The artwork pack downloads in the background after you enter the world. Manage it under **Settings → Display**.

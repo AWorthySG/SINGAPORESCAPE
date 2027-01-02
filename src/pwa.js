@@ -1,6 +1,6 @@
 import { duelFragment } from './arena/liveInvite.js';
 import { validChannel } from './arena/islandProtocol.js';
-import { browserEdition, desktopApp, privateEdition } from './core/privateEdition.js';
+import { browserEdition, desktopApp, phoneSolo, privateEdition } from './core/privateEdition.js';
 
 // Installing the game as an app (a Progressive Web App): registers the service
 // worker (sw.js) and keeps the browser's install offer so Settings can show an
@@ -277,7 +277,12 @@ export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash
     caption.textContent = browserEdition ? 'Separate account save · Back up first' : '2.5D and 3D share the same island';
     text.append(caption);
     control.append(icon, text);
-    if (browserEdition) {
+    if (phoneSolo) {
+      text.firstChild.textContent = 'Offline solo';
+      caption.textContent = 'Manage download and updates';
+      icon.src = 'assets/app/icon-192.png';
+      control.href = '../../';
+    } else if (browserEdition) {
       const view = views.querySelector?.('[aria-pressed="true"]')?.dataset.worldView;
       control.href = 'https://adventure.a-worthy.com/' + (view ? '?view=' + view : '');
       control.rel = 'noreferrer';

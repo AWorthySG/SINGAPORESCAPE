@@ -1,7 +1,8 @@
 // Account access before the game starts, then the Account window on the
 // title screen and in Settings. Both share the save comparison and controls.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
-import { browserEdition, desktopApp, privateEdition } from '../core/privateEdition.js';
+import { browserEdition, desktopApp, phoneSolo, privateEdition } from '../core/privateEdition.js';
+import { isInstalled, isIos } from '../pwa.js';
 import { exportSaveCode, hasSave, importSaveData, ownsCurrentSave, readSaveCode, storedSaveCode } from '../game/save.js';
 import { cloud, saveSummary, STATUS_TEXT } from '../game/cloud.js';
 import { CLASS_BY_ID } from '../data/classes.js';
@@ -85,7 +86,7 @@ function showOverlay() {
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); closeAccount(); }
       if (e.key !== 'Tab') return;
-      const controls = overlay.querySelectorAll('button:not([hidden]):enabled, input:enabled, textarea:enabled');
+      const controls = overlay.querySelectorAll('button:not([hidden]):enabled, input:enabled, textarea:enabled, a[href]');
       const first = controls[0], last = controls[controls.length - 1];
       if (!first || e.target === overlay || e.target === (e.shiftKey ? first : last)) {
         e.preventDefault();
@@ -155,24 +156,25 @@ function summaryCard(title, s, extra = '') {
 const localHint = privateEdition
   ? '<p class="acct-lead acct-private"><strong>Private 3D edition</strong>Profiles stay on this computer. First visit? Create a local account with a new password. Your live account is separate.</p>' : '';
 const copyName = privateEdition ? 'profile' : 'cloud';
-const deviceName = desktopApp ? 'computer' : privateEdition ? 'browser' : 'device';
-const openingSave = desktopApp ? 'Opening your solo save…' : 'Opening your browser save…';
-const localTitle = desktopApp ? 'Your offline solo save' : 'Your browser save';
+const localApp = phoneSolo || desktopApp;
+const deviceName = phoneSolo ? 'device' : desktopApp ? 'computer' : privateEdition ? 'browser' : 'device';
+const openingSave = localApp ? 'Opening your solo save…' : 'Opening your browser save…';
+const localTitle = localApp ? 'Your offline solo save' : 'Your browser save';
 const importLabel = desktopApp ? 'Import a local save' : 'Import browser save';
 
 const VIEWS = {
   checking: () => `${heading('Getting ready')}
     <p class="acct-lead" role="status">${browserEdition ? openingSave : 'Checking your account and save…'}</p>`,
 
-  storage: () => `${heading(desktopApp ? 'Solo save unavailable' : 'Allow browser storage')}
-    <p class="acct-lead" role="alert">${desktopApp ? 'Check that you have space on this computer, then try again.' : 'This edition saves here on your device. Allow storage for this site and make sure there’s space for a save.'}</p>
+  storage: () => `${heading(localApp ? 'Solo save unavailable' : 'Allow browser storage')}
+    <p class="acct-lead" role="alert">${localApp ? 'Check that you have space on this device, then try again.' : 'This edition saves here on your device. Allow storage for this site and make sure there’s space for a save.'}</p>
     <div class="acct-actions"><button class="acct-primary" data-retry>Try again</button>
     <button data-album>Open 3D gallery</button></div>`,
 
   browser: (c) => `${heading(browserEdition ? localTitle : desktopApp ? 'Bring a local save online' : 'Bring a browser save online')}
-    <p class="acct-lead">${browserEdition && desktopApp ? 'Your solo character stays on this computer. Save a backup before moving to another computer or reinstalling.' : browserEdition ? 'Your character stays in this browser. Download a backup to bring it to your online account.' : 'Signed in as <b>' + esc(c.account.username) + '</b>. Both views already share your online character. Only import if you played the separate browser or offline solo edition.'}</p>
+    <p class="acct-lead">${browserEdition && localApp ? 'Your solo character stays on this device. Keep a backup before changing devices or reinstalling.' : browserEdition ? 'Your character stays in this browser. Download a backup to bring it to your online account.' : 'Signed in as <b>' + esc(c.account.username) + '</b>. Both views already share your online character. Only import if you played the separate browser or offline solo edition.'}</p>
     <div class="acct-actions"><button data-backup ${hasSave() ? '' : 'disabled'}>Download backup</button></div>
-    <p class="acct-small">${desktopApp ? (browserEdition
+    <p class="acct-small">${localApp ? (browserEdition
       ? 'Choose a backup below to restore a solo character. Your online account stays separate.'
       : 'Choose a backup from offline solo or the browser edition. Import replaces your online character. Download a backup first to keep both.') : browserEdition ? 'On the online title screen, choose <b>Account &amp; saves → Import browser save</b>. You can also restore a backup here. The two editions save separately.' : 'Get a file from <a href="https://adventure-3d.a-worthy.com/" target="_blank" rel="noreferrer">the browser edition</a> under <b>Import or back up a save</b>. Import replaces the current character. Download a backup first to keep both.'}</p>
     <label class="acct-field">Open a backup file<input type="file" data-save-file accept=".txt,text/plain"></label>
@@ -198,6 +200,7 @@ const VIEWS = {
       <button type="button" data-go="signup">${privateEdition ? 'Create local account' : 'Create account'}</button></div>
     </form>
     <button class="acct-link" type="button" data-go="recover">Forgot your password?</button>
+    ${gate && !privateEdition && isIos() && !isInstalled() ? '<a class="acct-install-iphone" href="iphone/">Install on your Home Screen</a>' : ''}
     ${gate ? `<nav class="trial-links" aria-label="Play without signing in">
       <h3>Play without signing in</h3>
       <button class="acct-practice" type="button" data-practice>Try the game in 3D<small>Explore all 57 classes. Practice progress isn’t saved.</small></button>
@@ -287,12 +290,21 @@ function wire(body, view, c, data) {
       finally { browse.disabled = restore.disabled = field.disabled = false; }
     };
     body.querySelector('[data-close]').onclick = () => browserEdition ? closeAccount() : openAccount();
-    body.querySelector('[data-backup]').onclick = () => {
+    const backup = body.querySelector('[data-backup]');
+    if (phoneSolo && navigator.canShare) backup.textContent = 'Save backup to Files';
+    backup.onclick = async () => {
       const playing = !document.body.classList.contains('title-on');
       const code = playing && c.game?.jobClass && !c.game.pendingStyleChoice ? exportSaveCode(c.game) : storedSaveCode();
       if (!code) { feedback.textContent = 'Save your character before downloading a backup.'; return; }
       const link = document.createElement('a');
       link.download = 'A-Worthy-Adventure-' + new Date().toISOString().slice(0, 10) + '.txt';
+      if (phoneSolo && navigator.canShare && navigator.share && typeof File === 'function') {
+        const files = [new File([code], link.download, { type: 'text/plain' })];
+        if (navigator.canShare({ files })) {
+          try { await navigator.share({ files }); return; }
+          catch (error) { if (error.name === 'AbortError') return; }
+        }
+      }
       link.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
@@ -321,7 +333,7 @@ function wire(body, view, c, data) {
         preview.scrollIntoView({ block: 'nearest' });
         return;
       }
-      const target = browserEdition ? (desktopApp ? 'offline solo' : 'this browser') : 'the account ' + account.username;
+      const target = browserEdition ? (localApp ? 'offline solo' : 'this browser') : 'the account ' + account.username;
       if (!confirm('Use this backup in ' + target + '? Any existing character there will be replaced. Inventories cannot be combined.')) return;
       if (!owns()) { reset(); feedback.textContent = 'The active save changed. Reload before importing.'; return; }
       const result = importSaveData(resultCode.data);
@@ -425,7 +437,7 @@ export function openDeleteCharacter(ui) {
   ui.openModal('Delete character?', body => {
     body.innerHTML = `<section class="recipe-card">
       <h4>${esc(name)} · ${esc(account?.username)}</h4>
-      <p>${desktopApp && browserEdition ? 'This permanently deletes the offline solo character on this computer. Your online account stays separate.' : browserEdition ? 'This permanently deletes the character saved in this browser. Your online character is separate.' : `This permanently deletes your character and progress from this ${deviceName} and your ${copyName} save. You’ll keep your account and choose a new class.`} Export a save first if you want a backup.</p>
+      <p>${localApp && browserEdition ? 'This permanently deletes the offline solo character on this device. Your online account stays separate.' : browserEdition ? 'This permanently deletes the character saved in this browser. Your online character is separate.' : `This permanently deletes your character and progress from this ${deviceName} and your ${copyName} save. You’ll keep your account and choose a new class.`} Export a save first if you want a backup.</p>
       <p role="status" hidden></p>
       <footer class="recipe-card-actions">
         <button type="button" class="recipe-make" data-cancel>Keep character</button>
@@ -480,7 +492,7 @@ export function accountSettings(el) {
   const show = (c) => {
     if (!el.isConnected && el.dataset.drawn) { off(); return; }
     el.dataset.drawn = '1';
-    btn.textContent = browserEdition ? (desktopApp ? 'Solo save & backups' : 'Browser save & backups') : c.signedIn ? `Account · ${c.account.username}` : 'Account';
+    btn.textContent = browserEdition ? (localApp ? 'Solo save & backups' : 'Browser save & backups') : c.signedIn ? `Account · ${c.account.username}` : 'Account';
     hint.textContent = c.signedIn ? c.statusText() : '';
   };
   const off = sync().onChange(show);

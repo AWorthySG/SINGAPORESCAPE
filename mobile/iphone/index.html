@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-mode="@@mode@@">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101d28">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="@@name@@">
+  <meta name="description" content="Install A-Worthy Adventure on your iPhone or iPad. Launch straight from the Home Screen in 2.5D or 3D.">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <title>@@name@@ · Install on iPhone</title>
+  <script src="install.js" defer></script>
+  @@code@@
+</head>
+<body>
+  <main>
+    <header>
+      <div class="title">
+        <img class="guide" src="kampong-guide.webp" alt="" width="128" height="130">
+        <p class="overline">iPhone &amp; iPad</p>
+        <h1>A-Worthy<br><span class="online">Adventure</span><span class="solo">Solo</span></h1>
+      </div>
+      <div id="scan" hidden>
+        <img src="scan.svg" width="164" height="164" alt="Install link for @@name@@">
+        <div><strong>Scan with your iPhone</strong>
+          <p>Point the Camera at this code and tap the link.</p>
+        </div>
+      </div>
+    </header>
+    <div class="panel">
+      <div class="identity">
+        <img src="apple-touch-icon.png" alt="" width="58" height="58">
+        <div><strong>@@name@@</strong>
+          <span class="online">Online · Your account &amp; friends</span>
+          <span class="solo">Offline · A separate solo character</span>
+        </div>
+      </div>
+      <section id="setup">
+        <h2>Add to your Home Screen</h2>
+        <p id="context" hidden></p>
+        <ol>
+          <li>Tap <strong>Share</strong>
+            <svg class="share" width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 14V2m-4 4 4-4 4 4M7 9H4v12h16V9h-3"/>
+            </svg>.
+            If it’s hidden, tap <strong>•••</strong> first.</li>
+          <li>Scroll to <strong>Add to Home Screen</strong>. If it’s missing, look under <strong>Edit Actions</strong>.</li>
+          <li>Keep <strong>Open as Web App</strong> on if shown. Tap <strong>Add</strong>.</li>
+        </ol>
+        <p class="tip online">Open the new icon and sign in with your usual account. Your character and both camera views are there. Online play needs internet.</p>
+        <p class="tip solo">Open the new Solo icon on Wi-Fi and tap <strong>Download game</strong> (@@size@@). Once it finishes, you can play offline. Back up your character before removing the icon.</p>
+        <div class="tools">
+          <button type="button" id="copy" hidden>Copy install link</button>
+          <input id="link" readonly hidden aria-label="Installation link">
+          <p role="status" id="copied"></p>
+        </div>
+        <a class="alternate online" href="https://adventure-3d.a-worthy.com/iphone/">
+          <span><b>Want offline play?</b><small>Install the separate Solo edition</small></span><span aria-hidden="true">›</span>
+        </a>
+        <a class="alternate solo" href="https://adventure.a-worthy.com/iphone/">
+          <span><b>Have an online character?</b><small>Install the account edition</small></span><span aria-hidden="true">›</span>
+        </a>
+        <a class="textlink" href="../">Play here without installing</a>
+      </section>
+      <section id="opening" hidden>
+        <h2>Opening your adventure…</h2>
+        <a class="primary" href="../">Enter the game</a>
+      </section>
+      <section id="manager" hidden>
+        <h2 id="heading">Getting ready…</h2>
+        <p id="summary">Looking for your game files on this device.</p>
+        <a class="primary" id="play" hidden>Play offline</a>
+        <div id="transfer" hidden>
+          <progress max="1" value="0" aria-label="Download progress"></progress>
+          <div id="counter"></div>
+        </div>
+        <button type="button" id="download" class="primary" hidden>Download game</button>
+        <button type="button" id="pause" hidden>Pause download</button>
+        <p class="tip" role="status" id="notice"></p>
+        <details>
+          <summary>Storage and saves</summary>
+          <p>Solo progress stays on this device. Use <strong>Import or back up a save</strong> on the game title screen to keep a copy. A backup can also move a separate browser character here.</p>
+          <p>iOS may reclaim downloaded files when space runs low. Keep a backup outside the app. Removing the icon or clearing website data can remove your character.</p>
+          <button type="button" id="remove" hidden>Remove downloaded game files</button>
+        </details>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

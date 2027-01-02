@@ -15,6 +15,12 @@ function computerDownload() {
 // The same help is reachable before entering the world and from Settings.
 // Browser labels vary, especially when the game opens inside a messaging app.
 function guideHTML(desktop) {
+  if (isIos()) desktop = false;
+  if (browserEdition && isIos()) return `<div class="install-instructions">
+    <div class="install-platform">${appIcon}<b>A-Worthy Solo</b></div>
+    <p>Use <b>Import or back up a save</b> on the title screen first. Your installed app may have separate storage.</p>
+    <p><a href="iphone/" target="_blank" rel="noopener noreferrer">Open the Solo installer</a>, then choose <b>Share → Add to Home Screen</b>.
+    Open the new icon and download the offline game. You can then restore your backup.</p></div>`;
   const steps = desktop ? [
     'In Chrome or Edge, open the browser menu and choose <b>Install A-Worthy Adventure</b> or <b>Apps → Install this site as an app</b>.',
     'In Safari on Mac, choose <b>File → Add to Dock</b> if available.',
@@ -77,7 +83,8 @@ export function mountInstallOffer(splash, desktop = false) {
   const action = splash?.querySelector('.splash-action');
   if (!action || !showInstallOffer()) return;
   const download = desktop && computerDownload();
-  if (!download && (desktop || browserEdition)) return;
+  const iphone = isIos();
+  if (!download && !iphone && (desktop || browserEdition)) return;
   const offer = document.createElement('div');
   offer.className = 'install-offer';
   offer.innerHTML = `<button type="button" class="install-start" aria-label="${installTitle}">
@@ -86,7 +93,11 @@ export function mountInstallOffer(splash, desktop = false) {
   action.before(offer);
   splash.classList.add('has-install');
   const start = offer.querySelector('.install-start');
-  if (download) {
+  if (iphone) {
+    start.setAttribute('aria-label', 'Install A-Worthy on your Home Screen');
+    start.querySelector('strong').textContent = browserEdition ? 'Install A-Worthy Solo' : 'Install on your Home Screen';
+    start.querySelector('small').textContent = browserEdition ? 'Download for offline play' : 'Launch straight from the app icon';
+  } else if (download) {
     start.setAttribute('aria-label', 'Download the desktop game for Mac or Windows');
     start.querySelector('strong').textContent = 'Get the desktop game';
     start.querySelector('small').textContent = 'Mac and Windows · Includes offline solo';
@@ -103,6 +114,10 @@ export function mountInstallOffer(splash, desktop = false) {
   const off = onInstallChange(() => { if (isInstalled()) remove(); });
   later.addEventListener('click', () => { snoozeInstall(); remove(); });
   start.addEventListener('click', async () => {
+    if (iphone) {
+      location.assign('iphone/');
+      return;
+    }
     if (download) {
       window.open(download, '_blank', 'noopener,noreferrer');
       return;
@@ -119,7 +134,7 @@ export function mountInstallOffer(splash, desktop = false) {
 }
 
 export function mountInstallSetting(ui, button) {
-  const desktop = !!ui.game.desktopDisplay;
+  const desktop = !!ui.game.desktopDisplay && !isIos();
   const download = desktop && computerDownload();
   const refresh = () => {
     button.hidden = isInstalled();

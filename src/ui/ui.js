@@ -208,7 +208,7 @@ import { desktopControls } from './deskPerformance.js';
 import { isInstalled } from '../pwa.js';
 import { mountInstallSetting } from './installation.js';
 import { settingCommand, SETTING_NOTES, deviceProfileControl, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
-import { browserEdition, desktopApp, privateEdition } from '../core/privateEdition.js';
+import { browserEdition, desktopApp, phoneSolo, privateEdition } from '../core/privateEdition.js';
 import { mountAwayPush } from './awayPush.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
@@ -6139,7 +6139,7 @@ export class UI {
     const au = () => this.game.audio;
 
     // ---- Account: who you are, and your save ----
-    const account = sec(browserEdition ? (desktopApp ? 'Offline solo save' : 'Browser save') : 'Account');
+    const account = sec(browserEdition ? (desktopApp || phoneSolo ? 'Offline solo save' : 'Browser save') : 'Account');
     account.classList.add('set-pairs');   // its actions two to a row
     // Account and cloud save (accountui.js fills this in; its own heading is
     // hidden here, under this card's).
@@ -6310,7 +6310,7 @@ export class UI {
     const awayHint = group.appendChild(document.createElement('p'));
     awayHint.className = 'set-hint';
     awayHint.textContent = browserEdition
-      ? (desktopApp ? 'Keep the game open for background progress. Closing the app pauses solo play.'
+      ? (desktopApp || phoneSolo ? 'Keep the game open for background progress. Closing the app pauses solo play.'
         : 'Keep this tab open for background progress. Closing it stops play until you return.')
       : privateEdition
       ? 'Private edition · Leave the launcher running and the game tab open for background progress.'

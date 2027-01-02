@@ -5,6 +5,17 @@ and Indonesia. Travel by MRT, learn a trade, develop a combat class, hunt
 bosses or raid a town. Choose **2.5D** or **3D** for the same character at
 the same location. The camera control beside the minimap switches views.
 
+## Install on iPhone or iPad
+
+Open [Install A-Worthy](https://adventure.a-worthy.com/iphone/) on the device.
+Choose **Share → Add to Home Screen**, keep **Open as Web App** on if shown,
+then tap **Add**. Open **A-Worthy** and sign in with your usual account.
+You can switch between 2.5D and 3D and play with friends.
+
+For offline play, [install A-Worthy Solo](https://adventure-3d.a-worthy.com/iphone/)
+separately. Open the Solo icon while connected to Wi-Fi and choose **Download game**.
+Solo has its own local character. See [iPhone downloads and saves](mobile/iphone/README.md).
+
 ## Install the desktop game
 
 **[Mac with Apple silicon](https://aworthy-adventure-downloads.jeremylimguanfong.workers.dev/#mac)**
