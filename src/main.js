@@ -1019,7 +1019,7 @@ watchForImports(() => {
 // Title / splash screen dismissal.
 const splash = document.getElementById('splash');
 const splashEnter = document.getElementById('splash-enter');
-const removeInstallOffer = !privateEdition && !desktop && title.active ? mountInstallOffer(splash) : null;
+const removeInstallOffer = (browserEdition || !privateEdition) && title.active ? mountInstallOffer(splash, desktop) : null;
 let watchingPack = false;
 function startContentPack() {
   // Keep the pack off the critical path for the title and the first playable frame.

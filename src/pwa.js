@@ -1,6 +1,6 @@
 import { duelFragment } from './arena/liveInvite.js';
 import { validChannel } from './arena/islandProtocol.js';
-import { browserEdition, privateEdition } from './core/privateEdition.js';
+import { browserEdition, desktopApp, privateEdition } from './core/privateEdition.js';
 
 // Installing the game as an app (a Progressive Web App): registers the service
 // worker (sw.js) and keeps the browser's install offer so Settings can show an
@@ -51,7 +51,9 @@ export function initPwa() {
     notify();
   });
   window.addEventListener('appinstalled', installed);
-  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return Promise.resolve(false);
+  // Desktop ships the offline world and opens the current online client on
+  // launch. Don't precache another copy of the game in that partition.
+  if (desktopApp || !('serviceWorker' in navigator) || location.protocol === 'file:') return Promise.resolve(false);
   // Register after load. A failed registration should never trigger a large
   // download that this browser cannot use.
   return new Promise((resolve) => {
@@ -72,7 +74,7 @@ export function initPwa() {
 /** Running as an installed app already? */
 export function isInstalled() {
   if (typeof window === 'undefined') return false;
-  return installedHere || /\bAWorthyApp\/1 (Android|iOS)\b/.test(navigator.userAgent)
+  return installedHere || desktopApp || /\bAWorthyApp\/1 (Android|iOS)\b/.test(navigator.userAgent)
     || navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches
     || (!window.document?.fullscreenElement && window.matchMedia?.('(display-mode: fullscreen)').matches);
 }

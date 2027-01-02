@@ -1,9 +1,18 @@
 # A-Worthy Adventure 🇸🇬⚔️
 
-A-Worthy Adventure is an original browser RPG set in Singapore, Malaysia
+A-Worthy Adventure is an original RPG set in Singapore, Malaysia
 and Indonesia. Travel by MRT, learn a trade, develop a combat class, hunt
 bosses or raid a town. Choose **2.5D** or **3D** for the same character at
 the same location. The camera control beside the minimap switches views.
+
+## Install the desktop game
+
+**[Mac with Apple silicon](https://aworthy-adventure-downloads.jeremylimguanfong.workers.dev/#mac)**
+or **[Windows x64](https://aworthy-adventure-downloads.jeremylimguanfong.workers.dev/#windows)**.
+Launch from Applications or Start. **Play online** uses your existing account
+and multiplayer. **Offline solo** includes the world, artwork and both camera
+views and uses its own local save. See the [desktop guide](desktop/README.md)
+for system requirements, signing information and backup instructions.
 
 ## Play online in either view
 
@@ -17,8 +26,8 @@ the same location. The camera control beside the minimap switches views.
   on the device. A character imported from another edition is an independent
   copy. See the [3D guide](docs/3d-adventure.md) for backup instructions.
 - **For a saved character**, use the game with an [account service](docs/accounts.md)
-  or open the private [3D desktop edition](docs/3d-adventure.md). A desktop
-  profile and a live account have separate saves.
+  or open the [private local server](docs/3d-adventure.md). A private
+  server profile and a live account have separate saves.
 - **To try any class**, open [Kampong Glam practice](https://adventure-3d.a-worthy.com/preview-3d/).
   Use Q to choose from 57 classes and P to practise.
 - **To inspect artwork or play on one screen**, open the

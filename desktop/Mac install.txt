@@ -1,0 +1,22 @@
+A-Worthy Adventure for Apple silicon
+macOS 13 or later
+
+1. Drag A-Worthy Adventure into Applications.
+2. Open the game from Applications.
+3. Choose Play online and sign in with your usual account, or choose
+   Offline solo for a separate character on this Mac.
+
+This build has a local code signature. Apple has not notarized it.
+If macOS blocks it, check the source and SHA-256 against the download page.
+Only if you trust the download, use System Settings → Privacy & Security →
+Open Anyway if offered. Keep Gatekeeper enabled.
+
+To change worlds, press Command + Shift + H. For full screen, press
+Control + Command + F. Both 2.5D and 3D are available in either world.
+
+Before moving computers, use Import or back up a save on the solo title
+screen. You can restore the file there on the other computer. Online characters
+sync separately. Wait for Saved to cloud before closing an online session.
+
+For app and solo-world updates, quit the game and replace the app in
+Applications with the latest version. Keep a backup of your solo character.

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102532">
+  <title>Download A-Worthy Adventure for Mac and Windows</title>
+  <meta name="description" content="Install A-Worthy Adventure on your computer. Join your friends online or explore Singapore offline in 2.5D or 3D.">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="stylesheet" href="download.css">
+  <script defer src="download.js"></script>
+</head>
+<body>
+  <div class="scene" aria-hidden="true"></div>
+  <main>
+    <nav><a href="https://adventure.a-worthy.com/">← Back to the game</a><span id="version"></span></nav>
+    <header>
+      <img width="126" height="128" src="kampong-guide.webp" alt="">
+      <p class="eyebrow">Desktop edition</p>
+      <h1>A-Worthy<br>Adventure</h1>
+    </header>
+    <p class="intro">Play in your own game window. Sign in to join friends with your online character, or explore offline with a separate solo save.</p>
+    <div class="choice" role="group" aria-label="Choose your computer">
+      <button data-os="mac" aria-pressed="true" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
+        Mac
+      </button>
+      <button data-os="windows" aria-pressed="false" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M12 2v20M2 12h20"/></svg>
+        Windows
+      </button>
+    </div>
+    <p id="system">Apple silicon (M-series) · macOS 13 or later</p>
+    <button id="download" type="button" disabled>
+      <span id="label">Preparing download…</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5m-14 6v2q0 3 3 3h12q3 0 3-3v-2"/></svg>
+    </button>
+    <noscript>Enable JavaScript to download the installer.</noscript>
+    <div id="activity" hidden><progress max="1" value="0" aria-label="Download progress"></progress>
+      <button id="cancel" type="button">Cancel</button></div>
+    <p role="status" id="message" aria-live="polite"></p>
+    <a id="save" hidden>Save the file again</a>
+    <section aria-labelledby="steps">
+      <h2 id="steps">How to install</h2>
+      <div data-steps="mac">
+        <ol>
+          <li>Unzip the download and drag <strong>A-Worthy Adventure</strong> into Applications.</li>
+          <li>Open the game from Applications. Choose <strong>Play online</strong> or <strong>Offline solo</strong>.</li>
+        </ol>
+        <p class="notice">This build is locally signed and hasn’t been notarized by Apple. If macOS blocks it, verify the download first. If you trust it, look for <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security.</p>
+      </div>
+      <div data-steps="windows" hidden>
+        <ol>
+          <li>Open the downloaded setup file and choose whether to add a desktop shortcut.</li>
+          <li>Launch <strong>A-Worthy Adventure</strong> from Start. Choose <strong>Play online</strong> or <strong>Offline solo</strong>.</li>
+        </ol>
+        <p class="notice">The Windows installer has no publisher signature. Windows may show a SmartScreen warning. Verify the download and install it only if you trust the source.</p>
+      </div>
+      <details><summary>Bring your character over</summary>
+        <p>Let your existing account finish syncing. Choose Play online and sign in with that account. Both 2.5D and 3D share your character.</p>
+        <p>If you played the separate browser edition, download a backup from its title screen. Choose Offline solo → Import or back up a save in the desktop app, review the file and confirm. Import replaces the solo save. It leaves your online account alone.</p>
+      </details>
+      <details><summary>Switch modes and update</summary>
+        <p id="shortcuts"></p>
+        <p>Online play loads the current game at startup. For app and solo updates, back up your solo character, quit the game and install the new version over the old one.</p>
+      </details>
+      <details><summary>Verify this download</summary>
+        <p>Every part is checked with SHA-256 while downloading. To check the finished file, compare its SHA-256 with the value below.</p>
+        <code id="filename"></code><code id="digest"></code>
+        <p id="hashHelp"></p>
+      </details>
+    </section>
+    <footer>A-Worthy Education <span>✦</span> Singapore</footer>
+  </main>
+</body>
+</html>

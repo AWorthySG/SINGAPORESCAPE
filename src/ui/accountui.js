@@ -1,7 +1,7 @@
 // Account access before the game starts, then the Account window on the
 // title screen and in Settings. Both share the save comparison and controls.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
-import { browserEdition, privateEdition } from '../core/privateEdition.js';
+import { browserEdition, desktopApp, privateEdition } from '../core/privateEdition.js';
 import { exportSaveCode, hasSave, importSaveData, ownsCurrentSave, readSaveCode, storedSaveCode } from '../game/save.js';
 import { cloud, saveSummary, STATUS_TEXT } from '../game/cloud.js';
 import { CLASS_BY_ID } from '../data/classes.js';
@@ -122,7 +122,7 @@ function render(view, data = {}) {
     root.classList.toggle('app-launching', view === 'checking');
     if (view === 'checking') {
       const stage = document.querySelector('.app-account-stage');
-      if (stage) stage.textContent = browserEdition ? 'Opening your browser save…' : 'Syncing your adventure…';
+      if (stage) stage.textContent = browserEdition ? openingSave : 'Syncing your adventure…';
     }
   }
   overlay.dataset.view = view;
@@ -155,21 +155,26 @@ function summaryCard(title, s, extra = '') {
 const localHint = privateEdition
   ? '<p class="acct-lead acct-private"><strong>Private 3D edition</strong>Profiles stay on this computer. First visit? Create a local account with a new password. Your live account is separate.</p>' : '';
 const copyName = privateEdition ? 'profile' : 'cloud';
-const deviceName = privateEdition ? 'browser' : 'device';
+const deviceName = desktopApp ? 'computer' : privateEdition ? 'browser' : 'device';
+const openingSave = desktopApp ? 'Opening your solo save…' : 'Opening your browser save…';
+const localTitle = desktopApp ? 'Your offline solo save' : 'Your browser save';
+const importLabel = desktopApp ? 'Import a local save' : 'Import browser save';
 
 const VIEWS = {
   checking: () => `${heading('Getting ready')}
-    <p class="acct-lead" role="status">${browserEdition ? 'Opening your browser save…' : 'Checking your account and save…'}</p>`,
+    <p class="acct-lead" role="status">${browserEdition ? openingSave : 'Checking your account and save…'}</p>`,
 
-  storage: () => `${heading('Allow browser storage')}
-    <p class="acct-lead" role="alert">This edition saves here on your device. Allow storage for this site and make sure there’s space for a save.</p>
+  storage: () => `${heading(desktopApp ? 'Solo save unavailable' : 'Allow browser storage')}
+    <p class="acct-lead" role="alert">${desktopApp ? 'Check that you have space on this computer, then try again.' : 'This edition saves here on your device. Allow storage for this site and make sure there’s space for a save.'}</p>
     <div class="acct-actions"><button class="acct-primary" data-retry>Try again</button>
     <button data-album>Open 3D gallery</button></div>`,
 
-  browser: (c) => `${heading(browserEdition ? 'Your browser save' : 'Bring a browser save online')}
-    <p class="acct-lead">${browserEdition ? 'Your character stays in this browser. Download a backup to bring it to your online account.' : 'Signed in as <b>' + esc(c.account.username) + '</b>. Both views already share your online character. Only import if you played the separate browser edition.'}</p>
+  browser: (c) => `${heading(browserEdition ? localTitle : desktopApp ? 'Bring a local save online' : 'Bring a browser save online')}
+    <p class="acct-lead">${browserEdition && desktopApp ? 'Your solo character stays on this computer. Save a backup before moving to another computer or reinstalling.' : browserEdition ? 'Your character stays in this browser. Download a backup to bring it to your online account.' : 'Signed in as <b>' + esc(c.account.username) + '</b>. Both views already share your online character. Only import if you played the separate browser or offline solo edition.'}</p>
     <div class="acct-actions"><button data-backup ${hasSave() ? '' : 'disabled'}>Download backup</button></div>
-    <p class="acct-small">${browserEdition ? 'On the online title screen, choose <b>Account &amp; saves → Import browser save</b>. You can also restore a backup here. The two editions save separately.' : 'Get a file from <a href="https://adventure-3d.a-worthy.com/" target="_blank" rel="noreferrer">the browser edition</a> under <b>Import or back up a save</b>. Import replaces the current character. Download a backup first to keep both.'}</p>
+    <p class="acct-small">${desktopApp ? (browserEdition
+      ? 'Choose a backup below to restore a solo character. Your online account stays separate.'
+      : 'Choose a backup from offline solo or the browser edition. Import replaces your online character. Download a backup first to keep both.') : browserEdition ? 'On the online title screen, choose <b>Account &amp; saves → Import browser save</b>. You can also restore a backup here. The two editions save separately.' : 'Get a file from <a href="https://adventure-3d.a-worthy.com/" target="_blank" rel="noreferrer">the browser edition</a> under <b>Import or back up a save</b>. Import replaces the current character. Download a backup first to keep both.'}</p>
     <label class="acct-field">Open a backup file<input type="file" data-save-file accept=".txt,text/plain"></label>
     <label class="acct-field">Or paste a code<textarea rows="3" data-restore spellcheck="false" autocomplete="off" placeholder="Paste your save code"></textarea></label>
     <div class="acct-saves" data-preview hidden></div>
@@ -234,7 +239,7 @@ const VIEWS = {
     ${c.last ? `<p class="acct-small">Last ${copyName} save ${agoText(c.last.savedAt)}</p>` : ''}
     <div class="acct-actions"><button class="acct-primary" data-sync>Save to ${copyName} now</button>
     <button data-logout>Log out</button></div>
-    ${!privateEdition && document.body.classList.contains('title-on') ? '<div class="acct-actions"><button data-go="browser">Import browser save</button></div>' : ''}
+    ${!privateEdition && document.body.classList.contains('title-on') ? '<div class="acct-actions"><button data-go="browser">' + importLabel + '</button></div>' : ''}
     <p class="acct-small">Logging out returns you to the login screen.</p>`,
 
   choose: (c, d) => c.choice?.cloud?.deleted ? `${heading(privateEdition ? 'Character deleted from this profile' : 'Character deleted in the cloud')}
@@ -246,7 +251,7 @@ const VIEWS = {
     <p class="acct-lead">Both saves have changed. The one you keep will replace the other.</p>
     <div class="acct-saves">${summaryCard('On this ' + deviceName, c.choice?.local, '<button class="acct-primary" data-keep="device">Keep device save</button>')}
     ${summaryCard(privateEdition ? 'Local profile' : 'In the cloud', c.choice?.cloud?.summary, '<button class="acct-primary" data-keep="cloud">Keep ' + copyName + ' save</button>')}</div>
-    <p class="acct-small">If you choose the ${copyName} save, this browser keeps a backup of the ${deviceName} save.${gate ? '' : ' The game will reload.'}</p>
+    <p class="acct-small">If you choose the ${copyName} save, this ${desktopApp ? 'app' : 'browser'} keeps a backup of the ${deviceName} save.${gate ? '' : ' The game will reload.'}</p>
     <p class="acct-error" role="alert">${esc(d.error)}</p>
     ${gate ? '<button class="acct-link" data-switch>Switch account</button>' : ''}`,
 };
@@ -316,7 +321,7 @@ function wire(body, view, c, data) {
         preview.scrollIntoView({ block: 'nearest' });
         return;
       }
-      const target = browserEdition ? 'this browser' : 'the account ' + account.username;
+      const target = browserEdition ? (desktopApp ? 'offline solo' : 'this browser') : 'the account ' + account.username;
       if (!confirm('Use this backup in ' + target + '? Any existing character there will be replaced. Inventories cannot be combined.')) return;
       if (!owns()) { reset(); feedback.textContent = 'The active save changed. Reload before importing.'; return; }
       const result = importSaveData(resultCode.data);
@@ -420,7 +425,7 @@ export function openDeleteCharacter(ui) {
   ui.openModal('Delete character?', body => {
     body.innerHTML = `<section class="recipe-card">
       <h4>${esc(name)} · ${esc(account?.username)}</h4>
-      <p>${browserEdition ? 'This permanently deletes the character saved in this browser. Your online character is separate.' : `This permanently deletes your character and progress from this ${deviceName} and your ${copyName} save. You’ll keep your account and choose a new class.`} Export a save first if you want a backup.</p>
+      <p>${desktopApp && browserEdition ? 'This permanently deletes the offline solo character on this computer. Your online account stays separate.' : browserEdition ? 'This permanently deletes the character saved in this browser. Your online character is separate.' : `This permanently deletes your character and progress from this ${deviceName} and your ${copyName} save. You’ll keep your account and choose a new class.`} Export a save first if you want a backup.</p>
       <p role="status" hidden></p>
       <footer class="recipe-card-actions">
         <button type="button" class="recipe-make" data-cancel>Keep character</button>
@@ -475,7 +480,7 @@ export function accountSettings(el) {
   const show = (c) => {
     if (!el.isConnected && el.dataset.drawn) { off(); return; }
     el.dataset.drawn = '1';
-    btn.textContent = browserEdition ? 'Browser save & backups' : c.signedIn ? `Account · ${c.account.username}` : 'Account';
+    btn.textContent = browserEdition ? (desktopApp ? 'Solo save & backups' : 'Browser save & backups') : c.signedIn ? `Account · ${c.account.username}` : 'Account';
     hint.textContent = c.signedIn ? c.statusText() : '';
   };
   const off = sync().onChange(show);

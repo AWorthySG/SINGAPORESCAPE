@@ -3,6 +3,14 @@ import { browserEdition } from '../core/privateEdition.js';
 
 const appIcon = '<img src="assets/app/icon-192.png" width="48" height="48" alt="">';
 const installTitle = 'Install A-Worthy Adventure';
+const downloads = 'https://aworthy-adventure-downloads.jeremylimguanfong.workers.dev/';
+function computerDownload() {
+  if (isIos()) return '';
+  const ua = globalThis.navigator?.userAgent || '';
+  if (/Windows NT/i.test(ua)) return downloads + '#windows';
+  if (/Macintosh/i.test(ua)) return downloads + '#mac';
+  return '';
+}
 
 // The same help is reachable before entering the world and from Settings.
 // Browser labels vary, especially when the game opens inside a messaging app.
@@ -65,9 +73,11 @@ function titleGuide(splash, trigger) {
   }
 }
 
-export function mountInstallOffer(splash) {
+export function mountInstallOffer(splash, desktop = false) {
   const action = splash?.querySelector('.splash-action');
   if (!action || !showInstallOffer()) return;
+  const download = desktop && computerDownload();
+  if (!download && (desktop || browserEdition)) return;
   const offer = document.createElement('div');
   offer.className = 'install-offer';
   offer.innerHTML = `<button type="button" class="install-start" aria-label="${installTitle}">
@@ -76,6 +86,11 @@ export function mountInstallOffer(splash) {
   action.before(offer);
   splash.classList.add('has-install');
   const start = offer.querySelector('.install-start');
+  if (download) {
+    start.setAttribute('aria-label', 'Download the desktop game for Mac or Windows');
+    start.querySelector('strong').textContent = 'Get the desktop game';
+    start.querySelector('small').textContent = 'Mac and Windows · Includes offline solo';
+  }
   const later = offer.querySelector('.install-later');
   const remove = () => {
     if (!offer.isConnected) return;
@@ -88,6 +103,10 @@ export function mountInstallOffer(splash) {
   const off = onInstallChange(() => { if (isInstalled()) remove(); });
   later.addEventListener('click', () => { snoozeInstall(); remove(); });
   start.addEventListener('click', async () => {
+    if (download) {
+      window.open(download, '_blank', 'noopener,noreferrer');
+      return;
+    }
     if (!canInstall()) return titleGuide(splash, start);
     start.disabled = later.disabled = true;
     const accepted = await promptInstall();
@@ -101,12 +120,18 @@ export function mountInstallOffer(splash) {
 
 export function mountInstallSetting(ui, button) {
   const desktop = !!ui.game.desktopDisplay;
+  const download = desktop && computerDownload();
   const refresh = () => {
     button.hidden = isInstalled();
-    button.textContent = canInstall() ? installTitle : desktop ? 'Desktop installation guide' : 'Add to Home Screen';
+    button.textContent = download ? 'Download the desktop game' :
+      canInstall() ? installTitle : desktop ? 'Desktop installation guide' : 'Add to Home Screen';
   };
   button.addEventListener('click', async () => {
     if (isInstalled()) return;
+    if (download) {
+      window.open(download, '_blank', 'noopener,noreferrer');
+      return;
+    }
     if (canInstall()) {
       button.disabled = true;
       const accepted = await promptInstall();
