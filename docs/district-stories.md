@@ -24,7 +24,9 @@ quests, a main quest, a queue or an unfinished first task.
   the player’s and the shop opens as before.
 - In a district with a choice, check the scene after the hand-in. Both
   paths have an icon and a written label. Defer the decision, open it
-  again from the Journal and check that nothing has been awarded yet.
+  again using See choices in the Journal and check that the decision
+  has not paid out yet. On a 320 × 568 screen, Let me think about it
+  must follow the options without covering them.
   The outcome belongs to the district. The next spoken line brings the
   portrait back. Check a Friend can still ask for news and check an
   unrelated chapter still uses its original conversation.

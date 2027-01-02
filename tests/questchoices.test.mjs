@@ -136,7 +136,12 @@ test('a personal greeting waits until the district decision is over, with news a
   assert.equal(tree.start.text, start.text);
   assert.ok(QC.choicePending(g, key));
   assert.equal(QC.choicePick(g, key), null);
+  const deferred = choiceLineHTML(g, key);
+  assert.match(deferred, /Still to decide/);
+  assert.ok(deferred.includes(LINE_CHOICES[key].title));
+  assert.match(deferred, /data-qc="rq_chinatown" aria-haspopup="dialog">See choices/);
   assert.ok(QC.chooseQuest(g, key, 'good'));
+  assert.doesNotMatch(choiceLineHTML(g, key), /See choices/);
   assert.equal(QC.chooseQuest(g, key, 'evil'), false);
   assert.equal(tree.start.decision, undefined);
   assert.ok(tree.start.text.includes(LINE_CHOICES[key].good.after));
