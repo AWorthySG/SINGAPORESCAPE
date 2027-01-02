@@ -11,7 +11,7 @@
 
 import { CHRISTMAS_COLLECTIONS, CHRISTMAS_PAGE, CHRISTMAS_TITLE } from '../data/christmas.js';
 import { PARADE_PAGE, PARADE_ROUTE, PARADE_TITLE } from '../data/parade.js';
-import { ALL_MONSTER_IDS, ALL_BOSS_IDS, FIELD_BOSS_IDS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
+import { ALL_MONSTER_IDS, ALL_BOSS_IDS, SIGNATURE_BOSS_IDS, FIELD_BOSS_IDS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { CLUE_TIERS } from '../data/clues.js';
 import { SLAYER_REWARDS } from '../data/slayer.js';
@@ -89,7 +89,7 @@ const pet = (id) => ({ kind: 'pet', id });
 
 /** Every page: { id, name, group, title, entries: [{ kind: 'item'|'pet', id }] }. */
 export const PAGES = [];
-for (const id of ALL_BOSS_IDS) {
+for (const id of SIGNATURE_BOSS_IDS) {
   const d = getNpc(id);
   if (!d.attackable || !d.boss) continue;
   PAGES.push({ id: `boss:${id}`, npcId: id, name: d.name, group: 'Bosses', title: `Bane of ${lowerThe(d.name)}`,

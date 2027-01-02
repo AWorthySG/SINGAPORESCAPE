@@ -33,7 +33,7 @@ import { CRAFT } from '../src/data/crafting.js';
 import { TROWELS } from '../src/data/archaeology.js';
 import { CROPS, POTIONS, FLETCH, HUNT, HIDE_CRAFT } from '../src/data/trades.js';
 import { COMMUNITY_GARDENS } from '../src/data/islandTrades.js';
-import { ALL_BOSS_IDS, NPCS, getNpc } from '../src/data/npcs.js';
+import { SIGNATURE_BOSS_IDS, NPCS, getNpc } from '../src/data/npcs.js';
 import { nearestSource } from '../src/game/encyclopedia.js';
 import { itemWhere } from '../src/game/lookup.js';
 import { PAGE_BY_ID } from '../src/game/collection.js';
@@ -216,7 +216,7 @@ test('signature and champion gear keeps its true source in guides and the Collec
   const g = newGame();
   const ids = indexIds();
   for (const { id } of EXPANDED_SIGS) {
-    const bosses = ALL_BOSS_IDS.filter((npcId) => encounterSignatureDrops(npcId).some((s) => s.id === id));
+    const bosses = SIGNATURE_BOSS_IDS.filter((npcId) => encounterSignatureDrops(npcId).some((s) => s.id === id));
     assert.ok(bosses.length, `${id} has a boss source`);
     assert.ok(ids.has(id), `${id} is searchable in Resources`);
     const sources = itemSources(id);

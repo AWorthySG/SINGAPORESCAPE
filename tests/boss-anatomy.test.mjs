@@ -39,7 +39,14 @@ test('a field signature changes only its source label and leaves the parent inta
   }
 });
 
-test('unknown champions keep sprite and race fallbacks', () => {
-  assert.deepEqual(targets(bossAnatomy('new_crab', { sprite: 'crab' })), ['Shell', 'Pincer', 'Legs']);
-  assert.deepEqual(targets(bossAnatomy('new_spirit', { sprite: 'ghost' })), ['Veil', 'Grasp', 'Essence']);
+test('the sprite and race fallbacks never expose parts on normal or champion monsters', () => {
+  const monster = { sprite: 'crab' };
+  assert.equal(bossAnatomy('crab', monster), null);
+  assert.equal(bossAnatomy('crab', { ...monster, champion: true }), null);
+  assert.equal(bossAnatomy('boar_king', { ...getNpc('boar_king'), champion: true }), null);
+});
+
+test('new bosses keep sprite and race fallbacks', () => {
+  assert.deepEqual(targets(bossAnatomy('new_crab', { boss: true, sprite: 'crab' })), ['Shell', 'Pincer', 'Legs']);
+  assert.deepEqual(targets(bossAnatomy('new_spirit', { boss: true, sprite: 'ghost' })), ['Veil', 'Grasp', 'Essence']);
 });

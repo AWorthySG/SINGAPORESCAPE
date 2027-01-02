@@ -246,9 +246,10 @@ const summitTargets = {
 const fieldAspects = { cross: 'Tidal', ring: 'Icy', meteors: 'Wild', quake: 'Stone', chase: 'Storm' };
 
 export function bossAnatomy(id, def) {
+  if (!def?.boss || def.champion) return null;
   const base = def.fieldParent || id;
   const body = anatomy[base] || anatomy[def.sprite] || anatomy[raceOf(def, base)] || anatomy.beast;
-  const aspect = def.boss && def.fieldParent && fieldAspects[def.ability?.hazards?.[0]];
+  const aspect = def.fieldParent && fieldAspects[def.ability?.hazards?.[0]];
   const targets = summitTargets[base];
   if (targets) return [targets[0], body[1], targets[1], body[3], targets[2], body[5]];
   if (!aspect) return body;

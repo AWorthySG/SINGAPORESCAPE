@@ -984,7 +984,9 @@ for (const [id, m] of Object.entries(OVERSEAS_CREATURES)) {
 // Build equipment only after stretching monster levels and fitting the boss
 // ladder. Supplies can be reduced to fit. Field encounters inherit
 // the finished tables, including the correct fieldwork counterparts.
-fitBossRewards(ALL_BOSS_IDS, BOSS_DEFS, minimumDropLevel);
+// Loot and source guides span all countries. Keep Singapore's spawn list local.
+export const SIGNATURE_BOSS_IDS = [...ALL_BOSS_IDS, ...overseasBossIds];
+fitBossRewards(SIGNATURE_BOSS_IDS, NPCS, minimumDropLevel);
 // Use the same level cap as the equipment roll. Early encounters below the
 // first harvest tier keep their ordinary supplies.
 for (const [id, count] of suppliesLength) {
@@ -1002,7 +1004,7 @@ for (const d of Object.values(NPCS)) {
   if (d.monsoon) addHarvest(d);
   d.dropTable = monsterTable(d);
 }
-for (const [index, id] of [...ALL_BOSS_IDS, ...overseasBossIds].entries()) {
+for (const [index, id] of SIGNATURE_BOSS_IDS.entries()) {
   const b = NPCS[id];
   if (b.trophyDrops) b.trophyDrops = b.trophyDrops.filter(drop => minimumDropLevel(drop.id, true) <= b.level);
   if (b.victoryDrops) b.victoryDrops = b.victoryDrops.filter(drop => minimumDropLevel(drop.id, true) <= b.level);

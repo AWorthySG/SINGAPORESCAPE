@@ -8,17 +8,27 @@
 // Nothing here is saved except the alert switch (game.bossAlerts, optional in
 // save.js): the list is worked out when the window opens, from the world's own
 // boss spawns, which never move (a boss respawns on its own spawn tile).
-import { ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
+import { ALL_BOSS_IDS, SIGNATURE_BOSS_IDS, getNpc } from '../data/npcs.js';
+import { getItem } from '../data/items.js';
 import { encounterSignatureDrops } from '../data/fieldEncounters.js';
 import { TICK_MS } from '../config.js';
 import { chebyshev } from '../core/utils.js';
-import { killsOf, isDiscovered, codexHabitats } from './codex.js';
+import { killsOf, isDiscovered, codexHabitats, classEquipmentDrops } from './codex.js';
 
-/** Every attackable boss, each once. */
+/** Singapore's permanent lairs. Other countries load on their own maps. */
 export const BOSS_FINDER_IDS = [...new Set(ALL_BOSS_IDS)].filter((id) => getNpc(id).attackable);
 export const SUMMIT_FINDER_IDS = BOSS_FINDER_IDS.filter(id => getNpc(id).summit)
   .sort((a, b) => getNpc(a).level - getNpc(b).level);
 const summitRanks = new Map(SUMMIT_FINDER_IDS.map((id, i) => [id, i + 1]));
+
+export function bossFinderIds(game, filters = {}) {
+  if (filters.summit) return SUMMIT_FINDER_IDS;
+  if (filters.worldwide) return SIGNATURE_BOSS_IDS;
+  const country = game.world?.country;
+  return country && country !== 'Singapore'
+    ? SIGNATURE_BOSS_IDS.filter(id => getNpc(id).country === country)
+    : BOSS_FINDER_IDS;
+}
 
 // Monsters further than this (in tiles, either way) from you don't tick
 // (game.js doTick), so a dead boss out there waits to start its respawn count.
@@ -96,11 +106,13 @@ export function bossDifficulty(game, id, n = null) {
   return ok ? 'good' : 'tough';
 }
 
+function signatureRoll(game, id) {
+  return game?.jobClass && encounterSignatureDrops(id).find(s => s.classId === game.jobClass);
+}
+
 /** The signature weapon or field kit this boss can drop for your class. */
 export function mySigDrop(game, id) {
-  const cls = game?.jobClass;
-  if (!cls) return null;
-  return encounterSignatureDrops(id).find((s) => s.classId === cls)?.id || null;
+  return signatureRoll(game, id)?.id || null;
 }
 
 /** One boss's card: everything the finder shows and acts on. */
@@ -119,6 +131,9 @@ export function bossEntry(game, id, lairs = bossLairs(game)) {
   const roaming = !rematch && wb && wb.npcId === id ? wb : null;
   const tile = roaming ? { x: roaming.x, y: roaming.y } : lair ? lairTile(lair) : null;
   const zone = tile ? game.world?.zoneAt?.(tile.x, tile.y)?.name : null;
+  const country = d.country || 'Singapore';
+  const signature = signatureRoll(game, id);
+  const gear = game.jobClass && classEquipmentDrops(id, game.jobClass)[0];
   return {
     id, name: d.name, level: d.level || 1, discovered: isDiscovered(game, id), kills: killsOf(game, id),
     summitRank: summitRanks.get(id),
@@ -126,7 +141,9 @@ export function bossEntry(game, id, lairs = bossLairs(game)) {
     dist: tile ? chebyshev(p.x, p.y, tile.x, tile.y) : Infinity,
     region: zone || (codexHabitats(game).get(id) || [])[0] || d.zone || 'Unknown',
     status: roaming ? { state: 'roaming' } : lair ? lairStatus(game, lair) : null,
-    sig: mySigDrop(game, id),
+    country, away: !tile && country !== (game.world?.country || 'Singapore'),
+    sig: signature?.id || null, sigChance: signature?.chance,
+    gear: gear?.id || null, gearChance: gear?.chance,
     diff: bossDifficulty(game, id, roaming || (lair?.alive ? lair : null)),
   };
 }
@@ -149,19 +166,21 @@ export function refreshEntry(game, e) {
 }
 
 /** Every boss's card, in the given order and filtered:
- *  { sort, search, sig (drops my signature weapon), unbeaten, summit }. */
+ *  The two equipment filters form a union. Travel is only offered locally. */
 export function bossFinderList(game, f = {}) {
   const lairs = bossLairs(game);
   const term = String(f.search || '').trim().toLowerCase();
-  const ids = f.summit ? SUMMIT_FINDER_IDS : BOSS_FINDER_IDS;
+  const ids = bossFinderIds(game, f);
   let list = ids.map((id) => bossEntry(game, id, lairs));
   // An undiscovered boss's name is still searchable, as in the Codex.
   if (term) {
     const level = term.replaceAll(',', '');
     list = list.filter((e) => e.name.toLowerCase().includes(term) || e.region.toLowerCase().includes(term)
+      || e.country.toLowerCase().includes(term)
+      || [e.sig, e.gear].some(id => id && getItem(id).name.toLowerCase().includes(term))
       || String(e.level) === level || (e.summitRank && term === 'summit'));
   }
-  if (f.sig) list = list.filter((e) => e.sig);
+  if (f.sig || f.gear) list = list.filter(e => (f.sig && e.sig) || (f.gear && e.gear));
   if (f.unbeaten) list = list.filter((e) => !e.kills);
   return sortBosses(game, list, f.sort ?? (f.summit ? 'level' : 'suggested'));
 }
@@ -186,6 +205,7 @@ export function sortBosses(game, list, by = 'suggested') {
   }
   const rank = (e) => DIFFICULTY[e.diff].rank;
   return list.sort((a, b) => (b.roaming ? 1 : 0) - (a.roaming ? 1 : 0)
+    || Number(a.away) - Number(b.away)
     || rank(a) - rank(b)
     || (rank(a) === 0 ? (b.sig ? 1 : 0) - (a.sig ? 1 : 0) || b.level - a.level : a.level - b.level)
     || a.dist - b.dist || name(a, b));

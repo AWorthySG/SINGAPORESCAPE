@@ -201,7 +201,7 @@ function locals(scene,row) {
   // current tile restarts the leg, wing and breathing cycles at every step.
   const t=scene.calm&&!walk?0:clock+row.offset;
   const model=speciesFor(n);
-  const parts=(boss||n.champion)?partFrame(scene,n):null;
+  const parts=boss?partFrame(scene,n):null;
   const calling=n.raidResident&&n.callUntil>game.tickCount;
   const telegraph=!!(n.windup||n.castT>0||n.mech?.type==='cast');
   const moving=walk||swing||hurt||dying||calling||telegraph;

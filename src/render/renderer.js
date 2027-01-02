@@ -404,7 +404,7 @@ function setCreatureStyle(o, n, sc, game) {
   o.family = d.family; o.artFamily = d.artFamily; o.fieldTint = d.fieldTint;
   // The actor options are pooled. Only world foes can carry a break or
   // selection, never the next actor, a pet or a picture in the journal.
-  o.partArt = (d.boss || n.champion) && !game.arenaDuel && !game.pvpScene
+  o.partArt = d.boss && !game.arenaDuel && !game.pvpScene
     ? preparePartArt(game, n, partVisual(n)) : null;
 }
 

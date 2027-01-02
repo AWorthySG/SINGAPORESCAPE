@@ -42,7 +42,7 @@ export function openSignatureUpgrade(ui, id) {
       const levels = plan.levels.map(({ skill, value }) => row(skill === 'combat' ? 'Combat' :
         skill === 'attack' ? 'Melee' : SKILL_BY_ID[skill].name, `${value} / ${next.level}`, value < next.level)).join('');
       const picker = bosses.length > 1
-        ? `<label>Spend credit from <select data-lair>${bosses.map(b => `<option value="${b}"${b === boss ? ' selected' : ''}>${esc(getNpc(b).name)} (${credit(b)})</option>`).join('')}</select></label>`
+        ? `<label>Spend credit from <select data-lair>${bosses.map(b => `<option value="${b}"${b === boss ? ' selected' : ''}>${esc(getNpc(b).name)} · ${esc(getNpc(b).country || 'Singapore')} (${credit(b)})</option>`).join('')}</select></label>`
         : '';
       const blocked = !plan.owned ? 'Equip this weapon or bring it in your bag.' :
         !plan.ownClass ? `Only a ${CLASS_BY_ID[plan.classId].name} can upgrade this signature.` : '';
