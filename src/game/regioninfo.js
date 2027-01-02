@@ -12,6 +12,20 @@ import { codexHabitats } from './codex.js';
 import { zoneSummary } from './resourcezones.js';
 import { repPoints, rankFor, repProgress, REP_REGIONS } from './reputation.js';
 
+// People follow a daily routine. Their usual stall is useful for a district
+// overview, but a visit needs the person, wherever they are right now.
+export function districtGiver(game, id) {
+  if (game?.world?.country || !Object.hasOwn(REGION_GIVERS, id)) return null;
+  const npc = game?._rqGivers?.[id];
+  return npc?.npcId === id && npc.alive && !npc.attackable && npc.def?.role === 'dialogue' ? npc : null;
+}
+
+export function giverPosition(game, id) {
+  const npc = districtGiver(game, id);
+  if (!npc) return null;
+  return npc.isMoving ? { x: npc.tx, y: npc.ty } : { x: npc.x, y: npc.y };
+}
+
 const GROUP = (z) => (z.settlement ? 'Towns' : z.far ? 'Far regions' : z.lo ? 'Open world' : 'The old island');
 
 /** Every region in the world's order: [{ name, zone, band, group, visited, lo, hi }].

@@ -216,10 +216,20 @@ export function naturalCompare(a, b) {
 
 /** Who runs a shop: { id, name } of the NPC behind its counter, or null. */
 export function shopKeeper(shopId) {
+  if (Object.hasOwn(REGION_SHOPS, shopId)) {
+    const line = REGION_LINES.find(l => l.unlock?.shop === shopId);
+    if (line && REGION_GIVERS[line.giver]) return { id: line.giver, name: REGION_GIVERS[line.giver].name, quest: line.name, questId: line.id, region: line.region };
+  }
   for (const [id, d] of Object.entries(NPCS)) if (d.shop === shopId) return { id, name: d.name };
-  const line = REGION_LINES.find((l) => l.unlock?.shop === shopId);
-  if (line && REGION_GIVERS[line.giver]) return { id: line.giver, name: REGION_GIVERS[line.giver].name, quest: line.name, questId: line.id };
   return null;
+}
+
+/** Only story shops have a quest to show before a visit makes sense. */
+export function districtShop(game, shopId) {
+  if (!Object.hasOwn(REGION_SHOPS, shopId)) return null;
+  const keeper = shopKeeper(shopId);
+  if (!keeper?.questId) return null;
+  return { ...keeper, open: game?.quests?.[keeper.questId]?.state === 'done' };
 }
 
 /** Where to get an item, in a few words, the best way at your levels first:
@@ -317,8 +327,8 @@ export function lookupSub(game, e) {
       return [e.region ? `Quest in ${e.region}` : 'Quest', q?.giverName, status, line.split(/(?<=[.!?])\s/)[0]].filter(Boolean).join(' · ');
     }
     case 'shop': {
-      const sh = SHOPS[e.id] || REGION_SHOPS[e.id], k = shopKeeper(e.id);
-      return [`Shop${k ? ` · ${k.name}` : ''}`, `${fmt(sh.stock?.length || 0)} goods`, sh.buysAnything ? 'buys anything' : '', k?.quest ? `opens after ${k.quest}` : ''].filter(Boolean).join(' · ');
+      const sh = SHOPS[e.id] || REGION_SHOPS[e.id], shop = districtShop(game, e.id), k = shop || shopKeeper(e.id);
+      return [`Shop${k ? ` · ${k.name}` : ''}`, `${fmt(sh.stock?.length || 0)} goods`, sh.buysAnything ? 'buys anything' : '', shop?.open ? 'unlocked' : shop ? `opens after ${shop.quest}` : ''].filter(Boolean).join(' · ');
     }
     case 'spell': case 'prayer': case 'ability': return powerText(e);
     case 'place': return game?.zonesVisited?.has?.(e.id) ? 'Region · visited' : 'Region';

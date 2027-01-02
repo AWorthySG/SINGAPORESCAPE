@@ -7,7 +7,7 @@ import { Game } from '../src/game/game.js';
 import { localStoryGoal, whatNext } from '../src/game/whatnext.js';
 import { districtStory, storyHTML, storyScene, takeStoryStep } from '../src/ui/districtguide.js';
 import { regionsPanelHTML } from '../src/ui/reputationui.js';
-import { runJourneyGoal } from '../src/ui/journeyui.js';
+import { runJourneyGoal, visitDistrictGiver } from '../src/ui/journeyui.js';
 import { whatNextHTML, whatNextTrackerRows, wireWhatNext } from '../src/ui/whatnextui.js';
 import { FIRST_JOURNEY_PLACES, chooseFirstDestination, chooseFirstJourney, firstJourneyGoal, loadFirstJourney, resumeFirstJourney, skipFirstJourney } from '../src/game/firstjourney.js';
 import { captureResumeTask, finishResumeTask } from '../src/game/resumetask.js';
@@ -326,6 +326,7 @@ test('the local guide respects discovery, fight level, in-progress foes and earn
   const done = storyHTML(game, districtStory(game, 'Chinatown'));
   assert.match(done, /Unlocked.*Madam Tan sells potions/);
   assert.doesNotMatch(done, /data-depart/);
+  assert.match(done, /data-visit>Visit Madam Tan/);
 });
 
 test('travelling from the guide checks the current objective, pin and replacement window', () => {
@@ -348,4 +349,28 @@ test('travelling from the guide checks the current objective, pin and replacemen
   assert.deepEqual(events, []);
   game.quests.rq_chinatown.state = 'active';
   assert.equal(takeStoryStep(ui, model), false, 'a meet button cannot start a new fight');
+});
+
+test('a story visit preserves the return task, an open fare prompt and a pinned Journal', () => {
+  const game = fresh(), events = [];
+  const task = { title: 'Chinatown' };
+  const ui = { game, modal: { returnTask: task }, _touchLayout: { matches: true }, _collapse: {},
+    closeModal() { events.push('closed'); }, _closeSidePanel() { events.push('folded'); },
+    setSourceReturn(source) { events.push(source); } };
+  game.goToNpc = () => false;
+  assert.equal(visitDistrictGiver(ui, 'rq_madam_tan'), false);
+  assert.deepEqual(events, []);
+  game.goToNpc = character => { events.push(character.npcId); return true; };
+  assert.ok(visitDistrictGiver(ui, 'rq_madam_tan'));
+  assert.deepEqual(events.splice(0), ['rq_madam_tan', 'closed', 'folded', task]);
+  ui._collapse.panelPinned = true;
+  game.goToNpc = () => { ui.modal = { kind: 'fare' }; return true; };
+  assert.ok(visitDistrictGiver(ui, 'rq_madam_tan'));
+  assert.deepEqual(events.splice(0), [task]);
+  game.goToNpc = () => assert.fail('only an available, friendly district character can be visited');
+  assert.equal(visitDistrictGiver(ui, 'goblin'), false);
+  const id = 'rq_madam_tan';
+  game._rqGivers[id] = { npcId: id, alive: true, attackable: true, def: { role: 'dialogue' } };
+  assert.equal(visitDistrictGiver(ui, id), false);
+  assert.deepEqual(events, []);
 });

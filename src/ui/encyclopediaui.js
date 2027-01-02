@@ -27,6 +27,8 @@ import { codexSwitchHTML } from './compendiumui.js';
 import { openCodex, openCompendium } from './codexui.js';
 import { regionPageHTML, regionListHTML, showLandmarkArt } from './regionui.js';
 import { forYouHTML } from './foryouui.js';
+import { giverPosition } from '../game/regioninfo.js';
+import { visitDistrictGiver } from './journeyui.js';
 import { searchHTML, searchResultsHTML, noteRecent, shopPageHTML } from './searchui.js';
 import { correctQuery } from '../game/lookup.js';
 import { isTackleBox } from '../game/equipment.js';
@@ -365,9 +367,15 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
     }
     if (d.claim) { claimDiscovery(game, d.claim); redraw(); return; }
     if (d.purse) { ui.openCoinPurse?.(d.purse); return; }   // For you's coins (economyui.js)
+    if (d.visitGiver) {
+      if (!visitDistrictGiver(ui, d.visitGiver)) game.msg('You can’t visit just now. Try again in a moment.', 'system');
+      return;
+    }
     if (d.mapxy) {
       const [x, y] = d.mapxy.split(',').map(Number);
-      ui.openWorldMap?.({ x, y, label: d.label || '' }, { back: ui.rememberModal?.(t), returnTask: ui.modal?.returnTask });
+      const point = d.mapGiver ? giverPosition(game, d.mapGiver) : { x, y };
+      if (!point) return;
+      ui.openWorldMap?.({ ...point, label: d.label || '' }, { back: ui.rememberModal?.(t), returnTask: ui.modal?.returnTask });
       return;
     }
     if (d.goxy) {
