@@ -1,5 +1,18 @@
 # Desktop and laptop play
 
+[Install A-Worthy Adventure](https://adventure.a-worthy.com/download)
+on macOS 13 or later with Apple silicon, or 64-bit Windows 10 or 11. Start the game
+from Applications or the Start menu. Use **Play online** for your account and
+friends, or **Offline solo** for a separate character stored on your computer.
+See [installation, signing and backups](../desktop/README.md).
+
+| Action | Mac | Windows |
+| --- | --- | --- |
+| Choose a world | ↑ or ↓ then Return | ↑ or ↓ then Enter |
+| Return to the start screen | Command + Shift + H | Ctrl + Shift + H |
+| Toggle full screen | Control + Command + F | F11 |
+| Quit | Command + Q | Alt + F4 |
+
 Open **Settings → Display** for desktop tools. Layout and display preferences stay on the device. Use **HUD layout** to arrange the play area, choose Combat, Life skills or Exploration, adjust transparency and scale, or reset the layout.
 
 ## World zoom
@@ -40,7 +53,7 @@ Each island holds up to 48 players. Within 32 tiles, other players see your nick
 
 Hiding the game or entering the Arena pauses sharing. Visitors appear in their class gear by default. Enable **Show my gear and skills** to show nearby players your equipped designs and skill animations for this session in either view. Normal world monsters and gathering nodes remain independent. To fight another player, use Live Arena.
 
-The optional [Windows and Mac launchers](../desktop/README.md) open the live game in a browser window.
+Friends can play together from the desktop app and either browser camera view when signed in online.
 
 ## Parties and boss battles
 

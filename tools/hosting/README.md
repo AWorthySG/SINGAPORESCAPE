@@ -17,7 +17,9 @@ The previous Shared island Worker version is `c9faec8d-e098-412f-a426-668c58686d
 
 3. If the multiplayer protocol changes, release the [shared island Worker](../shared-island/README.md) first. Preserve the production script name, compatibility date and namespaces in [the metadata](../shared-island/metadata.json).
 4. Publish the online directory to **aworthy-adventure-online** using Workers Static Assets direct upload. Send the asset manifest, upload missing hashes, then publish the asset completion token with `html_handling` set to `auto-trailing-slash`, `not_found_handling` set to `none` and `run_worker_first` set to `false`. Pass [the header rules](_headers) as the assets configuration’s `_headers` field. This is a static-only site with no script, bindings, KV or new database. Only the generated public files belong on the host.
-5. The proxied CNAME for `adventure.a-worthy.com` retains its Vercel target. The route `adventure.a-worthy.com/*` serves the online assets. Leave these more specific routes with **no script** so Vercel receives them directly.
+5. Include [the redirect rules](_redirects) in the assets configuration’s `_redirects` field on both sites. The exact paths `/download` and `/download/` lead to the [desktop release](../../desktop/README.md). Leave the desktop release site itself free of these redirect rules.
+
+   The proxied CNAME for `adventure.a-worthy.com` retains its Vercel target. The route `adventure.a-worthy.com/*` serves the online assets. Leave these more specific routes with **no script** so Vercel receives them directly.
 
    - `adventure.a-worthy.com/api/*`
    - `adventure.a-worthy.com/.well-known/*`

@@ -14,7 +14,7 @@
 //
 // Nothing here runs unless main.js calls it, so headless tests never touch it,
 // and every call answers "unavailable" when there is no API (npm start).
-import { browserEdition, privateEdition } from '../core/privateEdition.js';
+import { browserEdition, desktopApp, privateEdition } from '../core/privateEdition.js';
 import { SAVE_KEY } from '../config.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { Skills } from './skillset.js';
@@ -664,7 +664,7 @@ class BrowserSession {
   get signedIn() { return this.canPlay; }
   currentSession() { return this.canPlay && ownsAccountSave(this.account.username); }
   ownsCopy() { return this.currentSession() && ownsCurrentSave(storage()?.getItem(SAVE_KEY)); }
-  statusText() { return 'Progress stays in this browser'; }
+  statusText() { return desktopApp ? 'Saved on this computer' : 'Progress stays in this browser'; }
   async boot() {
     selectAccountSave(this.account.username);
     await recoverAutosave(this.account.username, () => ownsAccountSave(this.account.username));

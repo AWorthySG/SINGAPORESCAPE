@@ -208,7 +208,7 @@ import { desktopControls } from './deskPerformance.js';
 import { isInstalled } from '../pwa.js';
 import { mountInstallSetting } from './installation.js';
 import { settingCommand, SETTING_NOTES, deviceProfileControl, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
-import { browserEdition, privateEdition } from '../core/privateEdition.js';
+import { browserEdition, desktopApp, privateEdition } from '../core/privateEdition.js';
 import { mountAwayPush } from './awayPush.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
@@ -6139,7 +6139,7 @@ export class UI {
     const au = () => this.game.audio;
 
     // ---- Account: who you are, and your save ----
-    const account = sec(browserEdition ? 'Browser save' : 'Account');
+    const account = sec(browserEdition ? (desktopApp ? 'Offline solo save' : 'Browser save') : 'Account');
     account.classList.add('set-pairs');   // its actions two to a row
     // Account and cloud save (accountui.js fills this in; its own heading is
     // hidden here, under this card's).
@@ -6277,7 +6277,7 @@ export class UI {
           if (document.fullscreenElement) await document.exitFullscreen();
           else await document.documentElement.requestFullscreen();
         } catch {
-          this.game.msg('Full screen is unavailable in this browser. You can install the game from the browser menu.', 'system');
+          this.game.msg(desktopApp ? 'Choose Window → Toggle Full Screen from the app menu.' : 'Full screen is unavailable in this browser. You can install the game from the browser menu.', 'system');
         }
       });
       fullscreen.classList.add('set-wide');
@@ -6294,7 +6294,7 @@ export class UI {
     });
     mk('Island phone', () => this.openPhone?.());
     if (!privateEdition) mk('Shared island', () => this.openSharedIsland?.());
-    if (!privateEdition) mk('App updates', () => this.openAppUpdates?.());
+    if (!privateEdition && !desktopApp) mk('App updates', () => this.openAppUpdates?.());
     const wakeRow = this.toggleScreenWake && row('Keep screen awake', () => !!this.game.keepScreenOn, () => this.toggleScreenWake());
     const backgroundRow = row('Background progress', () => this.game.backgroundEnabled !== false, () => {
       this.setBackgroundEnabled?.(this.game.backgroundEnabled === false);
@@ -6310,12 +6310,13 @@ export class UI {
     const awayHint = group.appendChild(document.createElement('p'));
     awayHint.className = 'set-hint';
     awayHint.textContent = browserEdition
-      ? 'Keep this tab open for background progress. Closing it stops play until you return.'
+      ? (desktopApp ? 'Keep the game open for background progress. Closing the app pauses solo play.'
+        : 'Keep this tab open for background progress. Closing it stops play until you return.')
       : privateEdition
       ? 'Private edition · Leave the launcher running and the game tab open for background progress.'
       : 'Start an automatic activity or a batch, then hand it over before closing the game. Your character can work for up to 8 hours.';
     this._pushCleanup?.();
-    this._pushCleanup = privateEdition ? null : mountAwayPush(this, group, index);
+    this._pushCleanup = privateEdition || desktopApp ? null : mountAwayPush(this, group, index);
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, flat in
     // Automatic's lean step (phonePerformance.js autoLean), or Low graphics.
@@ -6453,7 +6454,7 @@ export class UI {
     const vibHint = group.appendChild(document.createElement('div'));
     vibHint.className = 'set-hint';
     vibHint.textContent = 'Available in supported browsers. Safari on iPhone does not support vibration.';
-    if (!privateEdition) {
+    if (!privateEdition && !desktopApp) {
       heading('Downloads');
       group.appendChild(this._contentPackSettings ||= contentPackSettings(undefined, this.game));
       index('Downloadable content pack', this._contentPackSettings);

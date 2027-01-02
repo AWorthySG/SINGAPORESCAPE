@@ -1,0 +1,74 @@
+@font-face {
+  font-family: Nunito;
+  src: url("nunito-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root { color-scheme: dark; color: #fff3dc; background: #0a1c2a; font: 650 17px/1.5 Nunito, system-ui, sans-serif; }
+body { margin: 0; }
+.scene {
+  position: fixed; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, #0a1c2a 7%, #0a1c2afc 32%, #0a1c2acf 45%, transparent 68%),
+              url("kampong-evening.webp") right 30% / cover no-repeat;
+}
+main { width: min(27rem, 40vw); margin-left: clamp(2rem, 8vw, 11rem); padding: 2rem 0; }
+nav, header, button, .choice, #activity { display: flex; align-items: center; }
+nav { justify-content: space-between; color: #addfcc; font-size: .88rem; font-weight: 850; }
+nav a, #save { color: #acf0ce; text-underline-offset: .25rem; }
+nav a { text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+header { display: block; position: relative; margin-top: clamp(2rem, 8vh, 5.5rem); }
+.eyebrow, footer { text-transform: uppercase; color: #ffc769; font-size: .8rem; font-weight: 950; letter-spacing: .14em; }
+.eyebrow { margin-bottom: .65rem; }
+h1 { margin: 0; font-size: clamp(3.4rem, 5.65vw, 4.5rem); line-height: .97; font-weight: 1000; letter-spacing: -.05em; }
+header img { width: 27%; height: auto; position: absolute; left: 71%; bottom: 32%; transform: rotate(7deg); filter: drop-shadow(0 5px 9px #00101b90); }
+.intro { margin-bottom: 1.5rem; font-size: 1.05rem; text-wrap: pretty; }
+p { margin: 1rem 0; }
+button { gap: .5rem; justify-content: center; background: none; color: inherit; border: none; cursor: pointer; font: inherit; font-weight: 900; }
+button:disabled { opacity: .7; cursor: progress; }
+svg { width: 1.32em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.choice { padding: .25rem; background: #122e3b; border: 1px solid #54817e; border-radius: 1rem; }
+.choice button { width: 50%; min-height: 2.65rem; border-radius: .7rem; }
+.choice [aria-pressed=true] { color: #102330; background: #a5e9c6; box-shadow: inset 0 -3px #6dc697; }
+button:not(:disabled):hover { filter: brightness(1.09); }
+:is(button, a, summary):focus-visible { outline: 3px solid #ffe29a; outline-offset: 3px; }
+#system, #message, .notice, details p { font-size: .91rem; }
+#system { text-align: center; color: #d3e5e3; margin: .6rem 0 .78rem; }
+#download {
+  min-height: 3.8rem; justify-content: space-between; width: 100%; padding: .75rem 1.1rem;
+  background: linear-gradient(120deg, #ffe6a5, #ffc467); color: #10202d; text-align: left;
+  font-size: 1.18rem; border-radius: .95rem; font-weight: 1000; box-shadow: inset 0 2px #fff1c8, 0 4px #af652e;
+}
+#download:active { transform: translateY(2px); }
+#activity { gap: .8rem; margin-top: .8rem; }
+#message { color: #b9f4d7; margin-block: .75rem; }
+#message:empty { margin: 0; }
+#cancel { color: #ffd69d; min-height: 2.6rem; }
+progress { accent-color: #95edbb; flex: 1; width: 100%; height: .75rem; }
+section { margin-top: 2rem; }
+h2 { font-size: 1.3rem; font-weight: 900; margin: 0; }
+ol { padding-left: 1.45rem; margin-top: .65rem; }
+li { margin-bottom: .55rem; padding-left: .12rem; }
+li::marker { color: #ffc965; font-weight: 950; }
+strong, summary { font-weight: 900; }
+.notice { color: #d5e0e3; margin-bottom: 1.6rem; }
+details { border-block-start: 1px solid #7fafad66; }
+summary { color: #acf0ce; cursor: pointer; padding: .8rem 0; }
+details p:first-of-type { margin-top: 0; }
+code { display: block; font-size: .84rem; overflow-wrap: anywhere; margin-bottom: .6rem; user-select: all; }
+footer { font-size: .71rem; margin-top: 2rem; color: #e9dfc9; }
+footer span { color: #ffcf71; margin-inline: .4rem; }
+@media (max-width: 1000px) {
+  main { width: 25rem; max-width: calc(100% - 2.6rem); margin-left: 5vw; }
+  .scene { background-image: linear-gradient(90deg, #0a1c2a 2%, #0a1c2af9 36%, #0a1c2ad9 59%, transparent 84%), url("kampong-evening.webp"); }
+}
+@media (max-width: 730px) {
+  .scene { position: absolute; height: clamp(15rem, 70vw, 24rem); background-image: linear-gradient(0deg, #0a1c2a 1%, #0a1c2a77 44%, #0a1c2a2f 76%, #0a1c2acd), url("kampong-evening.webp"); }
+  main { margin-inline: auto; padding-top: 1.3rem; }
+  header { margin-top: clamp(6rem, 27vw, 10rem); text-shadow: 0 2px 6px #01101d; }
+  h1 { font-size: clamp(2.65rem, 13.4vw, 4.1rem); }
+  #download { font-size: 1rem; }
+  header img { left: 73%; }
+}
