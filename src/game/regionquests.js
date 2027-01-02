@@ -441,9 +441,13 @@ export function regionDialogue(game, npc, questId = null) {
       if (l === requested && l.giver === id && q?.state === 'notStarted') break;
       const st = q?.state === 'active' && currentStep(game, l, q);
       if (!st || (st.kind !== 'talk' && st.kind !== 'give') || (st.to || l.giver) !== id) continue;
+      const reply = (...args) => {
+        const next = node(...args);
+        return l === LINE_BY_GIVER[id] ? story(next) : next;
+      };
       if (st.kind === 'talk') {
         const opening = st.opening || (l.giver === id ? 'Well? How did it go?' : (LINE_BY_GIVER[id]?.intro || local?.start.text || 'Yes?'));
-        return node(opening, [{ label: st.reply, action: `rq:talk:${l.id}`, next: 'said' }], true);
+        return reply(opening, [{ label: st.reply, action: `rq:talk:${l.id}`, next: 'said' }], true);
       }
       const what = getItem(st.item).name.toLowerCase();
       const options = [];
@@ -451,8 +455,8 @@ export function regionDialogue(game, npc, questId = null) {
       const alt = st.alternative;
       const alternative = alt ? ` I can also use ${alt.qty} ${getItem(alt.item).name.toLowerCase()}.` : '';
       if (alternativeReady(game, alt)) options.push({ label: `Offer ${alt.qty} ${getItem(alt.item).name.toLowerCase()} instead.`, action: `rq:alternative:${l.id}`, next: 'said' });
-      return options.length ? node(`Did you bring them?${alternative}`, options, true)
-        : node(`I still need ${st.qty} ${what}.${alternative} ${regionGuide(game, l.id).text}.`, [], true);
+      return options.length ? reply(`${st.opening || 'Did you bring them?'}${alternative}`, options, true)
+        : reply(`I still need ${st.qty} ${what}.${alternative} ${regionGuide(game, l.id).text}.`, [], true);
     }
     if (!l) return local?.start || node('Hello there.');
     const q = game.quests[l.id];
@@ -465,7 +469,14 @@ export function regionDialogue(game, npc, questId = null) {
       if (l.unlock.type === 'ferry') opts.push({ label: `${l.unlock.label}.`, action: `rq:ferry:${l.id}`, next: 'end' });
       return story(node(QC.choiceAfter(game, l.id) || l.thanks, opts));   // once chosen, they remember which way you went
     }
-    if (q.state === 'active') return node(`How is it going? Next: ${regionGuide(game, l.id).text}.`);
+    if (q.state === 'active') {
+      const next = regionGuide(game, l.id, { preview: true });
+      const checkIn = q.step === 0 && l.accepted ? l.accepted : 'How is it going?';
+      const reminder = node(`${checkIn} Next: ${next.text}.`);
+      // Keep the text-only reminder for the log. The illustrated conversation
+      // presents the current objective separately, with a deliberate departure.
+      return l.accepted ? story({ ...reminder, checkIn }) : reminder;
+    }
     if (game.fightLevel() < l.level) return story(node(`${l.intro} Come back at fight level ${l.level}.`));
     return story(node(l.intro, [{ label: 'Need a hand with anything?', next: 'offer' }]));
   };
@@ -482,7 +493,11 @@ export function regionDialogue(game, npc, questId = null) {
     ...local,
     ...jobs.nodes,
     // A Paragon or a Villain hears about it first (questChoices.js TIER_LINES).
-    get start() { const n = withJobs(build()), t = QC.tierLine(game, id); return t ? { ...n, text: `${t} ${n.text}` } : n; },
+    get start() {
+      const n = withJobs(build()), t = QC.tierLine(game, id);
+      if (!t) return n;
+      return { ...n, text: `${t} ${n.text}`, ...(n.checkIn ? { checkIn: `${t} ${n.checkIn}` } : {}) };
+    },
     get offer() {
       return story({ speaker, text: l?.offer || '', options: [{ label: "I'll help.", action: `rq:start:${l?.id}`, next: l?.accepted ? 'accepted' : 'start' }, { label: 'Maybe later.', next: 'end' }] });
     },

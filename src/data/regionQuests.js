@@ -58,9 +58,11 @@ export const REGION_LINES = [
     steps: [
       { kind: 'kill', npc: 'goblin', qty: 5, text: 'Defeat goblins on Bukit Timah' },
       { kind: 'give', item: 'copper_ore', qty: 4, via: [{ obj: 'copper_rock' }], text: 'Bring Madam Tan 4 copper ore for new lantern hooks',
-        say: 'Good copper. My nephew will bend these into hooks tonight.' },
+        opening: 'My nephew’s coming over tonight to make the hooks. Did you get the copper?',
+        label: 'Here are four pieces of copper ore.', say: 'Just right. I’ll leave them on his workbench.' },
       { kind: 'foe', npc: 'goblin', name: 'Goblin Lantern-Snatcher', where: 'Bukit Timah', text: 'Defeat the Goblin Lantern-Snatcher on Bukit Timah' },
-      { kind: 'talk', text: 'Bring the lanterns home to Madam Tan', reply: 'Here are your lanterns.',
+      { kind: 'talk', text: 'Bring the lanterns home to Madam Tan',
+        opening: 'I saved a spot by the door for that big red lantern. Did you find the others too?', reply: 'Here are your lanterns.',
         say: 'All of them, and not one torn! For this, you may buy from my own shelves.' },
     ],
     unlock: { type: 'shop', shop: 'rq_tan_medicine', text: 'Madam Tan sells potions from her medicine hall' },

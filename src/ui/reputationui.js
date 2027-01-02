@@ -9,7 +9,7 @@ import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 import { REP_REGIONS, repPoints, rankFor, repProgress, rankPerkText, repTitleText, setRepTitle } from '../game/reputation.js';
 import { consequencesIn } from '../game/consequences.js';
 import { badgeKey } from '../render/fxart.js';
-import { uiIconHTML } from '../render/icons.js';
+import { lazyIcon, uiIconHTML } from '../render/icons.js';
 import { DISTRICT_STORIES, REGION_GIVERS } from '../data/regionQuests.js';
 import { districtVisited, openDistrictGuide, storyPortrait, storyScene } from './districtguide.js';
 import { patchParts } from './slotgrid.js';
@@ -22,8 +22,9 @@ function contact(game, line, here) {
   const giver = REGION_GIVERS[line.giver].name;
   const status = state === 'done' ? 'Complete' : state === 'active' ? 'In progress'
     : game.fightLevel?.() < line.level ? `Fight level ${line.level} needed` : 'Ready to start';
+  const face = storyPortrait(line.giver, here ? 66 : 46);
   return `<button type="button" class="ds-contact" data-story="${esc(line.region)}" aria-haspopup="dialog" data-focus="story-${line.id}"${here ? ` style="${storyScene(line.region)}"` : ''}>
-    <span class="ds-mini">${storyPortrait(line.giver, here ? 66 : 46)}</span>
+    <span class="ds-mini">${here ? face : lazyIcon(face)}</span>
     <span class="ds-label"><b>${esc(line.name)}</b><span>${esc(giver)} · ${status}</span></span>
     <span class="ds-arrow" aria-hidden="true">›</span>
   </button>`;

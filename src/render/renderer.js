@@ -85,9 +85,9 @@ import { AirDepth, heatShimmer, shotFlightProgress } from './airdepth.js';
 import { drawFlight } from './skills/flight.js';
 import { ForegroundLeaves } from './foreground.js';
 import { AirMotes } from './airmotes.js';
-import { RegionPostcards, titleRoom } from './postcard.js';
+import { RegionPostcards, titleRoom, arrivalBadge } from './postcard.js';
 import { Weather } from './weather.js';
-import { fxImage, fxLoop, fxTinted, drawFx, drawStrip, badgeKey, DARK_REGIONS } from './fxart.js';
+import { fxImage, fxLoop, fxTinted, drawFx, drawStrip, DARK_REGIONS } from './fxart.js';
 import { introCurve, titleAlpha, DEATH_FLASH_MS } from '../game/cinematics.js';
 import { TerrainFx, growBox, tileHash, paintGroundWash, naturalStone } from './terrainfx.js';
 import { sunShadow, drawSunShadow, drawCreatureContact, footfall, heroShadowPose, bossShadowPose } from './shadows.js';
@@ -1843,7 +1843,7 @@ export class Renderer {
     const { ctx } = this;
     const dark = DARK_REGIONS.has(tc.name);
     const ph = size * (tc.sub ? 2.9 : 2.4);
-    const badge = fxImage(badgeKey(tc.name));
+    const badge = arrivalBadge(tc.name);
     const bw = badge ? ph * 1.2 : 0;   // the badge overhangs the plaque's left end
     // The lettering shrinks to fit a narrow room (titleRoom) rather than run off the plaque.
     // It is stamped from cached pictures (namepill.js), like the boss banner's:
@@ -1861,7 +1861,10 @@ export class Renderer {
     const w = Math.min(room.w * 0.96, tw + ph * 1.5 + bw * 0.55);
     const cx = room.cx + bw * 0.22;
     if (!drawStrip(ctx, 'plaque', dark ? 'dark' : 'normal', cx, y, w, ph)) return false;
-    if (badge) drawFx(ctx, badge, cx - w / 2 + bw * 0.1, y, bw);
+    if (badge) {
+      const aspect = (badge.naturalWidth || badge.width || 1) / (badge.naturalHeight || badge.height || 1);
+      drawFx(ctx, badge, cx - w / 2 + bw * 0.1, y, bw / Math.max(1, aspect));
+    }
     const tx = cx + bw * 0.2, ny = tc.sub ? y - size * 0.32 : y;
     drawStamp(ctx, named, tx, ny);
     if (subbed) drawStamp(ctx, subbed, tx, y + size * 0.62);

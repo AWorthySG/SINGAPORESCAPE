@@ -13,7 +13,8 @@ import { pathJournalHTML, choiceBadgeHTML, choiceLineHTML } from './pathui.js';
 import { eventsPanelHTML, wireEventsPanel } from './worldeventsui.js';
 import { whatNextHTML, wireWhatNext } from './whatnextui.js';
 import { linkHTML } from './links.js';
-import { storyPortrait } from './districtguide.js';
+import { DISTRICT_STORIES } from '../data/regionQuests.js';
+import { storyDirection, storyPortrait } from './districtguide.js';
 import { revealJourney } from './journeyui.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { questReturnTask } from './taskreturn.js';
@@ -139,7 +140,8 @@ function questCard(game, d, state, guide, open, autoTarget) {
       aria-pressed="${main}" aria-label="${esc(action)}" title="${esc(action)}">${main ? 'Main quest' : 'Set main'}</button>` : '';
   const meet = d.giverName && !first && canGo;
   const objective = meet ? `Meet ${d.giverName} in ${d.region}` : guide.text;
-  const heading = !canGo ? 'Requirement' : staged && guide.kind === 'hunt' ? 'Next step · Auto Battle' : 'Next step';
+  const task = staged && !d.townErrand ? DISTRICT_STORIES.get(d.region)?.steps[game.quests?.[d.id]?.step] : null;
+  const heading = !canGo ? 'Requirement' : ready || !staged ? 'Next step' : storyDirection(guide, task).heading;
   const next = state !== 'done' && guide.text ? `<div class="q-foot journal-next">
     <div class="q-next"><b>${heading}</b><span>${linkHTML(game, objective)}</span></div>
     ${canGo ? `<button type="button" class="q-go" data-quest="${d.id}" data-journal-focus="go-${d.id}" aria-label="Go to the next step for ${esc(d.name)}">Go</button>` : ''}</div>` : '';

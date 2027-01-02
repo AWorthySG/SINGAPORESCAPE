@@ -7,6 +7,7 @@ import { WATCH_ART } from '../data/raidWatch.js';
 import { ArtCache, SourceArtCache, memoryLimit } from './artCache.js';
 import { SHOPFRONTS } from './shopfronts.js';
 import { STATION_MOUNTS } from './rail/roofMounts.js';
+import { districtVisual } from '../data/districtVisuals.js';
 import { stationArtSrc } from '../data/transport.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawContactShade, SHADOW_RGB } from './contactShade.js';
@@ -3607,6 +3608,14 @@ function worldImage(key, priority = 'high') {
   return scenePicture(_worldImg, key, worldArtSrc(key), priority);
 }
 const readyArt = (img) => img?.complete && img.naturalWidth;
+
+/** Reuse the station painting already on the map for the arrival stamp. */
+export function stationSticker(name) {
+  const file = districtVisual(name)?.[3];
+  if (!file?.startsWith('obj-mrt-entry-')) return null;
+  const art = worldImage(file.slice(0, -5), 'low');
+  return readyArt(art) ? art : null;
+}
 
 /** Use a loaded stand-in while the requested variant or frame decodes. */
 function readyWorldArtKey(obj, key) {

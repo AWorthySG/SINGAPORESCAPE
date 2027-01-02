@@ -1,6 +1,7 @@
 // A place to read the story before deciding to travel. Reuse the same
 // portraits, locations, requirements and unlocks as the world and Journal.
 import { DISTRICT_STORIES, REGION_GIVERS } from '../data/regionQuests.js';
+import { OBJECTS } from '../data/objects.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { regionGuide } from '../game/regionquests.js';
 import { rankFor, rankPerkText, repPoints, repProgress } from '../game/reputation.js';
@@ -11,11 +12,13 @@ import { modalReturnTask } from './taskreturn.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// The Journal itself defers images when closed. Its visible rows and
+// the open guide should draw immediately, like the other game icons.
 export function storyPortrait(id, size) {
   const art = townPortrait(id);
   if (!art) return '';
   const tint = art.filter ? ` style="filter:${esc(art.filter)}"` : '';
-  return `<img class="ds-face" src="${esc(art.src)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async"${tint}>`;
+  return `<img class="ds-face" src="${esc(art.src)}" alt="" width="${size}" height="${size}"${tint}>`;
 }
 
 const remote = new Set(['The Celestial Peaks', 'The Shadow Rift', 'The Wilderness']);
@@ -35,6 +38,22 @@ export function districtVisited(game, region) {
     game.quests?.[DISTRICT_STORIES.get(region)?.id]?.state === 'done';
 }
 
+// Picking up supplies and handing them over have the same quest text.
+// Describe the trip the button will actually make at this moment.
+export function storyDirection(step, objective) {
+  if (step.kind === 'hunt' || step.kind === 'boss') return { heading: 'Next step · Auto Battle', action: 'Go and fight', fight: true };
+  if (step.buy) return { heading: 'Next step · Shop', action: 'Find the shop' };
+  if (step.kind === 'npc' && (step.handIn || objective?.kind === 'give')) {
+    return { heading: 'Ready to hand in', action: 'Return to hand in' };
+  }
+  if (step.kind === 'obj' && objective?.kind === 'give') {
+    const type = OBJECTS[step.objId]?.type;
+    if (type === 'rock') return { heading: 'Next step · Mining', action: 'Go and mine' };
+    if (type === 'tree') return { heading: 'Next step · Woodcutting', action: 'Go and chop' };
+  }
+  return { heading: 'Next step', action: 'Go to next step' };
+}
+
 export function districtStory(game, region) {
   const line = DISTRICT_STORIES.get(region);
   if (!line || game.world?.country || !districtVisited(game, region)) return null;
@@ -45,9 +64,9 @@ export function districtStory(game, region) {
   const locked = !done && !active && step.kind === 'none';
   const status = done ? 'Complete' : active ? `Step ${q.step + 1} of ${line.steps.length}`
     : locked ? `Fight level ${line.level} needed` : 'Ready to start';
-  const fight = step.kind === 'hunt' || step.kind === 'boss';
-  const action = step.kind === 'none' ? '' : !active ? `Meet ${giver}`
-    : fight ? 'Go and fight' : step.handIn ? 'Return to hand in' : 'Go to next step';
+  const direction = storyDirection(step, line.steps[q.step]);
+  const fight = !!direction.fight;
+  const action = step.kind === 'none' ? '' : !active ? `Meet ${giver}` : direction.action;
   // Keep a snapshot of the intent, not a stale pointer to a mutable quest.
   const key = [line.id, q.state, q.step, step.kind, step.npcId, step.objId, step.target, !!game.autoQuest].join(':');
   return { line, giver, status, locked, active, done, step, fight, action, key };

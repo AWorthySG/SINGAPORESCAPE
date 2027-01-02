@@ -10,7 +10,7 @@ import { readFileSync, existsSync } from 'node:fs';
 
 import { goldenHour, cosyGrade, bloomStrength, CosyLight, MAX_BLOOMS } from '../src/render/cosylight.js';
 import {
-  paintArrivalCard, paintStamp, paintPostmark, composePostcard, RegionPostcards, arrivalSize, photoPostcardSize, fitFont, stampHue,
+  arrivalBadge, paintArrivalCard, paintStamp, paintPostmark, composePostcard, RegionPostcards, arrivalSize, photoPostcardSize, fitFont, stampHue,
 } from '../src/render/postcard.js';
 import { REGION_POSTCARDS, postcardLine, SITE_URL, TAGLINE } from '../src/data/postcards.js';
 import { REGION_BADGES, DARK_REGIONS } from '../src/render/fxart.js';
@@ -134,6 +134,31 @@ test('every region has a postcard line, and anywhere else gets a friendly defaul
   assert.equal(SITE_URL, 'adventure.a-worthy.com');
   assert.ok(/cosy/i.test(TAGLINE));
   for (const r of REGION_BADGES) assert.match(stampHue(r), /^#[0-9A-F]{6}$/i, `${r} has a stamp colour`);
+});
+
+test('a station uses its own entrance on a stamp without requesting a missing district badge', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'Image'), requested = [];
+  globalThis.Image = class {
+    complete = true;
+    naturalWidth = 200;
+    naturalHeight = 100;
+    set src(url) { requested.push(url); }
+  };
+  try {
+    const badge = arrivalBadge('Keppel');
+    assert.ok(badge);
+    assert.equal(arrivalBadge('Keppel'), badge, 'the same painting is reused');
+    assert.equal(arrivalBadge('An unnamed shore'), null);
+    assert.deepEqual(requested, ['assets/world/obj-mrt-entry-keppel.webp?v=2']);
+    const s = recordingCtx();
+    paintStamp(s, 0, 0, 60, 72, { badge });
+    const [, , , , width, height] = s.calls.find(c => c[0] === 'drawImage' && c[1] === badge);
+    assert.ok(width < 60);
+    assert.equal(width, 2 * height, 'the wider entrance still fits the stamp');
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'Image', previous);
+    else delete globalThis.Image;
+  }
 });
 
 test('fitFont shrinks long text to fit and always sets a font', () => {

@@ -17,6 +17,14 @@ quests, a main quest, a queue or an unfinished first task.
 - Find the local story in Regions. Check the level requirement on a locked
   story, the next action on an active one and the reward on a completed one.
   Keep maps, travel, conversations, titles and consequences available.
+- Follow the lanterns through the copper stop. The Journal should say
+  Mining until the player has four pieces of ore, then Ready to hand in.
+  Return the ore to Madam Tan, read her reply and choose whether to go
+  after the Lantern-Snatcher. Check that the choice at the end is still
+  the player’s and the shop opens as before.
+- Pass an MRT station such as Keppel or Promenade. The arrival stamp
+  reuses the painted entrance on the map. A location without a badge
+  or a station keeps the sun and sea stamp.
 - Check touch in both orientations, keyboard navigation on desktop and
   returning from a map. Keep hidden areas hidden until discovered. Never
   start an action, change a title or change a tracked quest just by browsing.
