@@ -215,6 +215,49 @@ test('a view coming into sight is drawn at once, even while its tab is still pre
   }
 });
 
+// Use the event order of a tap without needing a mounted game.
+function pressWindow(modal) {
+  const ui = Object.assign(Object.create(UI.prototype), { modal, el: { modalBody: {} } });
+  const saved = globalThis.document;
+  const on = {};
+  globalThis.document = { addEventListener: (event, fn) => { on[event] = fn; } };
+  try {
+    ui._initPressHold();
+  } finally {
+    if (saved) globalThis.document = saved; else delete globalThis.document;
+  }
+  on.pointerdown({ target: { closest: () => true } });
+  on.pointerup();
+  return { ui, release: on.click };
+}
+
+test('the first deposit still redraws the bank after an unrelated weather tick', async () => {
+  let draws = 0;
+  const { ui, release } = pressWindow({ kind: 'bank', render() { draws++; } });
+  ui._refreshModalIfOpen(['bank', 'crafting-tracker']);
+  ui._refreshModalIfOpen(['bank']);
+  ui._refreshModalIfOpen(['field-weather']);
+  assert.equal(draws, 0, 'keep the button under the pointer until the click');
+  release();
+  await microtasks();
+  assert.equal(draws, 1, 'show the new bank contents and Choose a district together');
+  ui._refreshModalIfOpen(['bank']);
+  assert.equal(draws, 2, 'a keyboard action outside the press redraws immediately');
+});
+
+test('a queued bank refresh cannot redraw a replacement window of the same kind', async () => {
+  let draws = 0;
+  const bank = () => ({ kind: 'bank', render() { draws++; } });
+  const { ui, release } = pressWindow(bank());
+  ui._refreshModalIfOpen(['bank']);
+  ui.modal = bank();
+  release();
+  await microtasks();
+  assert.equal(draws, 0);
+  ui._refreshModalIfOpen(['bank']);
+  assert.equal(draws, 1, 'the new bank still handles its own redraws');
+});
+
 test('the journal goals are not worked out while the journal is out of sight', () => {
   const g = freshGame();
   let drawn = 0;

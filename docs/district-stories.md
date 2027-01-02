@@ -11,6 +11,10 @@ quests, a main quest, a queue or an unfinished first task.
   Look for a way to explore that place from the arrival message and the
   Journal. The next trip needs a deliberate tap. The first reward remains
   250 coins, once.
+- In the bank, check the first deposit while the game is busy. Deposit
+  one log. Without closing the bank, look for Deposit complete, the log
+  on the bank side and Choose a district. The tracker and the bank
+  should agree on the next step. Try the same with a keyboard.
 - In Chinatown, try “Madam Tan”, “Chinatown” and “Lanterns of Pagoda Street”
   in the quest filter. Each should find the same story. Check a different
   quest status, a search with no results and the way back to the full list.

@@ -1847,7 +1847,7 @@ export class UI {
   _initPressHold() {
     if (typeof document === 'undefined') return;
     const HELD = ['renderInventory', 'renderEquipment', 'renderCombatPanel', 'renderPrayerPanel',
-      'renderQuestPanel', 'renderStatsPanel', 'renderAchievementPanel', '_refreshModalIfOpen', '_refreshImprove'];
+      'renderQuestPanel', 'renderStatsPanel', 'renderAchievementPanel', '_redrawOpenModal', '_refreshImprove'];
     const held = new Map();
     this._bagPressPending = () => pressing || held.has('renderInventory');
     let pressing = false, timer = 0, since = 0;
@@ -7659,7 +7659,14 @@ export class UI {
   }
 
   _refreshModalIfOpen(types) {
-    if (this.modal && types.includes(this.modal.kind)) this.modal.render(this.el.modalBody);
+    // Check the kind before queuing a redraw. Otherwise a weather tick can
+    // replace the bank refresh that shows the first deposit went through.
+    if (this.modal && types.includes(this.modal.kind)) this._redrawOpenModal(this.modal);
+  }
+
+  _redrawOpenModal(modal) {
+    // The click might have closed the window or opened another of the same kind.
+    if (modal === this.modal) modal.render(this.el.modalBody);
   }
 
   _refreshImprove() {
