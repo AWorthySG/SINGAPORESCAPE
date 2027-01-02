@@ -9,11 +9,10 @@ import { getNpc } from '../data/npcs.js';
 import { ARTICLE_BY_ID } from '../data/compendium.js';
 import { searchAll, itemKind, nearestShopkeeper, nearestNpcSpawn } from '../game/encyclopedia.js';
 import { districtShop, shopInfo, shopKeeper } from '../game/lookup.js';
-import { chebyshev } from '../core/utils.js';
+import { chebyshev, formatNumber } from '../core/utils.js';
 import { giverPosition, regionInfo } from '../game/regioninfo.js';
 import { storyPortrait, storyScene } from './storyart.js';
 import { itemIconSVG } from '../render/icons.js';
-import { formatNumber } from '../core/utils.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const RECENT_MAX = 8;
@@ -137,15 +136,18 @@ export function shopPageHTML(game, id) {
     `<div class="cx-entry-lvl">${k ? `Run by ${esc(k.name)}` : 'A shop'}${where ? ` · ${esc(where)}` : ''}</div>`;
   const banner = keeper ? `<div class="ds-shop" style="${keeper.open ? storyScene(where) : ''}">` +
     `<span aria-hidden="true">${storyPortrait(k.id, 62)}</span><div>${title}</div></div>` : title;
+  const terms = `<div class="cx-note">${sh.buysAnything ? `Buys anything you sell, at ${sh.sellPct}% of its worth.` : `Buys back what it sells, at ${sh.sellPct}% of its worth.`}</div>`;
   let html = `<div class="cx-entry ency-entry">${banner}` +
     (keeper?.open ? `<div class="cx-note"><b>Unlocked</b> · Talk to ${esc(k.name)} to see what’s for sale.</div>`
-      : k?.quest ? `<div class="cx-note">Opens once you finish the region quest <b>${esc(k.quest)}</b>.</div>` : '') +
-    `<div class="cx-note">${sh.buysAnything ? `Buys anything you sell, at ${sh.sellPct}% of its worth.` : `Buys back what it sells, at ${sh.sellPct}% of its worth.`}</div>`;
-  html += '<div class="cx-go-row ency-go-row">' + (at
+      : k?.quest ? `<div class="cx-note">Opens once you finish the region quest <b>${esc(k.quest)}</b>.</div>` : '');
+  const directions = '<div class="cx-go-row ency-go-row">' + (at
     ? `<span class="cx-dist">${formatNumber(at.dist)} ${at.dist === 1 ? 'tile' : 'tiles'} away</span>` +
       `<button type="button" class="wm-go cx-map" data-mapxy="${at.x},${at.y}"${keeper ? ` data-map-giver="${esc(k.id)}"` : ''} data-label="${esc(sh.name)}">Map</button>` +
       (task || `<button type="button" class="wm-go" ${visit || route}>Go</button>`)
     : '<span class="cx-dist">Not open in your world yet.</span>') + '</div>';
+  // Put the action immediately under the story it belongs to. Keep the
+  // usual price-first layout for the island's ordinary counters.
+  html += keeper ? directions + terms : terms + directions;
   html += `<h4 class="ency-h4">Sells <small>(${sh.stock.length.toLocaleString('en-GB')})</small></h4><div class="ency-hit-list">` +
     sh.stock.map((s) => `<div class="ency-hit"><button type="button" class="cp-row ency-hit-row" data-item="${esc(s.id)}">${smallIcon(game, s.id)}` +
       `<span class="ency-hit-text"><b>${esc(getItem(s.id).name)}</b><span>${formatNumber(s.price)} gp · ${esc(itemKind(s.id))}</span></span></button></div>`).join('') + '</div>';

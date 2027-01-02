@@ -195,8 +195,10 @@ test('the five district shops lead to the quest first and the right keeper after
     const k = shopKeeper(id);
     const e = { kind: 'shop', id, label: REGION_SHOPS[id].name };
     assert.deepEqual(entryVerbs(g, e), ['Open', 'Quest']);
-    assert.ok(shopPageHTML(g, id).includes(`data-quest="${k.questId}"`));
-    assert.doesNotMatch(shopPageHTML(g, id), /data-visit-giver/);
+    const lockedPage = shopPageHTML(g, id);
+    assert.ok(lockedPage.includes(`data-quest="${k.questId}"`));
+    assert.match(lockedPage, /data-quest=[\s\S]*Buys back[\s\S]*Sells/);
+    assert.doesNotMatch(lockedPage, /data-visit-giver/);
     runEntry(ui, e, true);
     assert.deepEqual(entries.at(-1), ['quest', k.questId]);
     const before = visits.length;
@@ -206,6 +208,7 @@ test('the five district shops lead to the quest first and the right keeper after
     assert.match(page, /ds-shop[\s\S]*ds-face[\s\S]*Unlocked/);
     assert.doesNotMatch(page, /Opens once|data-goxy/);
     assert.ok(page.includes(`data-visit-giver="${k.id}"`));
+    assert.match(page, /data-visit-giver=[\s\S]*Buys back[\s\S]*Sells/);
     assert.match(entrySub(g, e), /unlocked/);
     assert.equal(visits.length, before, 'opening the shop page never starts a trip');
     assert.ok(runEntry(ui, e, true));

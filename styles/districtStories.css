@@ -598,3 +598,16 @@
 }
 #game-root #modal-body .ds-shop .cx-entry-name { text-wrap: balance; line-height: 1.15; }
 #game-root #modal-body .ds-shop .cx-entry-lvl { margin-top: 4px; }
+@media (max-width: 374px) {
+  /* The distance can take two lines. Keep Map and Quest together at
+     thumb height even when a shop is several hundred tiles away. */
+  #game-root #modal-body .ency-entry .ds-shop ~ .cx-go-row.ency-go-row {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  #game-root #modal-body .ds-shop ~ .ency-go-row .cx-dist {
+    flex: 1 1 0;
+    text-wrap: balance;
+  }
+  #game-root #modal-body .ency-entry .ds-shop ~ .ency-go-row .wm-go { padding-inline: 10px; }
+}

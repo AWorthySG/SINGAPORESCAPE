@@ -27,6 +27,10 @@ quests, a main quest, a queue or an unfinished first task.
   several stalls away from her usual spot. Follow her to the conversation,
   choose to see her stock and leave without buying anything. An unfinished
   story should still explain how to unlock the shop.
+- At 320 × 568, check Siloso Surf Shack, Marina Bay Jeweller, Kusu Pilgrims’
+  Stall and Tuas Seized Goods. Keep all six Codex tabs in two rows with the
+  icons and labels visible. Map and Quest should sit together below the
+  unlock condition, ahead of the buyback terms.
 - Pass an MRT station such as Keppel or Promenade. The arrival stamp
   reuses the painted entrance on the map. Frame a photo and check that
   Keppel’s note about the little tugboat fits above the signature. District
