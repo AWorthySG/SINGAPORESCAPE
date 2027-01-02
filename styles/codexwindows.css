@@ -79,7 +79,26 @@
   #game-root #modal-body .cx-switch .cx-view { gap: 4px; padding-inline: 7px; font-size: min(var(--fs-xs), 16px); }
 }
 @media (max-width: 374px) {
-  #game-root #modal-body .cx-switch .cx-view { padding-inline: 5px; font-size: min(var(--fs-xs), 14px); }
+  /* With a Back button, only half the width is left for Search the Codex.
+     Let a longer title take a second line without clipping the letters. */
+  #game-root #modal-window:has(> #modal-back:not(.hidden)):has(.cx-switch) #modal-title {
+    flex-shrink: 0;
+    font-size: clamp(16px, 5.2vw, 19px);
+  }
+  /* Give Compendium the widest column. Stacking the pictures over the
+     names keeps Search in the second row at 320px with all six tabs. */
+  #game-root #modal-body .cx-switch {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) repeat(2, minmax(0, 1fr));
+  }
+  #game-root #modal-body .cx-switch .cx-view {
+    flex-direction: column;
+    gap: 1px;
+    border-radius: 14px;
+    padding: 2px 2px 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* ---------- Summary banners: petrol, cream words, a mint meter ----------

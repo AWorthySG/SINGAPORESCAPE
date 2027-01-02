@@ -7,12 +7,13 @@
 // (game/lookup.js), and its last row carries the words over to that page.
 import { searchCommands, itemVerb, CMD_LIMIT } from '../game/cmdindex.js';
 import { QB_ACTIONS, runQuickAction, goSkill, lifeCommandLabel } from '../game/quickbar.js';
-import { regionInfo } from '../game/regioninfo.js';
+import { visitDistrictGiver } from './journeyui.js';
+import { districtGiver, regionInfo } from '../game/regioninfo.js';
 import { getItem } from '../data/items.js';
 import { QUESTS, questLevelNeeded } from '../data/quests.js';
 import { qbIconHTML, typing } from './quickbar.js';
 import { openEntry, openSearch } from './encyclopediaui.js';
-import { lookupSub, shopKeeper } from '../game/lookup.js';
+import { districtShop, lookupSub, shopKeeper } from '../game/lookup.js';
 import { nearestShopkeeper, nearestNpcSpawn } from '../game/encyclopedia.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -64,7 +65,11 @@ export function entryVerbs(game, e) {
     case 'monster': return ['Codex'];
     case 'achievement': return ['Awards'];
     case 'item': { const v = VERB[itemVerb(game, e)]; return v === 'Codex' ? ['Codex'] : [v, 'Codex']; }
-    case 'shop': return ['Open', 'Go'];
+    case 'shop': {
+      const keeper = districtShop(game, e.id);
+      if (keeper && !keeper.open) return ['Open', 'Quest'];
+      return keeper && !districtGiver(game, keeper.id) ? ['Open'] : ['Open', 'Go'];
+    }
     case 'spell': return ['Guide'];
     case 'prayer': case 'ability': return ['Read'];
     default: return ['Open'];
@@ -92,6 +97,8 @@ export function runEntry(ui, e, other = false) {
     case 'monster': return ui.openBestiary(e.id);
     case 'shop': {
       if (verb === 'Open') return openEntry(ui, 'shop', e.id);
+      const keeper = districtShop(game, e.id);
+      if (keeper) return keeper.open ? visitDistrictGiver(ui, keeper.id) : ui.revealJournalEntry('quest', keeper.questId);
       const k = nearestShopkeeper(game, e.id) || (shopKeeper(e.id) && nearestNpcSpawn(game, shopKeeper(e.id).id));
       if (!k) { game.msg("That shop isn't open in your world yet.", 'system'); return false; }
       game.msg(`You head for ${e.label}.`, 'system');
@@ -203,8 +210,9 @@ export class CmdSearch {
       list.innerHTML = `<div class="cs-empty">${text.trim() ? 'Nothing matches. Try fewer letters.' : 'Try <b>bank</b>, <b>map</b>, <b>download</b>, <b>text size</b> or a quest name.'}</div>${more}`;
       return;
     }
+    this.shownVerbs = this.results.map(e => entryVerbs(this.game, e));
     list.innerHTML = this.results.map((e, i) => {
-      const [main, alt] = entryVerbs(this.game, e);
+      const [main, alt] = this.shownVerbs[i];
       return `<div class="cs-row${i === this.sel ? ' sel' : ''}" id="cmd-result-${i}" role="option" aria-selected="${i === this.sel}" data-i="${i}">`
         + `<span class="cs-ic">${qbIconHTML(e.icon, 26)}</span><span class="cs-text"><b>${esc(e.label)}</b><small>${esc(entrySub(this.game, e))}</small></span>`
         + `<button type="button" class="cs-main">${esc(main)}</button>${alt ? `<button type="button" class="cs-alt">${alt}</button>` : ''}</div>`;
@@ -215,6 +223,10 @@ export class CmdSearch {
   pick(i, other = false) {
     const e = this.results[i];
     if (!e) return;
+    // Auto Quest can finish behind the menu. Don't turn a tap on Quest
+    // into a trip to the newly unlocked shop. Show the new choice first.
+    const slot = other ? 1 : 0;
+    if (this.shownVerbs && this.shownVerbs[i]?.[slot] !== entryVerbs(this.game, e)[slot]) return this.draw();
     this.close();
     runEntry(this.ui, e, other);
   }

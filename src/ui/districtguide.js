@@ -2,39 +2,16 @@
 // portraits, locations, requirements and unlocks as the world and Journal.
 import { DISTRICT_STORIES, REGION_GIVERS } from '../data/regionQuests.js';
 import { OBJECTS } from '../data/objects.js';
-import { districtArtwork } from '../data/districtVisuals.js';
 import { regionGuide } from '../game/regionquests.js';
 import { rankFor, rankPerkText, repPoints, repProgress } from '../game/reputation.js';
-import { townPortrait } from '../render/sprites.js';
 import { openEntry } from './encyclopediaui.js';
-import { revealJourney } from './journeyui.js';
+import { giverPosition } from '../game/regioninfo.js';
+import { revealJourney, visitDistrictGiver } from './journeyui.js';
 import { modalReturnTask } from './taskreturn.js';
+import { storyPortrait, storyScene } from './storyart.js';
+export { storyPortrait, storyScene };
 
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-// The Journal itself defers images when closed. Its visible rows and
-// the open guide should draw immediately, like the other game icons.
-export function storyPortrait(id, size) {
-  const art = townPortrait(id);
-  if (!art) return '';
-  const tint = art.filter ? ` style="filter:${esc(art.filter)}"` : '';
-  return `<img class="ds-face" src="${esc(art.src)}" alt="" width="${size}" height="${size}"${tint}>`;
-}
-
-const remote = new Set(['The Celestial Peaks', 'The Shadow Rift', 'The Wilderness']);
-
-// Landscape paintings fill the frame. A district without a panorama uses
-// its painted cutout on the same tinted paper as its Journal stamp.
-export function storyScene(region, base = globalThis.document?.baseURI) {
-  const art = districtArtwork(region);
-  if (!art) return '';
-  const slug = region.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  const image = art.scenery || (remote.has(region) ? art.src : `assets/places/street-district-${slug}.webp`);
-  // Custom-property URLs resolve against the *consuming* stylesheet, which
-  // lives in styles/. Resolve here so subdirectory installs work as well.
-  const src = base ? new URL(image, base).href : image;
-  return `--ds-ink:${art.ink};--ds-paper:${art.paper};--ds-image:url('${esc(src.replaceAll("'", '%27'))}');--ds-fit:${art.scenery ? 'cover' : 'contain'}`;
-}
 
 export function districtVisited(game, region) {
   return !!game.zonesVisited?.has(region) || game.currentZoneName === region ||
@@ -97,6 +74,7 @@ export function storyHTML(game, model) {
   const { line, giver, status, locked, active, done, step, fight, action } = model;
   const { region, name, unlock } = line;
   const alternative = locked && alternativeStory(game, region);
+  const canVisit = done && unlock.type === 'shop' && giverPosition(game, line.giver);
   const task = active ? step.text : done ? line.thanks : line.desc;
   const hint = locked ? `Your fight level is ${game.fightLevel()}. Come back at level ${line.level}.`
     : game.autoQuest && action ? 'Auto Quest is on. Going here changes its target.'
@@ -113,13 +91,14 @@ export function storyHTML(game, model) {
       <p>${esc(task)}</p>
       ${hint ? `<p class="ds-hint">${esc(hint)}</p>` : ''}
       ${action ? `<button type="button" class="ds-primary" data-depart>${esc(action)}</button>` : ''}
+      ${canVisit ? `<button type="button" class="ds-primary" data-visit>Visit ${esc(giver)}</button>` : ''}
       ${more}
       <p class="ds-error" role="status"></p>
     </div>
     <div class="ds-unlock"><b>${done ? 'Unlocked' : 'When you finish'}</b> ${esc(unlock.text)}.</div>
     <div class="ds-links">
       <button type="button" data-card>Quest details</button>
-      ${game._rqGivers?.[line.giver] ? `<button type="button" data-locate>Map<span class="ds-link-name"> · ${esc(giver)}</span></button>` : ''}
+      ${giverPosition(game, line.giver) ? `<button type="button" data-locate>Map<span class="ds-link-name"> · ${esc(giver)}</span></button>` : ''}
       <button type="button" data-place>Places</button>
     </div>
     ${standing(game, region)}
@@ -164,14 +143,19 @@ export function openDistrictGuide(ui, region, navigation = {}) {
         body.querySelector('.ds-error').textContent = 'You can’t go there just now. Check the map or try again in a moment.';
       }
     });
+    bind('visit', () => {
+      if (!visitDistrictGiver(ui, line.giver, modalReturnTask(reopen, region)) && ui.modal === here) {
+        body.querySelector('.ds-error').textContent = 'You can’t visit just now. Try again in a moment.';
+      }
+    });
     bind('card', () => {
       ui.closeModal();
       ui.revealJournalEntry('quest', line.id);
     });
     bind('locate', b => {
-      const npc = game._rqGivers?.[line.giver];
-      if (!npc) { render(body); return; }
-      ui.openWorldMap({ x: npc.spawnX ?? npc.x, y: npc.spawnY ?? npc.y, label: giver },
+      const at = giverPosition(game, line.giver);
+      if (!at) { render(body); return; }
+      ui.openWorldMap({ ...at, label: giver },
         { back: ui.rememberModal?.(b) || reopen, returnTask: modalReturnTask(reopen, region) });
     });
     bind('place', b => openEntry(ui, 'region', region, { back: ui.rememberModal?.(b) || reopen, backLabel: region }));

@@ -18,7 +18,10 @@ import { searchAll, itemKind, nearestSource } from '../src/game/encyclopedia.js'
 import { searchCommands } from '../src/game/cmdindex.js';
 import { searchResultsHTML, shopPageHTML, entryChip } from '../src/ui/searchui.js';
 import { encyState, encyclopediaPageHTML, gearFactsHTML, itemEntryHTML, itemsListHTML, openEntry, openSearch } from '../src/ui/encyclopediaui.js';
-import { entryVerbs, entrySub, runEntry } from '../src/ui/cmdsearch.js';
+import { REGION_SHOPS } from '../src/data/regionQuests.js';
+import { regionPageHTML } from '../src/ui/regionui.js';
+import { giverPosition } from '../src/game/regioninfo.js';
+import { CmdSearch, entryVerbs, entrySub, runEntry } from '../src/ui/cmdsearch.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -181,4 +184,68 @@ test('the command search finds what the Codex search does, and each new kind has
   let went = null;
   g.travelToTile = (t) => { went = t; return true; };
   runEntry(ui, shop, true); assert.ok(went && Number.isFinite(went.x), 'Go: to the shopkeeper');
+});
+
+test('the five district shops lead to the quest first and the right keeper afterwards', () => {
+  const g = newGame(), ui = fakeUi(g), visits = [], entries = [];
+  g.goToNpc = npc => { visits.push(npc); return true; };
+  g.travelToTile = () => assert.fail('the keeper may be away from their stall');
+  ui.revealJournalEntry = (kind, id) => entries.push([kind, id]);
+  for (const id of Object.keys(REGION_SHOPS)) {
+    const k = shopKeeper(id);
+    const e = { kind: 'shop', id, label: REGION_SHOPS[id].name };
+    assert.deepEqual(entryVerbs(g, e), ['Open', 'Quest']);
+    const lockedPage = shopPageHTML(g, id);
+    assert.ok(lockedPage.includes(`data-quest="${k.questId}"`));
+    assert.match(lockedPage, /data-quest=[\s\S]*Buys back[\s\S]*Sells/);
+    assert.doesNotMatch(lockedPage, /data-visit-giver/);
+    runEntry(ui, e, true);
+    assert.deepEqual(entries.at(-1), ['quest', k.questId]);
+    const before = visits.length;
+    g.quests[k.questId].state = 'done';
+    assert.deepEqual(entryVerbs(g, e), ['Open', 'Go']);
+    const page = shopPageHTML(g, id);
+    assert.match(page, /ds-shop[\s\S]*ds-face[\s\S]*Unlocked/);
+    assert.doesNotMatch(page, /Opens once|data-goxy/);
+    assert.ok(page.includes(`data-visit-giver="${k.id}"`));
+    assert.match(page, /data-visit-giver=[\s\S]*Buys back[\s\S]*Sells/);
+    assert.match(entrySub(g, e), /unlocked/);
+    assert.equal(visits.length, before, 'opening the shop page never starts a trip');
+    assert.ok(runEntry(ui, e, true));
+    assert.equal(visits.at(-1), g._rqGivers[k.id]);
+  }
+  assert.equal(visits.length, Object.keys(REGION_SHOPS).length);
+});
+
+test('Chinatown uses the current person in Places, both searches and the shop map', () => {
+  const g = newGame(), ui = fakeUi(g);
+  const entry = { kind: 'shop', id: 'rq_tan_medicine' };
+  g.quests.rq_chinatown.state = 'done';
+  const original = g._rqGivers.rq_madam_tan;
+  assert.match(regionPageHTML(g, 'Chinatown'), /data-visit-giver="rq_madam_tan"/);
+  assert.match(searchResultsHTML(ui, 'Madam Tan'), /data-visit-giver="rq_madam_tan"/);
+  const moving = { npcId: original.npcId, def: original.def, alive: true, isMoving: true,
+    x: 105, y: 110, tx: 106, ty: 111, spawnX: 100, spawnY: 100 };
+  g._rqGivers.rq_madam_tan = moving;
+  assert.deepEqual(giverPosition(g, moving.npcId), { x: 106, y: 111 });
+  assert.match(shopPageHTML(g, entry.id), /data-mapxy="106,111" data-map-giver="rq_madam_tan"/);
+  let target;
+  g.goToNpc = n => { target = n; return true; };
+  assert.ok(runEntry(ui, entry, true));
+  assert.equal(target, moving);
+  moving.alive = false;
+  assert.deepEqual(entryVerbs(g, entry), ['Open']);
+  assert.doesNotMatch(shopPageHTML(g, entry.id), /data-visit-giver|data-goxy/);
+});
+
+test('finishing in the background cannot turn the Quest shortcut into Go', () => {
+  const game = newGame(), search = new CmdSearch(fakeUi(game));
+  search.results = [{ kind: 'shop', id: 'rq_tan_medicine' }];
+  search.shownVerbs = [entryVerbs(game, search.results[0])];
+  let updates = 0;
+  search.draw = () => { updates++; };
+  game.goToNpc = () => assert.fail('the player only asked to see the quest');
+  game.quests.rq_chinatown.state = 'done';
+  search.pick(0, true);
+  assert.equal(updates, 1);
 });

@@ -10,7 +10,8 @@ import { regionalMonster } from '../game/regionalLevels.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { TERRAIN } from '../data/world.js';
 import { formatNumber } from '../core/utils.js';
-import { regionList, regionInfo } from '../game/regioninfo.js';
+import { storyPortrait } from './storyart.js';
+import { giverPosition, regionList, regionInfo } from '../game/regioninfo.js';
 import { regionFlavour } from '../data/flavour.js';
 import { RAIL_BY_NAME, MRT_STATION_ART, stationArtSrc } from '../data/transport.js';
 import { ENTRANCES } from '../render/rail/entrances.js';
@@ -28,7 +29,7 @@ const MAP_RGB = {
   [TERRAIN.GRASS]: [170, 216, 146], [TERRAIN.DARKGRASS]: [150, 200, 128], [TERRAIN.PATH]: [238, 216, 178],
   [TERRAIN.SAND]: [248, 232, 196], [TERRAIN.STONE]: [222, 214, 200], [TERRAIN.WOOD]: [222, 186, 142], [TERRAIN.WATER]: [122, 190, 232],
 };
-const MARK = { station: [214, 51, 108], zone: [240, 140, 20], giver: [255, 210, 74] };
+const MARK = { station: [214, 51, 108], zone: [240, 140, 20] };
 
 /** A region's little map as an image URL (made once, then cached), or null without a DOM. */
 export function regionMapSrc(game, r) {
@@ -53,7 +54,6 @@ export function regionMapSrc(game, r) {
     const k = Math.max(W, H) < 60 ? 0 : 1;
     const dot = (x, y, rgb, s = 1 + k) => { ctx.fillStyle = `rgb(${rgb.join(',')})`; ctx.fillRect(x - z.x0 - s, y - z.y0 - s, s * 2 + 1, s * 2 + 1); };
     for (const q of r.zones) dot(q.x, q.y, MARK.zone, 2 + k);
-    for (const q of r.givers) dot(q.x, q.y, MARK.giver);
     for (const q of r.stations) dot(q.x, q.y, MARK.station);
     cache[r.name] = cv.toDataURL('image/png');
   } catch { cache[r.name] = null; }
@@ -117,7 +117,7 @@ export function regionListHTML(game) {
 }
 
 const goBtn = (x, y, label = 'Go') => `<button type="button" class="wm-go" data-goxy="${x},${y}">${label}</button>`;
-const placeLine = (place, icon, text) => `<div class="ency-line"><span class="ency-line-copy">${icon}<span>${text}</span></span>${goBtn(place.x, place.y)}</div>`;
+const placeLine = (place, icon, text, action = goBtn(place.x, place.y)) => `<div class="ency-line"><span class="ency-line-copy">${icon}<span>${text}</span></span>${action}</div>`;
 
 /** One region's page. Its name shows even before your first visit (you tapped it). */
 export function regionPageHTML(game, name) {
@@ -151,11 +151,15 @@ export function regionPageHTML(game, name) {
   // The map, with you on it when you are inside.
   const src = regionMapSrc(game, r);
   const z = r.zone;
-  const you = p && r.inside(p.x, p.y) ? `<i class="ency-you" style="left:${((p.x - z.x0 + 0.5) / (z.x1 - z.x0 + 1) * 100).toFixed(1)}%;top:${((p.y - z.y0 + 0.5) / (z.y1 - z.y0 + 1) * 100).toFixed(1)}%"></i>` : '';
+  // Keep the cached terrain, but place people afresh on every visit.
+  const marker = (point, cls) => point && r.inside(point.x, point.y)
+    ? `<i class="${cls}" aria-hidden="true" style="left:${((point.x - z.x0 + 0.5) / (z.x1 - z.x0 + 1) * 100).toFixed(1)}%;top:${((point.y - z.y0 + 0.5) / (z.y1 - z.y0 + 1) * 100).toFixed(1)}%"></i>` : '';
+  const you = marker(p, 'ency-you');
   if (src) {
     // At most about 260px tall, whatever the region's shape.
     const W = z.x1 - z.x0 + 1, H = z.y1 - z.y0 + 1;
-    html += `<div class="ency-map" style="aspect-ratio:${W}/${H};max-width:min(100%, ${Math.round(260 * W / H)}px)"><img src="${src}" alt="Map of ${esc(r.name)}">${you}</div>` +
+    const people = r.givers.map(g => marker(giverPosition(game, g.id), 'ency-giver')).join('');
+    html += `<div class="ency-map" style="aspect-ratio:${W}/${H};max-width:min(100%, ${Math.round(260 * W / H)}px)"><img src="${src}" alt="Map of ${esc(r.name)}">${people}${you}</div>` +
       '<div class="ency-legend"><span><i class="lg st"></i>MRT</span><span><i class="lg gv"></i>Quest giver</span><span><i class="lg rz"></i>Resource zone</span>' + (you ? '<span><i class="lg you"></i>You</span>' : '') + '</div>';
   }
   const note = regionFlavour(r.name) || station?.blurb;
@@ -168,7 +172,12 @@ export function regionPageHTML(game, name) {
   }
   if (r.stations.length) html += `<div class="cx-sec"><h4>MRT</h4>${r.stations.map((s) => placeLine(s, playIconHTML('ui-mrt', 22), `<b>${esc(s.name)}</b>`)).join('')}</div>`;
   if (r.givers.length) {
-    html += `<div class="cx-sec"><h4>Quest givers</h4>${r.givers.map((g) => placeLine(g, tabIconSVG('quests', 22), `<b>${esc(g.name)}</b> · ${esc(g.quest)} <small>(fight level ${formatNumber(g.level)})${g.done ? ' ✓ done' : ''}</small>`)).join('')}</div>`;
+    html += `<div class="cx-sec"><h4>Quest givers</h4>` + r.givers.map(g => {
+      const portrait = storyPortrait(g.id, 34) || tabIconSVG('quests', 22);
+      const action = giverPosition(game, g.id)
+        ? `<button type="button" class="wm-go" data-visit-giver="${esc(g.id)}" aria-label="Visit ${esc(g.name)}">Visit</button>` : '';
+      return placeLine(g, portrait, `<b>${esc(g.name)}</b> · ${esc(g.quest)} <small>${g.done ? '✓ Complete' : `(fight level ${formatNumber(g.level)})`}</small>`, action);
+    }).join('') + '</div>';
   }
   if (r.shops.length) html += `<div class="cx-sec"><h4>Shops</h4>${r.shops.map((s) => placeLine(s, playIconHTML('ui-hawker-stall', 22), `<b>${esc(s.name)}</b>`)).join('')}</div>`;
   if (r.zones.length) {

@@ -8,10 +8,11 @@ import { questLevelNeeded } from '../data/quests.js';
 import { getNpc } from '../data/npcs.js';
 import { ARTICLE_BY_ID } from '../data/compendium.js';
 import { searchAll, itemKind, nearestShopkeeper, nearestNpcSpawn } from '../game/encyclopedia.js';
-import { shopInfo, shopKeeper } from '../game/lookup.js';
-import { regionInfo } from '../game/regioninfo.js';
+import { districtShop, shopInfo, shopKeeper } from '../game/lookup.js';
+import { chebyshev, formatNumber } from '../core/utils.js';
+import { giverPosition, regionInfo } from '../game/regioninfo.js';
+import { storyPortrait, storyScene } from './storyart.js';
 import { itemIconSVG } from '../render/icons.js';
-import { formatNumber } from '../core/utils.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const RECENT_MAX = 8;
@@ -73,13 +74,24 @@ function goButton(game, g, e) {
   const go = (xy, label) => `<button type="button" class="wm-go ency-hit-go" ${xy} aria-label="Go: ${esc(label)}">Go</button>`;
   if (g.key === 'regions') { const r = regionInfo(game, e.id); return r?.go ? go(`data-goxy="${r.go.x},${r.go.y}"`, e.title) : ''; }
   if (g.key === 'quests') return game?.quests?.[e.id]?.state === 'done' || questLevelNeeded(game, e.id) ? '' : go(`data-questgo="${esc(e.id)}"`, e.title);
-  if (g.key === 'shops') { const k = shopCounter(game, e.id); return k ? go(`data-goxy="${k.x},${k.y}"`, e.title) : ''; }
+  if (g.key === 'shops') {
+    const keeper = districtShop(game, e.id);
+    if (keeper && !keeper.open) return questButton(keeper);
+    if (keeper) return giverPosition(game, keeper.id) ? go(`data-visit-giver="${esc(keeper.id)}"`, e.title) : '';
+    const k = shopCounter(game, e.id);
+    return k ? go(`data-goxy="${k.x},${k.y}"`, e.title) : '';
+  }
   return '';
 }
 
-/** Where to find a shop: its nearest shopkeeper, or for a region quest's
- *  shop the quest giver who opens it. { x, y, dist } or null. */
-const shopCounter = (game, id) => nearestShopkeeper(game, id) || (shopKeeper(id) && nearestNpcSpawn(game, shopKeeper(id).id));
+const questButton = keeper => `<button type="button" class="wm-go ency-hit-go" data-quest="${esc(keeper.questId)}" aria-label="Quest to unlock this shop: ${esc(keeper.quest)}">Quest</button>`;
+
+// Shop directions must use the same person as the actual visit.
+function shopCounter(game, id, keeper = null) {
+  if (!keeper) return nearestShopkeeper(game, id) || (shopKeeper(id) && nearestNpcSpawn(game, shopKeeper(id).id));
+  const at = giverPosition(game, keeper.id);
+  return at && game.player ? { ...at, dist: chebyshev(game.player.x, game.player.y, at.x, at.y) } : null;
+}
 
 /** An item's small icon, a silhouette until it is found. */
 const smallIcon = (game, id) => `<span class="ency-hit-ic${game?.discovery?.items.has(id) ? '' : ' ency-sil'}">${itemIconSVG(id, 30)}</span>`;
@@ -115,16 +127,27 @@ export function searchResultsHTML(ui, query) {
 export function shopPageHTML(game, id) {
   const sh = shopInfo(id);
   if (!sh) return '<div class="modal-hint">No such shop.</div>';
-  const k = sh.keeper, at = shopCounter(game, id);
-  const where = at ? game.world?.zoneAt?.(at.x, at.y)?.name : '';
-  let html = `<div class="cx-entry ency-entry"><div class="cx-entry-name">🛒 ${esc(sh.name)}</div>` +
-    `<div class="cx-entry-lvl">${k ? `Run by ${esc(k.name)}` : 'A shop'}${where ? ` · ${esc(where)}` : ''}</div>` +
-    (k?.quest ? `<div class="cx-note">Opens once you finish the region quest <b>${esc(k.quest)}</b>.</div>` : '') +
-    `<div class="cx-note">${sh.buysAnything ? `Buys anything you sell, at ${sh.sellPct}% of its worth.` : `Buys back what it sells, at ${sh.sellPct}% of its worth.`}</div>`;
-  html += '<div class="cx-go-row ency-go-row">' + (at
-    ? `<span class="cx-dist">${formatNumber(at.dist)} tiles away</span><button type="button" class="wm-go cx-map" data-mapxy="${at.x},${at.y}" data-label="${esc(sh.name)}">Map</button>` +
-      `<button type="button" class="wm-go" data-goxy="${at.x},${at.y}">Go</button>`
+  const k = sh.keeper, keeper = districtShop(game, id), at = shopCounter(game, id, keeper);
+  const visit = keeper ? `data-visit-giver="${esc(k.id)}"` : '';
+  const task = keeper && !keeper.open ? questButton(keeper) : '';
+  const route = at && `data-goxy="${at.x},${at.y}"`;
+  const where = keeper?.region || (at ? game.world?.zoneAt?.(at.x, at.y)?.name : '');
+  const title = `<div class="cx-entry-name">${keeper ? '' : '🛒 '}${esc(sh.name)}</div>` +
+    `<div class="cx-entry-lvl">${k ? `Run by ${esc(k.name)}` : 'A shop'}${where ? ` · ${esc(where)}` : ''}</div>`;
+  const banner = keeper ? `<div class="ds-shop" style="${keeper.open ? storyScene(where) : ''}">` +
+    `<span aria-hidden="true">${storyPortrait(k.id, 62)}</span><div>${title}</div></div>` : title;
+  const terms = `<div class="cx-note">${sh.buysAnything ? `Buys anything you sell, at ${sh.sellPct}% of its worth.` : `Buys back what it sells, at ${sh.sellPct}% of its worth.`}</div>`;
+  let html = `<div class="cx-entry ency-entry">${banner}` +
+    (keeper?.open ? `<div class="cx-note"><b>Unlocked</b> · Talk to ${esc(k.name)} to see what’s for sale.</div>`
+      : k?.quest ? `<div class="cx-note">Opens once you finish the region quest <b>${esc(k.quest)}</b>.</div>` : '');
+  const directions = '<div class="cx-go-row ency-go-row">' + (at
+    ? `<span class="cx-dist">${formatNumber(at.dist)} ${at.dist === 1 ? 'tile' : 'tiles'} away</span>` +
+      `<button type="button" class="wm-go cx-map" data-mapxy="${at.x},${at.y}"${keeper ? ` data-map-giver="${esc(k.id)}"` : ''} data-label="${esc(sh.name)}">Map</button>` +
+      (task || `<button type="button" class="wm-go" ${visit || route}>Go</button>`)
     : '<span class="cx-dist">Not open in your world yet.</span>') + '</div>';
+  // Put the action immediately under the story it belongs to. Keep the
+  // usual price-first layout for the island's ordinary counters.
+  html += keeper ? directions + terms : terms + directions;
   html += `<h4 class="ency-h4">Sells <small>(${sh.stock.length.toLocaleString('en-GB')})</small></h4><div class="ency-hit-list">` +
     sh.stock.map((s) => `<div class="ency-hit"><button type="button" class="cp-row ency-hit-row" data-item="${esc(s.id)}">${smallIcon(game, s.id)}` +
       `<span class="ency-hit-text"><b>${esc(getItem(s.id).name)}</b><span>${formatNumber(s.price)} gp · ${esc(itemKind(s.id))}</span></span></button></div>`).join('') + '</div>';

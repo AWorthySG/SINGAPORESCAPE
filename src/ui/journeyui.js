@@ -3,6 +3,7 @@ import {
   FIRST_JOURNEY_PLACES, FIRST_JOURNEY_REWARD, FIRST_JOURNEY_TITLE, resumeFirstJourney, skipFirstJourney,
 } from '../game/firstjourney.js';
 import { DISTRICT_STORIES } from '../data/regionQuests.js';
+import { districtGiver } from '../game/regioninfo.js';
 import { bestSource, runGoal } from '../game/whatnext.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { openBossPractice } from './bosspracticeui.js';
@@ -17,6 +18,18 @@ const PLACES = {
 export function revealJourney(ui) {
   if (ui.phoneField?.readingGoals?.()) ui.phoneField.close();
   if (ui._touchLayout?.matches && !ui._collapse?.panelPinned) ui._closeSidePanel?.();
+}
+
+/** Resolve again on tap. A shopkeeper may have left the stall while the
+ *  player was reading. A visit starts a conversation. Trade is a reply. */
+export function visitDistrictGiver(ui, id, task = ui.modal?.returnTask) {
+  const { game, modal } = ui;
+  const npc = districtGiver(game, id);
+  if (modal?.locked || !npc || !game.goToNpc(npc)) return false;
+  if (modal && ui.modal === modal) ui.closeModal?.();
+  revealJourney(ui);
+  if (task) ui.setSourceReturn?.(task);
+  return true;
 }
 
 /** Leave the Journal in place if a route fails or a choice is still open. */
