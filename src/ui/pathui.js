@@ -23,7 +23,7 @@ export function choiceBadgeHTML(game, key) {
   if (!c || QC.choiceUnavailable(game, key)) return '';
   const pick = QC.choicePick(game, key);
   const tip = pick ? `You chose ${pick === 'good' ? 'Good' : 'Evil'}: ${c[pick].done}` : 'Holds a Good or Evil choice';
-  return ` <span class="qc-badge${pick ? ` ${pick}` : ''}" title="${esc(tip)}" aria-label="${esc(tip)}">${pick === 'good' ? SUN : pick === 'evil' ? MOON : SUN + MOON}</span>`;
+  return ` <span class="qc-badge${pick ? ` ${pick}` : ''}" role="img" title="${esc(tip)}" aria-label="${esc(tip)}">${pick === 'good' ? SUN : pick === 'evil' ? MOON : SUN + MOON}</span>`;
 }
 
 /** Under a quest or chapter: which way you went, or the choice waiting with a Choose button. */

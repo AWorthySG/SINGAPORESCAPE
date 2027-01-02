@@ -22,7 +22,7 @@ import { motionOff } from './motion.js';
 import { composePostcard, photoPostcardSize, arrivalBadge } from '../render/postcard.js';
 import { compactPhoto } from '../render/photothumb.js';
 import { PHOTO_SHUTTER_MS } from '../render/skillMotions.js';
-import { postcardLine, SITE_URL, TAGLINE } from '../data/postcards.js';
+import { SITE_URL, TAGLINE } from '../data/postcards.js';
 import { glyphArtHTML } from '../render/icons.js';
 
 export function photoWalkHint(active, { near, framed, dusk } = {}) {
@@ -59,7 +59,7 @@ export function buildPostcard(game, photo, makeCanvas, { vw = 1600, vh = 1000, l
   if (!g) return null;
   const region = game.currentZoneName || 'Singapore';
   composePostcard(g, w, h, {
-    photo, region, line: postcardLine(region), badge: arrivalBadge(region), logo, date,
+    photo, region, badge: arrivalBadge(region), logo, date,
     name: game.player && game.player.name, url: SITE_URL, tagline: TAGLINE,
   });
   return cv;
@@ -178,6 +178,8 @@ export class PhotoMode {
   }
 
   frame() {
+    // Start decoding the station sticker before the shutter is pressed.
+    arrivalBadge(this.game.currentZoneName);
     if (!this.logo && typeof Image === 'function') { this.logo = new Image(); this.logo.src = 'assets/mascot-login.webp'; }
     this.capture = null;
     this.poseProp = this.game.tinkering?.gadgetFor?.('photography')?.id || 'basic_camera_rig';

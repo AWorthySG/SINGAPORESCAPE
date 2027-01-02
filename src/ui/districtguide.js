@@ -25,12 +25,15 @@ const remote = new Set(['The Celestial Peaks', 'The Shadow Rift', 'The Wildernes
 
 // Landscape paintings fill the frame. A district without a panorama uses
 // its painted cutout on the same tinted paper as its Journal stamp.
-export function storyScene(region) {
+export function storyScene(region, base = globalThis.document?.baseURI) {
   const art = districtArtwork(region);
   if (!art) return '';
   const slug = region.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const image = art.scenery || (remote.has(region) ? art.src : `assets/places/street-district-${slug}.webp`);
-  return `--ds-ink:${art.ink};--ds-paper:${art.paper};--ds-image:url('${image}');--ds-fit:${art.scenery ? 'cover' : 'contain'}`;
+  // Custom-property URLs resolve against the *consuming* stylesheet, which
+  // lives in styles/. Resolve here so subdirectory installs work as well.
+  const src = base ? new URL(image, base).href : image;
+  return `--ds-ink:${art.ink};--ds-paper:${art.paper};--ds-image:url('${esc(src.replaceAll("'", '%27'))}');--ds-fit:${art.scenery ? 'cover' : 'contain'}`;
 }
 
 export function districtVisited(game, region) {
@@ -79,7 +82,7 @@ function standing(game, region) {
   return `<div class="ds-standing">
     <div><b>${esc(rank.name)}</b> <span>${esc(detail)}</span></div>
     <progress aria-label="Reputation in ${esc(region)}" max="100" value="${goal ? Math.round(goal.frac * 100) : 100}"></progress>
-    <p>${rank.id === 'stranger' ? 'At Known, quest givers greet you as a regular.' : esc(perk)}</p>
+    <p>${rank.id === 'stranger' ? 'Once you’re Known, people here will greet you as a regular.' : esc(perk)}</p>
   </div>`;
 }
 

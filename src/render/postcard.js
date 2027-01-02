@@ -14,7 +14,8 @@
 // browser's own when Nunito isn't loaded.
 import { stationSticker } from './sprites.js';
 import { fxImage, badgeKey, DARK_REGIONS, REGION_BADGES } from './fxart.js';
-import { postcardLine, SITE_URL, TAGLINE } from '../data/postcards.js';
+import { RAIL_BY_NAME } from '../data/transport.js';
+import { REGION_POSTCARDS, postcardLine, SITE_URL, TAGLINE } from '../data/postcards.js';
 
 // Only the story districts have painted round badges. On rail trips use
 // the station entrance. Elsewhere the stamp keeps its little sun and sea.
@@ -260,6 +261,24 @@ export class RegionPostcards {
 /** The photo postcard's size: wide on landscape screens, tall on phones held upright. */
 export const photoPostcardSize = (vw, vh) => (vw >= vh ? { w: 1600, h: 1100 } : { w: 1080, h: 1440 });
 
+// The short district notes fit on one line. A station's neighbourhood
+// observation has room for two lines on a photo print. Balance their widths
+// in the actual typeface so a long place name doesn't force tiny lettering.
+function photoNote(g, region, supplied, width, size) {
+  const station = !supplied && !REGION_POSTCARDS[region] && RAIL_BY_NAME.get(region);
+  const line = `“${supplied || station?.blurb || postcardLine(region)}”`;
+  if (!station) return [line];
+  g.font = `italic 700 ${size}px ${FONT}`;
+  if (g.measureText(line).width <= width) return [line];
+  let best = Infinity, lines = [line];
+  for (let i = line.indexOf(' '); i !== -1; i = line.indexOf(' ', i + 1)) {
+    const left = line.slice(0, i), right = line.slice(i + 1);
+    const widest = Math.max(g.measureText(left).width, g.measureText(right).width);
+    if (widest < best) { best = widest; lines = [left, right]; }
+  }
+  return lines;
+}
+
 /**
  * Paint the shareable postcard into a W x H box on `g`. `info`: { photo (a
  * canvas or image, drawn to cover its window), region, line, badge, logo,
@@ -319,7 +338,6 @@ export function composePostcard(g, W, H, info = {}) {
   const fy = py + ph + m * 0.55, fh = H - fy - m * 0.9;
   const u = Math.min(W, H);
   const titleS = Math.round(u * 0.044), tagS = Math.round(u * 0.03), us = Math.round(u * 0.03);
-  const line = `\u201C${info.line || postcardLine(region)}\u201D`;
   const label = `Play free \u2192 ${url}`;
   g.font = `900 ${us}px ${FONT}`;
   const uw = g.measureText(label).width + us * 1.6, uh = us * 2;
@@ -343,8 +361,12 @@ export function composePostcard(g, W, H, info = {}) {
   g.fillText(info.tagline || TAGLINE, lx, nameY + tagS * 1.4);
   // The note, like handwriting on the back.
   g.fillStyle = INK;
-  if (wide) { fitFont(g, line, colW, tagS, 700, 'italic '); g.fillText(line, lx, nameY + tagS * 2.9); }
-  else { fitFont(g, line, pw, Math.round(tagS * 1.1), 700, 'italic '); g.fillText(line, px, fy + logoH + tagS * 1.6); }
+  const noteW = wide ? colW : pw, noteSize = wide ? tagS : Math.round(tagS * 1.1);
+  const lines = photoNote(g, region, info.line, noteW, noteSize);
+  const top = wide ? nameY + tagS * (lines.length > 1 ? 2.65 : 2.9) : fy + logoH + tagS * 1.6;
+  const size = Math.min(...lines.map(text => fitFont(g, text, noteW, noteSize, 700, 'italic ')));
+  g.font = `italic 700 ${size}px ${FONT}`;
+  lines.forEach((text, i) => g.fillText(text, wide ? lx : px, top + i * size * 1.2));
   // "Play free" pill.
   g.font = `900 ${us}px ${FONT}`;
   g.fillStyle = CORAL; g.strokeStyle = INK; g.lineWidth = Math.max(2, us * 0.12);

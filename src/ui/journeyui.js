@@ -198,5 +198,5 @@ export function showProgressionUnlock(ui, skill, from, to, news) {
   (ui.progressionUnlocks ||= new Map()).set(skill, { source: pick?.obj, gear });
   const place = pick && ui.game.world.zoneAt(pick.obj.x, pick.obj.y)?.name;
   ui.lane.push({ kind: 'note', key: `unlock:${skill}:${to}`, tag: `unlock:${skill}`, priority: 1, ttl: 8500,
-    html: `<b>Unlocked: ${esc(title)}</b>${place ? ` · ${esc(place)}` : ''} <button type="button" class="nl-act" data-act="unlock:${esc(skill)}">${pick ? 'Go' : gear ? 'Gear' : 'Skill guide'}</button>` });
+    html: `<b><span class="nl-unlocked">Unlocked: </span>${esc(title)}</b>${place ? ` · ${esc(place)}` : ''} <button type="button" class="nl-act" data-act="unlock:${esc(skill)}">${pick ? 'Go' : gear ? 'Gear' : 'Skill guide'}</button>` });
 }

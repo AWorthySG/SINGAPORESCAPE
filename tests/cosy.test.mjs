@@ -235,6 +235,19 @@ test('the photo postcard frames the view with the region, the game and where to 
   assert.doesNotThrow(() => composePostcard(recordingCtx(), 1600, 1100, {}));
 });
 
+test('rail photo postcards keep the whole neighbourhood note in the space above the signature', () => {
+  for (const [w, h] of [[1080, 1440], [1600, 1100]]) {
+    const g = recordingCtx();
+    composePostcard(g, w, h, { region: 'Keppel', name: 'A-Worthing', logo: { width: 300, height: 260 } });
+    const note = texts(g).join(' ');
+    assert.ok(note.includes('“At Keppel Harbour, a little tugboat nudges a ship many times its size.”'));
+    assert.doesNotMatch(note, /Wish you were here/);
+    const rows = g.calls.filter(c => c[0] === 'fillText' && /Keppel Harbour|many times/.test(c[1]));
+    assert.equal(rows.length, 2);
+    assert.ok(rows[0][3] < rows[1][3] && rows[1][3] < h - 28);
+  }
+});
+
 test('postcard mode builds a card from the game, names the file and words the share', async () => {
   const g = freshGame();
   g.currentZoneName = 'Kampong Glam';
