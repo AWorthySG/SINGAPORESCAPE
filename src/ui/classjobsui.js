@@ -15,6 +15,8 @@ const mins = (ms) => Math.max(1, Math.ceil(ms / 60000));
 /** The jobs the view lists (your class's, in order). */
 export const classJobsList = (game) => CQ.classJobsFor(game);
 
+export const jobSearchWords = (l) => [l.name, getNpc(l.giver).name, l.region, l.combat, 'class job'].filter(Boolean).join(' ');
+
 function cardHTML(game, l, open, autoTarget) {
   const status = CQ.classJobStatus(game, l);
   const guide = game.questGuide(l.id);
@@ -44,7 +46,7 @@ function cardHTML(game, l, open, autoTarget) {
   const pay = CQ.classJobPayout(game, l);
   const coins = `<div class="jp-rewards"><b>Pays now</b><span class="jp-reward">${itemIconSVG('coins', 28)}${pay.coins.toLocaleString('en-SG')} coins</span></div>`;
   const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${l.id}">Job details</summary>${brief}${coins}</details>`;
-  return `<article class="quest-row journal-card class-job" data-quest="${l.id}" data-state="${active ? 'active' : 'notStarted'}">
+  return `<article class="quest-row journal-card class-job" data-quest="${l.id}" data-state="${active ? 'active' : 'notStarted'}" data-search="${esc(jobSearchWords(l))}">
     <div class="q-top"><span class="jp-icon" aria-hidden="true">${skillIconSVG(l.combat, 34)}</span><b>${esc(l.name)}${autoTarget ? ' <span class="jp-auto-flag">Auto</span>' : ''}</b><span class="q-chip ${chip}">${esc(chipText)}</span></div>
     ${label ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span></div>` : ''}
     ${next}

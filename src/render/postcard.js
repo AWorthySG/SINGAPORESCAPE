@@ -12,8 +12,15 @@
 // The painting functions only draw on the context they are given (no DOM), so
 // the tests drive them with a recording context. Fonts fall back to the
 // browser's own when Nunito isn't loaded.
-import { fxImage, badgeKey, DARK_REGIONS } from './fxart.js';
+import { stationSticker } from './sprites.js';
+import { fxImage, badgeKey, DARK_REGIONS, REGION_BADGES } from './fxart.js';
 import { postcardLine, SITE_URL, TAGLINE } from '../data/postcards.js';
+
+// Only the story districts have painted round badges. On rail trips use
+// the station entrance. Elsewhere the stamp keeps its little sun and sea.
+export function arrivalBadge(name) {
+  return REGION_BADGES.includes(name) ? fxImage(badgeKey(name)) : stationSticker(name);
+}
 
 const INK = '#22304A', CREAM = '#FFF8EA', PAPER = '#FAF6EE', CORAL = '#E0533D', GOLD = '#F5B82E', BROWN = '#8A5A1E';
 const FONT = 'Nunito,"Trebuchet MS",sans-serif';
@@ -87,7 +94,8 @@ export function paintStamp(g, x, y, w, h, { badge = null, hue = '#F7C9C0', value
   g.strokeStyle = INK; g.lineWidth = Math.max(1, w * 0.022); g.stroke();
   const cx = x + w / 2, cy = y + h / 2 + h * 0.02;
   if (badge) {
-    const bh = Math.min(w, h) * 0.6, bw = bh * (badge.width || badge.naturalWidth || 1) / (badge.height || badge.naturalHeight || 1);
+    const aspect = (badge.naturalWidth || badge.width || 1) / (badge.naturalHeight || badge.height || 1);
+    const bh = Math.min(Math.min(w, h) * 0.6, w * 0.7 / aspect), bw = bh * aspect;
     g.drawImage(badge, cx - bw / 2, cy - bh / 2, bw, bh);
   } else {
     g.fillStyle = GOLD;
@@ -207,7 +215,7 @@ export class RegionPostcards {
 
   _bake(tc, vw) {
     const { w, h } = arrivalSize(vw);
-    const badge = fxImage(badgeKey(tc.name));
+    const badge = arrivalBadge(tc.name);
     const key = `${tc.name}|${tc.sub}|${w}`;
     const hit = this._cache.get(key);
     if (hit && (hit.badge || !badge)) return hit;

@@ -19,10 +19,9 @@ import { TILE } from '../config.js';
 import { keyboardBlocked } from './keyboard.js';
 import { typing } from './quickbar.js';
 import { motionOff } from './motion.js';
-import { composePostcard, photoPostcardSize } from '../render/postcard.js';
+import { composePostcard, photoPostcardSize, arrivalBadge } from '../render/postcard.js';
 import { compactPhoto } from '../render/photothumb.js';
 import { PHOTO_SHUTTER_MS } from '../render/skillMotions.js';
-import { fxImage, badgeKey } from '../render/fxart.js';
 import { postcardLine, SITE_URL, TAGLINE } from '../data/postcards.js';
 import { glyphArtHTML } from '../render/icons.js';
 
@@ -60,7 +59,7 @@ export function buildPostcard(game, photo, makeCanvas, { vw = 1600, vh = 1000, l
   if (!g) return null;
   const region = game.currentZoneName || 'Singapore';
   composePostcard(g, w, h, {
-    photo, region, line: postcardLine(region), badge: fxImage(badgeKey(region)), logo, date,
+    photo, region, line: postcardLine(region), badge: arrivalBadge(region), logo, date,
     name: game.player && game.player.name, url: SITE_URL, tagline: TAGLINE,
   });
   return cv;

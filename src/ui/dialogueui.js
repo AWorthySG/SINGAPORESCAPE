@@ -1,5 +1,6 @@
 import { speakerModel } from './speakerModel.js';
 import { speakerArt } from './storyui.js';
+import { districtStory, storyScene, takeStoryStep } from './districtguide.js';
 import { easeHeight } from './motion.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -13,12 +14,31 @@ export function farewellSplit(options = []) {
   return { main: bye ? options.slice(0, -1) : options, bye };
 }
 
+function storyContext(story) {
+  if (!story) return '';
+  const { line, status, active } = story;
+  const caption = active || story.done ? status : line.region;
+  return `<header class="ds-context"><b>${esc(line.name)}</b><span>${esc(caption)}</span></header>`;
+}
+
+function storyTask(story, id, auto, npcId, checkIn) {
+  if (!story) return '';
+  if (id === 'offer') return `<div class="ds-promise"><b>When you finish</b> ${esc(story.line.unlock.text)}.</div>`;
+  if (id === 'said' && story.done) return `<div class="ds-promise"><b>Unlocked</b> ${esc(story.line.unlock.text)}.</div>`;
+  if (!story.active || !(id === 'accepted' || id === 'said' || checkIn)) return '';
+  if (story.step.kind === 'npc' && story.step.npcId === npcId) return '';
+  return `<div class="ds-objective"><div><b>${esc(story.step.text)}</b>
+    ${story.fight ? '<span>Auto Battle starts on arrival.</span>' : ''}</div>
+    ${!auto && story.action ? `<button type="button" data-first-step>${esc(story.action)}</button>` : ''}
+    <p class="ds-error" role="status"></p></div>`;
+}
+
 /** Present the NPC's existing dialogue tree through native reply buttons. */
 export function openConversation(ui, npc, tree) {
   const portrait = speakerArt(npc.artId || npc.npcId);
   let recordConversation = QUEST_DIALOGUES.has(npc.def?.dialogue) || !!npc.def?.moral || !!npc.homecoming;
   const log = (speaker, text) => { if (recordConversation && text) ui.game?.msg?.(`${speaker}: ${text}`, 'system'); };
-  const show = (id, reply) => {
+  const show = (id, reply, handover) => {
     const node = tree[id];
     if (!node || id === 'end') { ui.closeModal(); return; }
     recordConversation ||= node.questConversation || node.options?.some(({ action }) => action?.startsWith('qc:'));
@@ -29,11 +49,17 @@ export function openConversation(ui, npc, tree) {
     const art = guest ? null : portrait;
     const render = (body) => {
       const pic = art ? `<span class="dlg-portrait" aria-hidden="true"><img alt="" width="72" height="72" src="${esc(art.src)}"></span>` : '';
-      body.innerHTML = `<section class="talk">
+      const region = node.storyRegion || (id === 'said' && handover);
+      const story = !guest && region ? districtStory(ui.game, region) : null;
+      const checkIn = story?.active && node.checkIn;
+      const scene = story ? ` data-stage="${esc(id)}" style="${storyScene(story.line.region)}"` : '';
+      body.innerHTML = `<section class="talk"${scene}>
+        ${storyContext(story)}
         ${reply ? `<p class="talk-echo"><b>You</b> <span>${esc(reply)}</span></p>` : ''}
         <div class="dialogue talk-line${art ? ' has-portrait' : ''}">
-          ${pic}<div class="dlg-words" tabindex="-1">${guest ? `<p class="talk-speaker">${esc(node.speaker)}</p>` : ''}<p class="talk-copy">${esc(node.text)}</p></div>
+          ${pic}<div class="dlg-words" tabindex="-1">${guest ? `<p class="talk-speaker">${esc(node.speaker)}</p>` : ''}<p class="talk-copy">${esc(checkIn || node.text)}</p></div>
         </div>
+        ${storyTask(story, id, ui.game?.autoQuest, npc.npcId, checkIn)}
         <div class="dialogue-options talk-options" role="group" aria-label="Replies"></div>
       </section>`;
       const talk = body.querySelector('.talk'), options = talk.querySelector('.talk-options');
@@ -48,6 +74,16 @@ export function openConversation(ui, npc, tree) {
       }
       const { main, bye } = farewellSplit(node.options);
       let picked = false;
+      talk.querySelector('[data-first-step]')?.addEventListener('click', () => {
+        if (picked || ui.modal?.render !== render) return;
+        if (takeStoryStep(ui, story, () => ui.openDistrictGuide(story.line.region))) {
+          picked = true;
+          return;
+        }
+        if (ui.modal?.render !== render) return;
+        if (districtStory(ui.game, story.line.region)?.key !== story.key) { show('start'); return; }
+        talk.querySelector('.ds-error').textContent = 'You can’t set off just now. The next step is in your Journal.';
+      });
       const button = (option, isBye = false) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -61,7 +97,13 @@ export function openConversation(ui, npc, tree) {
           if (option !== CLOSE) log('You', option.label);
           if (option.action) ui.game.handleDialogueAction(option.action);
           // A reply can open another window, such as the skilling contracts.
-          if (ui.modal === current) show(option.next || 'end', option.label);
+          if (ui.modal === current) {
+            // The reply belongs to the chosen quest, even when the same
+            // neighbour also hands out jobs or takes another story’s items.
+            const own = story && (option.action === 'rq:talk:' + story.line.id ||
+              option.action === 'rq:alternative:' + story.line.id);
+            show(option.next || 'end', option.label, own && story.line.region);
+          }
         });
         return b;
       };

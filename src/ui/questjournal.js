@@ -1,9 +1,9 @@
-import { QUESTS } from '../data/quests.js';
+import { QUESTS, questKeywords } from '../data/quests.js';
 import { shortcutLabel } from '../data/keyboard.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ITEMS } from '../data/items.js';
 import { questXpHTML } from './questXp.js';
-import { raidJournalCard, renderOverseasJournal, wireRaidJournal } from './overseasQuests.js';
+import { raidSearch, raidJournalCard, renderOverseasJournal, wireRaidJournal } from './overseasQuests.js';
 import { glyphArtHTML, itemIconSVG, lazyIcons, tabIconSVG } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
 import { streakMult } from '../game/bounty.js';
@@ -13,10 +13,13 @@ import { pathJournalHTML, choiceBadgeHTML, choiceLineHTML } from './pathui.js';
 import { eventsPanelHTML, wireEventsPanel } from './worldeventsui.js';
 import { whatNextHTML, wireWhatNext } from './whatnextui.js';
 import { linkHTML } from './links.js';
+import { DISTRICT_STORIES } from '../data/regionQuests.js';
+import { storyDirection, storyPortrait } from './districtguide.js';
+import { revealJourney } from './journeyui.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { questReturnTask } from './taskreturn.js';
 import { patchParts } from './slotgrid.js';
-import { classJobsList, classJobsParts, wireClassJobs } from './classjobsui.js';
+import { classJobsList, classJobsParts, jobSearchWords, wireClassJobs } from './classjobsui.js';
 import { classJobsReady } from '../game/classquests.js';
 import { questFooterHTML, questName, queuePanelHTML, wireQuestQueue } from './questqueue.js';
 
@@ -27,6 +30,50 @@ const VIEWS = [
   ['done', 'Completed', 'Completed quests', 'Completed quests and their travel rewards will appear here.'],
   ['classJobs', 'Class jobs', 'Class jobs', ''],   // repeatable jobs for your class (classjobsui.js)
 ];
+
+const searchWords = questKeywords;
+
+// Count other tabs from their metadata. Searching must not plot a route,
+// resolve a foe or render the other 100+ journal rows on each keystroke.
+export function otherJournalMatches({ id, lists, raidState }, terms) {
+  const matches = words => {
+    const text = words.toLowerCase();
+    return terms.every(term => text.includes(term));
+  };
+  const hits = [];
+  for (const [key, name] of VIEWS) {
+    if (key === id) continue;
+    const words = key === 'classJobs' ? jobSearchWords : searchWords;
+    const count = lists[key].filter(d => matches(words(d))).length + (key === raidState && matches(raidSearch) ? 1 : 0);
+    if (count) hits.push({ key, name, count });
+  }
+  return hits;
+}
+
+export function journalResults(ui, panel, input, empty, terms, visible) {
+  if (!terms.length) { empty.hidden = true; return; }
+  const scope = !ui.game.world?.country && ui._journalSearchScope;
+  const others = scope ? otherJournalMatches(scope, terms) : [];
+  const status = visible ? `${visible} ${visible === 1 ? 'match' : 'matches'}`
+    : others.length ? 'Found in another tab' : scope ? 'No matching quests' : 'No matches here';
+  const links = others.map(({ key, name, count }) =>
+    `<button type="button" data-see-tab="${key}">${name} · ${count}</button>`).join('');
+  const html = `<span role="status">${status}</span>${links}<button type="button" data-clear-quests>Clear</button>`;
+  empty.hidden = false;
+  if (empty._results === html) return;
+  const focused = empty.contains(document.activeElement) && document.activeElement.dataset.seeTab;
+  empty.innerHTML = html;
+  empty._results = html;
+  for (const b of empty.querySelectorAll('[data-see-tab]')) {
+    b.addEventListener('click', () => panel.querySelector(`[data-journal-view="${b.dataset.seeTab}"]`)?.click());
+  }
+  empty.querySelector('[data-clear-quests]').addEventListener('click', () => {
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    input.focus({ preventScroll: true });
+  });
+  if (focused) empty.querySelector(`[data-see-tab="${focused}"]`)?.focus({ preventScroll: true });
+}
 
 /** Show a measured objective where one exists. A step number is a position in a quest. */
 export function questObjectiveAmount(text) {
@@ -63,37 +110,45 @@ function rewardsHTML(d) {
 function questCard(game, d, state, guide, open, autoTarget) {
   if (!guide) guide = game.questGuide(d.id);
   const canGo = guide.kind !== 'none' && state !== 'done';
-  const ready = state === 'active' && canGo && guide.kind === 'npc' && /^(Hand in|Report (back )?to)\b/i.test(guide.text);
+  const ready = state === 'active' && canGo && guide.kind === 'npc' && (guide.handIn || /^(Hand in|Report (back )?to)\b/i.test(guide.text));
   const tp = state === 'done' && canRegionTeleport(game, d.id);
   let label = '';
   try { label = d.progress?.(game) || ''; } catch { /* An older save may not have this quest yet. */ }
-  const amount = questObjectiveAmount(label);
+  const staged = !!(d.giver && /^Step \d+\/\d+/.test(label));
+  const amount = questObjectiveAmount(staged ? guide.text : label);
   const meter = amount ? `<progress class="journal-meter" aria-label="Current objective for ${esc(d.name)}" value="${amount.have}" max="${amount.need}"></progress>` : '';
   const first = state === 'active';
   // An active quest's pill shows how far along it is ("2/5"); a hand-in waits.
   const count = first ? questCount(label) : '';
-  const status = state === 'done' ? 'Done' : ready ? 'Hand in' : first ? (count || 'Active') : canGo ? 'Available' : 'Locked';
+  const status = state === 'done' ? 'Done' : ready ? 'Hand in' : first ? (staged ? 'Step ' + count : count || 'Active') : canGo ? 'Available' : 'Locked';
   const chip = state === 'done' ? 'done' : ready ? 'active ready' : first ? 'active' : canGo ? 'todo' : 'todo locked';
   const district = game.zonesVisited?.has(d.region) ? districtArtwork(d.region) : null;
   // A district not yet visited keeps its painting back: the quest scroll stands in.
   const stamp = district ? `<span class="journal-art" style="--district-ink:${district.ink};--district-paper:${district.paper}"><img src="${esc(district.src)}" alt="" width="32" height="32" loading="lazy" decoding="async"></span>`
     : `<span class="jp-icon" aria-hidden="true">${glyphArtHTML('ui-quest-unknown', '&#128220;', 30)}</span>`;
+  const contact = d.giverName && (first || !canGo) ? `<span class="ds-byline">${esc(d.giverName)} · ${esc(d.region)}</span>` : '';
+  const guideButton = district && d.giver && !d.townErrand
+    ? `<button type="button" class="ds-read" data-district="${esc(d.region)}" aria-haspopup="dialog" data-journal-focus="district-${d.id}">${storyPortrait(d.giver, 38)}<span>${esc(d.giverName)} · ${esc(d.region)}</span><span aria-hidden="true">›</span></button>` : '';
   const brief = `<span class="q-desc">${linkHTML(game, d.desc)}</span>`;
   const xp = d.payout ? questXpHTML(game, d.payout) : '';
   // Old saves have no history of the bonuses active at hand-in.
   const reference = state === 'done' && xp ? `<span class="q-desc">XP at your current levels and bonuses</span>${xp}` : '';
-  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${rewardsHTML(d)}${reference}</details>`;
+  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${guideButton}${rewardsHTML(d)}${reference}</details>`;
   const main = first && d.id === game.primaryQuestId;
   const action = main ? `Clear ${d.name} as main quest` : `Set ${d.name} as main quest`;
   const pin = first ? `<button type="button" class="jp-main-quest" data-main-quest="${d.id}" data-journal-focus="main-${d.id}"
       aria-pressed="${main}" aria-label="${esc(action)}" title="${esc(action)}">${main ? 'Main quest' : 'Set main'}</button>` : '';
+  const meet = d.giverName && !first && canGo;
+  const objective = meet ? `Meet ${d.giverName} in ${d.region}` : guide.text;
+  const task = staged && !d.townErrand ? DISTRICT_STORIES.get(d.region)?.steps[game.quests?.[d.id]?.step] : null;
+  const heading = !canGo ? 'Requirement' : ready || !staged ? 'Next step' : storyDirection(guide, task).heading;
   const next = state !== 'done' && guide.text ? `<div class="q-foot journal-next">
-    <div class="q-next"><b>${canGo ? 'Next step' : 'Requirement'}</b><span>${linkHTML(game, guide.text)}</span></div>
+    <div class="q-next"><b>${heading}</b><span>${linkHTML(game, objective)}</span></div>
     ${canGo ? `<button type="button" class="q-go" data-quest="${d.id}" data-journal-focus="go-${d.id}" aria-label="Go to the next step for ${esc(d.name)}">Go</button>` : ''}</div>` : '';
-  return `<article class="quest-row journal-card${ready ? ' ready' : ''}" data-quest="${d.id}" data-state="${state}">
-    <div class="q-top">${stamp}<b>${esc(d.name)}${autoTarget ? ' <span class="jp-auto-flag">Auto</span>' : ''}${choiceBadgeHTML(game, d.id)}</b><span class="q-chip ${chip}"${count && !ready ? ` title="Progress ${count}"` : ''}>${status}</span></div>
-    ${label ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span>${meter}</div>` : ''}
-    ${next}
+  return `<article class="quest-row journal-card${ready ? ' ready' : ''}" data-quest="${d.id}" data-state="${state}" data-search="${esc(searchWords(d))}">
+    <div class="q-top">${stamp}<b>${esc(d.name)}${autoTarget ? ' <span class="jp-auto-flag">Auto</span>' : ''}${choiceBadgeHTML(game, d.id)}${contact}</b><span class="q-chip ${chip}"${count && !ready ? ` title="Progress ${count}"` : ''}>${status}</span></div>
+    ${label && !staged ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span>${meter}</div>` : ''}
+    ${next}${staged ? meter : ''}
     ${tp ? `<div class="q-foot"><button type="button" class="q-go q-tp" data-tp="${d.id}" data-journal-focus="tp-${d.id}" aria-label="Teleport to ${esc(d.region || d.name)}">Teleport</button></div>` : ''}
     ${choiceLineHTML(game, d.id)}
     ${state === 'done' ? '' : xp}
@@ -151,6 +206,7 @@ export function renderQuestJournal(ui, panel) {
   if (!ui._journalJobsWait) ui._journalJobsWait = classJobsReady.then(() => ui.renderQuestPanel?.());
   const view = VIEWS.find(([id]) => id === ui._journalView) || VIEWS[hasActive ? 0 : 1];
   const [id, , heading, empty] = view;
+  ui._journalSearchScope = { id, lists, raidState: raid.state };
   const done = lists.done.length, aq = game.autoQuestPick();
   const goals = (ui._wnGoals = whatNext(game)).filter((g) => g.kind !== 'quest' || game.quests[g.quest]?.state !== 'active');
   const advice = whatNextHTML(game, goals);
@@ -272,6 +328,9 @@ export function renderQuestJournal(ui, panel) {
   const wire = (root) => {
     wireRaidJournal(ui, root);
     wireQuestQueue(ui, root);
+    for (const b of root.querySelectorAll('[data-district]')) {
+      b.addEventListener('click', () => ui.openDistrictGuide?.(b.dataset.district));
+    }
     for (const b of root.querySelectorAll('[data-main-quest]')) {
       b.addEventListener('click', () => {
         const id = b.dataset.mainQuest;
@@ -281,7 +340,10 @@ export function renderQuestJournal(ui, panel) {
     for (const b of root.querySelectorAll('.journal-card .q-go[data-quest]')) {
       b.addEventListener('click', () => {
         const task = questReturnTask(ui, b.closest('.journal-card'), b);
-        if (game.questTravel(b.dataset.quest) && task) ui.setSourceReturn?.(task);
+        if (game.questTravel(b.dataset.quest)) {
+          if (task) ui.setSourceReturn?.(task);
+          revealJourney(ui);
+        }
         ui.renderQuestPanel();
       });
     }

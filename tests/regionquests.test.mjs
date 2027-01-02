@@ -16,6 +16,7 @@ import { QUESTS } from '../src/data/quests.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { REGION_LINES, REGION_GIVERS, REGION_SHOPS } from '../src/data/regionQuests.js';
 import { regionDialogue, regionPerks, canRegionTeleport, FOE_HP_MULT } from '../src/game/regionquests.js';
+import { districtStory } from '../src/ui/districtguide.js';
 import { townArt } from '../src/render/sprites.js';
 import { STATIONS } from '../src/data/transport.js';
 
@@ -270,6 +271,8 @@ test('Quest Go opens the selected quest when a contact has two active conversati
     { get: (target, key) => target[key] || (() => {}) });
   assert.ok(g.questTravel(questId));
   assert.equal(action(opened), 'rq:talk:rq_marina_bay', 'Go opens the Helix Haunting reply instead');
+  assert.equal(opened.start.storyRegion, undefined, 'the contact does not switch the player to her own quest');
+  assert.equal(regionDialogue(g, tan, 'rq_chinatown').start.storyRegion, 'Chinatown');
 
   haunting.step++;
   assert.equal(action(opened), 'rq:talk:rq_chinatown', 'the old hint stops applying once the quest moves to a different NPC');
@@ -374,4 +377,49 @@ test('auto quest can start and hand in a region line', () => {
   g.inventory.add('logs', 5);
   g._autoQuestTalk(kg.id, g.npcs.find((n) => n.npcId === kg.giver));
   assert.equal(g.quests[kg.id].step, 2);
+});
+
+test('each district has a personal first clue and keeps its own dialogue actions', () => {
+  const g = newGame();
+  g.fightLevel = () => 5000;
+  const voices = new Set();
+  for (const line of REGION_LINES) {
+    const npc = g._rqGivers[line.giver];
+    const tree = regionDialogue(g, npc, line.id);
+    const offer = tree.offer;
+    const yes = offer.options.find(o => o.action === 'rq:start:' + line.id);
+    assert.equal(offer.storyRegion, line.region);
+    assert.equal(yes.next, 'accepted');
+    assert.ok(offer.options.some(o => !o.action && o.next === 'end'));
+    g.handleDialogueAction(yes.action);
+    const next = tree[yes.next];
+    assert.equal(next.storyRegion, line.region);
+    assert.equal(next.text, line.accepted);
+    assert.ok(next.options.some(o => o.next === 'end'));
+    assert.doesNotMatch(next.text, /How is it going/);
+    voices.add(next.text);
+  }
+  assert.equal(voices.size, REGION_LINES.length);
+});
+
+test('bringing the copper back keeps Madam Tan’s story and changes the next trip', () => {
+  const g = newGame();
+  g.zonesVisited.add('Chinatown');
+  Object.assign(g.quests.rq_chinatown, { state: 'active', step: 1, n: 0 });
+  const tree = regionDialogue(g, g._rqGivers.rq_madam_tan, 'rq_chinatown');
+  const mining = districtStory(g, 'Chinatown');
+  assert.equal(mining.action, 'Go and mine');
+  g.inventory.add('copper_ore', 4);
+  const handIn = districtStory(g, 'Chinatown');
+  assert.equal(handIn.action, 'Return to hand in');
+  assert.notEqual(mining.key, handIn.key);
+  assert.equal(tree.start.storyRegion, 'Chinatown');
+  const offer = tree.start.options.find(o => o.action === 'rq:talk:rq_chinatown');
+  g.handleDialogueAction(offer.action);
+  assert.match(tree[offer.next].text, /workbench/);
+  const hunt = districtStory(g, 'Chinatown');
+  assert.equal(hunt.status, 'Step 3 of 4');
+  assert.equal(hunt.action, 'Go and fight');
+  assert.equal(tree.start.storyRegion, 'Chinatown');
+  assert.match(tree.start.text, /Lantern-Snatcher/);
 });

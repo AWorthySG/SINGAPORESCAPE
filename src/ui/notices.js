@@ -35,10 +35,11 @@ export class NoticeQueue {
       ttl: n.ttl ?? DEFAULT_TTL, priority: n.priority || 0, count: 1, shownAt: null,
     };
     // Put urgent warnings and major awards ahead of routine tips.
-    if (item.kind === 'celebration' || item.kind === 'boss-warning') {
+    if (item.kind === 'celebration' || item.kind === 'boss-warning' || item.kind === 'arrival') {
       const showing = this.visible();
       if (showing.length >= this.max) {
-        const ordinary = showing.find(x => x.kind !== item.kind && x.priority < item.priority);
+        const ordinary = showing.find(x => x.kind !== item.kind && x.priority < item.priority &&
+          (item.kind !== 'arrival' || (x.kind !== 'celebration' && x.kind !== 'boss-warning')));
         if (ordinary) ordinary.shownAt = null;
       }
     }

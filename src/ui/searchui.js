@@ -4,6 +4,7 @@
 // a shop's page, and your recent pages (kept in this browser only: a
 // per-viewer convenience, never in the save).
 import { getItem, ITEMS } from '../data/items.js';
+import { questLevelNeeded } from '../data/quests.js';
 import { getNpc } from '../data/npcs.js';
 import { ARTICLE_BY_ID } from '../data/compendium.js';
 import { searchAll, itemKind, nearestShopkeeper, nearestNpcSpawn } from '../game/encyclopedia.js';
@@ -71,7 +72,7 @@ const GROUPS = [
 function goButton(game, g, e) {
   const go = (xy, label) => `<button type="button" class="wm-go ency-hit-go" ${xy} aria-label="Go: ${esc(label)}">Go</button>`;
   if (g.key === 'regions') { const r = regionInfo(game, e.id); return r?.go ? go(`data-goxy="${r.go.x},${r.go.y}"`, e.title) : ''; }
-  if (g.key === 'quests') return game?.quests?.[e.id]?.state === 'done' ? '' : go(`data-questgo="${esc(e.id)}"`, e.title);
+  if (g.key === 'quests') return game?.quests?.[e.id]?.state === 'done' || questLevelNeeded(game, e.id) ? '' : go(`data-questgo="${esc(e.id)}"`, e.title);
   if (g.key === 'shops') { const k = shopCounter(game, e.id); return k ? go(`data-goxy="${k.x},${k.y}"`, e.title) : ''; }
   return '';
 }

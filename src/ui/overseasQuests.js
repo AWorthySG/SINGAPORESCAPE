@@ -9,7 +9,7 @@ import { questXpHTML } from './questXp.js';
 
 const raidTitle = 'Supplies Across the Straits';
 const routes = [...new Set(TOWN_RAIDS.map(t => t.country))];
-const raidSearch = [raidTitle, 'raid tutorial overseas resources cargo sailing', ...routes, ...TOWN_RAIDS.map(t => t.name)].join(' ');
+export const raidSearch = [raidTitle, 'raid tutorial overseas resources cargo sailing', ...routes, ...TOWN_RAIDS.map(t => t.name)].join(' ');
 
 // This journey follows the player between journals. Reporting each shipment
 // advances the same two-part story, independently of the local quest boards.

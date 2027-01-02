@@ -18,6 +18,7 @@ import { finishResumeTask, resumeTaskText } from './resumetask.js';
 import { betterRoundsInPack } from './rounds.js';
 import { getItem } from '../data/items.js';
 import { QUESTS } from '../data/quests.js';
+import { DISTRICT_STORIES, REGION_GIVERS } from '../data/regionQuests.js';
 import { classJobLine } from './classquests.js';
 import { canWear } from '../data/classes.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -36,6 +37,27 @@ import { gatherAccess } from './gatheraccess.js';
 import { inGatherArea } from './gatherarea.js';
 
 export const MAX_GOALS = 3;
+
+// An invitation after the opening trip, never an Auto pick. A chosen
+// assignment, queued route or unfinished quest always keeps its place.
+export function localStoryGoal(game) {
+  if (game.firstJourney?.phase !== 'done' || game.world?.country ||
+      game.autoQuest || game.primaryQuestId || game.autoQuestQueue?.length ||
+      game.classJobs?.active || game.slayer?.task) return null;
+  const line = DISTRICT_STORIES.get(game.currentZoneName);
+  if (!line || game.quests?.[line.id]?.state !== 'notStarted') return null;
+  if (QUESTS.some(d => game.quests[d.id]?.state === 'active')) return null;
+  const name = REGION_GIVERS[line.giver].name;
+  const locked = game.fightLevel() < line.level;
+  // Away from the first stop, only suggest a story they can start now.
+  if (locked && line.region !== game.firstJourney.destination) return null;
+  return {
+    key: `district:${line.id}:${locked}`, kind: 'district', quest: line.id,
+    region: line.region, giver: line.giver, title: line.name, go: 'View',
+    text: locked ? `${line.region} · Fight level ${line.level} needed` : `Meet ${name} in ${line.region}`,
+    short: locked ? `${line.region} story` : `Meet ${name}`,
+  };
+}
 // A gathering skill this close to its next new source gets a nudge.
 export const NEAR_UNLOCK = 2;
 // Gathering skills the card can walk you to (each has placed objects).
@@ -682,8 +704,10 @@ export function whatNext(game, limit = MAX_GOALS) {
   if (out.length >= limit) return out;
   if (journey && !accepted) out.push(journey);
   if (out.length >= limit) return out;
-  const q = nextQuest(game);
-  if (q && !q.blocked) out.push({ key: `quest:${q.id}`, kind: 'quest', quest: q.id, icon: '!', title: q.name, text: q.text, go: 'Go' });
+  const district = localStoryGoal(game);
+  const q = district ? null : nextQuest(game);
+  if (district) out.push(district);
+  else if (q && !q.blocked) out.push({ key: `quest:${q.id}`, kind: 'quest', quest: q.id, icon: '!', title: q.name, text: q.text, go: 'Go' });
   if (out.length >= limit) return out;
   // A life skill: one in its golden hours first, else one about to open new ground.
   const golden = (game.goldenSkills?.() || []).filter((s) => GO_SKILLS.includes(s));
@@ -711,6 +735,10 @@ export function whatNext(game, limit = MAX_GOALS) {
 export function runGoal(game, goal) {
   if (!goal || !game.player.alive) return false;
   if (goal.kind === 'resume') return finishResumeTask(game, true);
+  if (goal.kind === 'district') {
+    if (goal.key !== localStoryGoal(game)?.key) return false;
+    return !!game.ui?.openDistrictGuide?.(goal.region);
+  }
   if (goal.kind === 'journey') {
     const j = game.firstJourney;
     if (goal.key !== firstJourneyGoal(game)?.key) return false;
