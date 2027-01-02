@@ -495,6 +495,86 @@
 #game-root #modal-body .ds-objective [data-first-step] { flex: 1 1 84px; min-height: 46px; }
 #game-root #modal-body .talk[data-stage] .talk-echo { margin-top: 0; }
 #game-root #modal-body .talk[data-stage] :is(.dialogue-option, .dlg-bye) { min-height: 44px; }
+/* The last decision is narrated in the district, before the speaker
+   replies. The solid base under the type keeps a pale sky readable. */
+#game-root #modal-body .talk .ds-decision {
+  overflow: hidden;
+  min-width: 0;
+  border: 2px solid var(--ho-ink);
+  border-radius: 15px;
+  background: var(--ho-cream-hi);
+  box-shadow: var(--ho-shadow-sm);
+}
+#game-root #modal-body .ds-decision header {
+  display: grid;
+  align-content: end;
+  gap: 3px;
+  padding: 22px 13px 10px;
+  min-height: clamp(86px, 14svh, 135px);
+  background: linear-gradient(to top, #092327f5, #082129cc 42%, #101c280c 95%),
+              var(--ds-image) center 52% / var(--ds-fit) no-repeat, var(--ds-paper);
+  color: white;
+  text-shadow: 0 1px 3px #091325, 0 1px 1px #091325;
+  font: 950 var(--fs-lg)/1.14 var(--font-display);
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .ds-decision header span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  color: #ffe7a5;
+  font: 900 var(--fs-xs)/1.23 var(--font);
+}
+#game-root #modal-body .ds-decision header b { font-weight: 950; }
+#game-root #modal-body .ds-decision .talk-copy { margin: 0; padding: 10px 13px 12px; color: var(--ho-ink); }
+#game-root #modal-body .talk .talk-options button[data-decision-path] {
+  display: grid;
+  grid-template-columns: 43px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px 7px 6px;
+  background: var(--choice-paper);
+  text-align: left;
+  line-height: 1.25;
+  font-weight: 850;
+}
+#game-root #modal-body .talk-options:has([data-decision-path]) > button:not([data-decision-path]) { grid-column: 1 / -1; }
+#game-root #modal-body .talk [data-decision-path="good"] { --choice-paper: #fff0ba; --choice-ink: #704309; }
+#game-root #modal-body .talk [data-decision-path="evil"] { --choice-paper: #e9e2fc; --choice-ink: #54376a; }
+#game-root #modal-body .ds-path {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  font: 950 max(13px, var(--fs-xs))/1.05 var(--font);
+  color: var(--choice-ink);
+}
+#game-root #modal-body .ds-path img { width: 24px; height: 24px; object-fit: contain; }
+#game-root #modal-body .talk .talk-options button[data-decision-path]:focus-visible {
+  outline: 3px solid #11625a;
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  #game-root #modal-body .talk .talk-options button[data-decision-path]:hover {
+    background: color-mix(in srgb, var(--choice-paper), white 45%);
+  }
+}
+@media (max-height: 620px) {
+  #game-root #modal-body .ds-decision header { min-height: 65px; padding: 13px 10px 7px; font-size: var(--fs-md); }
+  #game-root #modal-body .ds-decision .talk-copy { padding: 7px 10px; line-height: 1.34; }
+}
+@media (min-width: 540px) and (max-height: 500px) {
+  #game-root #modal-body .talk:has(> .ds-decision):has([data-decision-path]) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 8px 12px;
+    align-items: start;
+  }
+  #game-root #modal-body .ds-decision:has(~ .talk-options [data-decision-path]) { grid-row: 1 / 3; }
+  #game-root #modal-body .talk-options:has([data-decision-path]) { grid-template-columns: minmax(0, 1fr); }
+  #game-root #modal-body .talk-options:has([data-decision-path]) ~ .dlg-foot { position: static; margin: 0; padding: 0; }
+}
+
 #game-root #notice-lane .nl-card.nl-arrival {
   background: linear-gradient(to right, #ffefc3, #fff8e8);
   border-color: #192f36;

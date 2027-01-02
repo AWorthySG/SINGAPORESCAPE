@@ -196,7 +196,16 @@ export function personalise(game, npc, tree) {
     get() {
       const node = tree.start;
       if (!node) return node;
-      const options = friend ? [{ label: 'Any news around here?', next: 'lifeNews' }, ...node.options] : node.options;
+      // A district choice also uses the start node, sometimes midway
+      // through a hand-in. A personal greeting there interrupts the scene.
+      const news = { label: 'Any news around here?', next: 'lifeNews' };
+      if (node.decision) {
+        if (!friend) return node;
+        const options = [...node.options];
+        options.splice(-1, 0, news);   // after the two paths, before deciding later
+        return { ...node, options };
+      }
+      const options = friend ? [news, ...node.options] : node.options;
       return { ...node, text: `${greeting} ${node.text}`, options };
     },
   });

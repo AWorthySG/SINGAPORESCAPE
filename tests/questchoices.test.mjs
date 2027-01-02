@@ -20,6 +20,9 @@ import { ITEMS } from '../src/data/items.js';
 import { NPCS } from '../src/data/npcs.js';
 import * as QC from '../src/game/questchoices.js';
 import { regionDialogue } from '../src/game/regionquests.js';
+import { personalise } from '../src/game/memory.js';
+import { addRep } from '../src/game/reputation.js';
+import { decisionHTML, decisionAnswerHTML } from '../src/ui/dialogueui.js';
 import { pathCardHTML, crossroadsHTML, choiceBadgeHTML, choiceLineHTML } from '../src/ui/pathui.js';
 import { storyPanelHTML } from '../src/ui/storyui.js';
 
@@ -85,6 +88,60 @@ test('labels carry the sun or moon and the words (Good) / (Evil)', () => {
   assert.equal(good.action, 'qc:ch1:good');
   assert.equal(evil.action, 'qc:ch1:evil');
   assert.ok(!later.action && later.next === 'end', 'and a way to decide later');
+});
+
+test('district endings distinguish the decision and outcome from the giver’s own words', () => {
+  const g = newGame();
+  for (const [key, choice] of Object.entries(LINE_CHOICES)) {
+    const line = REGION_LINES.find(l => l.id === key), story = { line };
+    const tree = QC.choiceTree(g, key);
+    const question = decisionHTML(story, tree.start);
+    assert.ok(question.includes('Your choice') && question.includes(line.name));
+    assert.equal(tree.start.storyRegion, line.region);
+    assert.equal(tree.start.options.at(-1).next, 'end');
+    for (const side of ['good', 'evil']) {
+      const answer = tree.start.options.find(o => o.path === side);
+      assert.equal(answer.action, `qc:${key}:${side}`);
+      assert.equal(answer.words, choice[side].label);
+      const html = decisionAnswerHTML(answer);
+      assert.match(html, side === 'good' ? /ui-day\.webp.*Good/ : /ui-night\.webp.*Evil/);
+      const outcome = tree[answer.next], reply = tree[outcome.options[0].next];
+      assert.equal(outcome.storyRegion, line.region);
+      assert.equal(outcome.decision.summary, choice[side].done);
+      assert.equal(outcome.text, choice[side].outcome);
+      assert.ok(decisionHTML(story, outcome).includes(line.name));
+      assert.equal(reply.storyRegion, line.region);
+      assert.equal(reply.text, choice[side].react);
+      assert.equal(decisionHTML(story, reply), '', 'the giver speaks with their portrait');
+    }
+  }
+  const chapter = QC.choiceTree(g, 'ch1');
+  assert.equal(chapter.start.storyRegion, undefined);
+  assert.equal(chapter.start.options[0].path, undefined);
+  assert.equal(decisionHTML(null, chapter.start), '');
+});
+
+test('a personal greeting waits until the district decision is over, with news and deferral intact', () => {
+  const g = newGame(), key = 'rq_chinatown';
+  const giver = g.npcs.find(n => n.npcId === 'rq_madam_tan');
+  g.quests[key].state = 'done';
+  assert.ok(QC.offerChoice(g, key));
+  g.karma.good = 80;
+  addRep(g, g.world.zoneAt(giver.x, giver.y)?.name || g.currentZoneName, 400);
+  const tree = personalise(g, giver, regionDialogue(g, giver));
+  const start = tree.start;
+  assert.equal(start.text, LINE_CHOICES[key].text);
+  assert.deepEqual(start.options.map(o => o.next), ['qcgood', 'qcevil', 'lifeNews', 'end']);
+  assert.equal(tree.lifeNews.options[0].next, 'start');
+  assert.equal(tree.start.text, start.text);
+  assert.ok(QC.choicePending(g, key));
+  assert.equal(QC.choicePick(g, key), null);
+  assert.ok(QC.chooseQuest(g, key, 'good'));
+  assert.equal(QC.chooseQuest(g, key, 'evil'), false);
+  assert.equal(tree.start.decision, undefined);
+  assert.ok(tree.start.text.includes(LINE_CHOICES[key].good.after));
+  assert.ok(tree.start.text.includes(TIER_LINES.rq_madam_tan.paragon));
+  assert.ok(tree.start.options.some(o => o.action === 'rq:shop:' + key));
 });
 
 // ---------------- Paying ----------------

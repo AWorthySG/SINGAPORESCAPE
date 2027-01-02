@@ -1,4 +1,5 @@
 import { speakerModel } from './speakerModel.js';
+import { moonIconSVG, sunIconSVG } from '../render/icons.js';
 import { speakerArt } from './storyui.js';
 import { districtStory, storyScene, takeStoryStep } from './districtguide.js';
 import { easeHeight } from './motion.js';
@@ -33,6 +34,25 @@ function storyTask(story, id, auto, npcId, checkIn) {
     <p class="ds-error" role="status"></p></div>`;
 }
 
+// Narration belongs to the place. The speaker comes back for their own
+// reply. Keep the Journal's sun and moon readable without relying on colour.
+export function decisionHTML(story, node) {
+  const beat = node.decision;
+  if (!story || !beat || beat.part === 'reply') return '';
+  const result = beat.part === 'outcome';
+  const mark = result ? (beat.side === 'good' ? sunIconSVG(20) : moonIconSVG(20)) : '';
+  return `<div class="dlg-words ds-decision" tabindex="-1">
+    <header><span>${mark}${esc(result ? story.line.name : 'Your choice')}</span>
+      <b>${esc(result ? beat.summary : story.line.name)}</b></header>
+    <p class="talk-copy">${esc(node.text)}</p>
+  </div>`;
+}
+
+export function decisionAnswerHTML(option) {
+  const good = option.path === 'good';
+  return `<span class="ds-path">${good ? sunIconSVG(24) : moonIconSVG(24)}${good ? 'Good' : 'Evil'}</span><span>${esc(option.words)}</span>`;
+}
+
 /** Present the NPC's existing dialogue tree through native reply buttons. */
 export function openConversation(ui, npc, tree) {
   const portrait = speakerArt(npc.artId || npc.npcId);
@@ -52,18 +72,20 @@ export function openConversation(ui, npc, tree) {
       const region = node.storyRegion || (id === 'said' && handover);
       const story = !guest && region ? districtStory(ui.game, region) : null;
       const checkIn = story?.active && node.checkIn;
+      const narration = decisionHTML(story, node);
       const scene = story ? ` data-stage="${esc(id)}" style="${storyScene(story.line.region)}"` : '';
-      body.innerHTML = `<section class="talk"${scene}>
-        ${storyContext(story)}
-        ${reply ? `<p class="talk-echo"><b>You</b> <span>${esc(reply)}</span></p>` : ''}
+      const spoken = () => `${storyContext(story)}
+        ${reply && !(story && node.decision) ? `<p class="talk-echo"><b>You</b> <span>${esc(reply)}</span></p>` : ''}
         <div class="dialogue talk-line${art ? ' has-portrait' : ''}">
           ${pic}<div class="dlg-words" tabindex="-1">${guest ? `<p class="talk-speaker">${esc(node.speaker)}</p>` : ''}<p class="talk-copy">${esc(checkIn || node.text)}</p></div>
         </div>
-        ${storyTask(story, id, ui.game?.autoQuest, npc.npcId, checkIn)}
+        ${storyTask(story, id, ui.game?.autoQuest, npc.npcId, checkIn)}`;
+      body.innerHTML = `<section class="talk"${scene}>
+        ${narration || spoken()}
         <div class="dialogue-options talk-options" role="group" aria-label="Replies"></div>
       </section>`;
       const talk = body.querySelector('.talk'), options = talk.querySelector('.talk-options');
-      if (art) {
+      if (art && !narration) {
         const img = talk.querySelector('img');
         img.style.filter = art.filter || '';
         img.style.objectPosition = art.pos || '';
@@ -88,7 +110,10 @@ export function openConversation(ui, npc, tree) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = isBye ? 'dlg-bye' : 'dialogue-option';
-        b.textContent = option.label;
+        if (narration && option.path) {
+          b.dataset.decisionPath = option.path;
+          b.innerHTML = decisionAnswerHTML(option);
+        } else b.textContent = option.label;
         if (option.action) b.classList.add('talk-action');
         b.addEventListener('click', () => {
           const current = ui.modal;

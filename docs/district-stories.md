@@ -22,6 +22,12 @@ quests, a main quest, a queue or an unfinished first task.
   Return the ore to Madam Tan, read her reply and choose whether to go
   after the Lantern-Snatcher. Check that the choice at the end is still
   the player’s and the shop opens as before.
+- In a district with a choice, check the scene after the hand-in. Both
+  paths have an icon and a written label. Defer the decision, open it
+  again from the Journal and check that nothing has been awarded yet.
+  The outcome belongs to the district. The next spoken line brings the
+  portrait back. Check a Friend can still ask for news and check an
+  unrelated chapter still uses its original conversation.
 - After the lanterns are home, look for Madam Tan again. Start from the
   completed story and from the medicine hall in both searches. She can be
   several stalls away from her usual spot. Follow her to the conversation,

@@ -121,15 +121,25 @@ export function choiceTree(game, key) {
   const speaker = who(c.who);
   const replyHere = !isChapter(key) || !!game.story?.seen?.has(`${key}:outro`);
   const pick = choicePick(game, key);
+  // Both the giver and the Journal use this tree. The question and its
+  // outcome are narration. Only the last line is spoken by the giver.
+  const region = LINE_CHOICES[key] && choicePlace(key);
+  const scene = (part, detail) => region ? { storyRegion: region, decision: { part, ...detail } } : {};
+  const answer = s => ({
+    label: choiceLabel(c, s), next: 'qc' + s, action: 'qc:' + key + ':' + s,
+    ...(region ? { path: s, words: c[s].label } : {}),
+  });
   const side = (s) => ({
-    [`qc${s}`]: { speaker, text: c[s].outcome, options: [{ label: replyHere ? 'Continue.' : 'Farewell.', next: replyHere ? `qc${s}r` : 'end' }] },
-    [`qc${s}r`]: { speaker, text: c[s].react, options: [{ label: 'Farewell.', next: 'end' }] },
+    [`qc${s}`]: {
+      ...scene('outcome', { side: s, summary: c[s].done }), speaker, text: c[s].outcome,
+      options: [{ label: replyHere ? 'Continue.' : 'Farewell.', next: replyHere ? `qc${s}r` : 'end' }],
+    },
+    [`qc${s}r`]: { ...scene('reply'), speaker, text: c[s].react, options: [{ label: 'Farewell.', next: 'end' }] },
   });
   const start = pick
     ? { speaker, text: c[pick].after || c[pick].react, options: [{ label: 'Goodbye.', next: 'end' }] }
-    : { speaker, text: c.text, options: [
-      { label: choiceLabel(c, 'good'), next: 'qcgood', action: `qc:${key}:good` },
-      { label: choiceLabel(c, 'evil'), next: 'qcevil', action: `qc:${key}:evil` },
+    : { ...scene('question'), speaker, text: c.text, options: [
+      answer('good'), answer('evil'),
       { label: 'Let me think about it.', next: 'end' },
     ] };
   return { start, ...side('good'), ...side('evil') };

@@ -432,7 +432,7 @@ export function regionDialogue(game, npc, questId = null) {
     speaker, text, questConversation, options: [...options, ...localOptions, { label: 'Goodbye.', next: 'end' }],
   });
   // Identify the story that owns a line. Someone else's hand-in, a
-  // conversation about a class job or a moral choice can share this NPC.
+  // conversation about a class job or a chapter can share this NPC.
   const story = n => l?.accepted ? { ...n, storyRegion: l.region } : n;
   const build = () => {
     // Try the selected quest first, if its current step still needs this person.
@@ -495,7 +495,7 @@ export function regionDialogue(game, npc, questId = null) {
     // A Paragon or a Villain hears about it first (questChoices.js TIER_LINES).
     get start() {
       const n = withJobs(build()), t = QC.tierLine(game, id);
-      if (!t) return n;
+      if (!t || n.decision) return n;
       return { ...n, text: `${t} ${n.text}`, ...(n.checkIn ? { checkIn: `${t} ${n.checkIn}` } : {}) };
     },
     get offer() {
